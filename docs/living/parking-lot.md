@@ -1,0 +1,19 @@
+# Parking Lot (Ide yang Ditunda)
+
+**Dokumen hidup.** Setiap ide yang muncul **di luar milestone aktif** ditulis di sini dulu, bukan langsung dikerjakan.
+Ide ditinjau saat review milestone: dijadwalkan ke milestone tertentu, tetap di sini, atau dibuang.
+
+| Tanggal | Ide | Modul | Nilai (1–3) | Usaha (1–3) | Keputusan |
+|---|---|---|---|---|---|
+| 2026-11-08 | HR & Payroll (absensi, gaji, BPJS, PPh 21) | hr | 3 | 3 | Ekspansi setelah v1 |
+| 2026-11-08 | Manufaktur (BOM, perintah produksi) | mfg | 2 | 3 | Ekspansi |
+| 2026-11-08 | POS offline (IndexedDB + sinkronisasi) | pos | 3 | 3 | Setelah v1 stabil (lihat ADR-006) |
+| 2026-11-08 | Integrasi e-Faktur / Coretax | accounting | 3 | 3 | Saat dipakai perusahaan nyata |
+| 2026-11-08 | Aplikasi salesman: kunjungan, GPS check-in, order offline | sales | 2 | 3 | Ekspansi |
+| 2026-11-08 | Integrasi QRIS dinamis / payment gateway | pos | 2 | 2 | Ekspansi |
+| 2026-11-08 | Aset tetap & penyusutan | accounting | 2 | 2 | Ekspansi |
+| 2026-11-08 | Optimasi rute pengiriman | distribution | 2 | 3 | Ekspansi |
+| 2026-11-08 | Portal pelanggan grosir (order mandiri, cek tagihan) | sales | 2 | 2 | Ekspansi |
+| 2026-11-08 | Multi-company + konsolidasi | core | 2 | 3 | Struktur sudah disiapkan (`company_id`) |
+| 2026-11-08 | Prototipe visual Office 3D (layout & aset, tanpa backend) | office-3d | 2 | 2 | Boleh dikerjakan kapan saja sebagai sampingan |
+| 2026-11-08 | Program loyalitas member toko | pos | 1 | 2 | Ekspansi |

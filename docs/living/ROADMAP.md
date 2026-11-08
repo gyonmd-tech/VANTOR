@@ -1,0 +1,103 @@
+# ROADMAP — Sinergi ERP
+
+**Dokumen hidup.** Diupdate setiap task atau milestone selesai, dan saat review mingguan.
+**Terakhir diupdate:** 2026-11-08 · **Milestone aktif:** M0 (belum dimulai)
+
+> Estimasi memakai **minggu efektif** dengan asumsi ± 15–20 jam kerja per minggu. Setiap milestone diakhiri dengan **demo yang bisa dijalankan**, bukan sekadar "kode selesai".
+
+---
+
+## Ringkasan
+
+| # | Milestone | Hasil yang bisa didemokan | Estimasi | Status |
+|---|---|---|---|---|
+| M0 | Walking Skeleton | Login → CRUD Produk → tersimpan di Postgres → tampil di web, CI hijau | 1–2 mgg | ⬜ Belum |
+| M1 | Core Platform | User/role/cabang, master lengkap, harga bertingkat, approval engine, penomoran, audit | 3 mgg | ⬜ |
+| M2 | Inventory | Stock ledger, batch/ED, transfer DC→toko, opname, moving average | 3 mgg | ⬜ |
+| M3 | Purchasing | PR → PO (approval) → GR parsial → supplier invoice → retur | 2–3 mgg | ⬜ |
+| M4 | Accounting | COA, outbox + jurnal otomatis dari M2/M3, AP, kas/bank, neraca saldo, L/R, neraca | 3 mgg | ⬜ |
+| M5 | Sales Grosir + AR | SO, limit kredit, faktur, pelunasan, retur, umur piutang | 3 mgg | ⬜ |
+| M6 | Distribusi | Pick list, trip, surat jalan, halaman sopir, bukti terima | 2 mgg | ⬜ |
+| M7 | POS Kasir | Layar kasir, shift, promo, pembayaran campuran, struk, setoran, deploy demo | 3 mgg | ⬜ |
+| M8 | Data Platform & Dashboard | Simulator 12 bulan, dbt marts, dashboard per peran, forecast reorder | 3 mgg | ⬜ |
+| M9 | AI Office 3D | Kantor 3D live/replay + asisten AI | 3–4 mgg | ⬜ |
+| | **Total** | | **± 26–29 mgg (± 6–7 bulan)** | |
+
+Status: ⬜ belum · 🟦 berjalan · ✅ selesai · ⛔ terblokir
+
+```mermaid
+gantt
+    title Rencana (minggu ke-)
+    dateFormat X
+    axisFormat %s
+    section Fondasi
+    M0 Walking Skeleton :m0, 0, 2
+    M1 Core Platform    :m1, after m0, 3
+    section Operasional
+    M2 Inventory        :m2, after m1, 3
+    M3 Purchasing       :m3, after m2, 3
+    M4 Accounting       :m4, after m3, 3
+    M5 Sales + AR       :m5, after m4, 3
+    M6 Distribusi       :m6, after m5, 2
+    M7 POS Kasir        :m7, after m6, 3
+    section Showcase
+    M8 Data & Dashboard :m8, after m7, 3
+    M9 AI Office 3D     :m9, after m8, 4
+```
+
+## Titik aman (kalau waktu terbatas)
+
+Project ini dirancang supaya **setiap titik berhenti tetap bernilai**:
+
+| Berhenti setelah | Yang kamu miliki |
+|---|---|
+| M1 | Fondasi ERP siap pakai ulang (auth, RBAC, master, approval), sudah layak jadi portofolio |
+| M4 | Sistem pembelian + gudang + akuntansi yang **tertutup dan teruji**, bisa dipakai perusahaan kecil |
+| M7 | ERP distributor lengkap untuk operasional harian |
+| M9 | Showcase penuh: data besar, dashboard, dan AI Office 3D |
+
+---
+
+## M0 — Walking Skeleton (detail)
+
+**Tujuan:** semua lapisan tersambung dari ujung ke ujung dengan fitur paling kecil, supaya milestone berikutnya tinggal mengisi.
+
+| # | Task | Estimasi | Status |
+|---|---|---|---|
+| 0.1 | Pasang prasyarat: Docker Desktop, pnpm, uv | 1 jam | ⬜ |
+| 0.2 | Inisialisasi monorepo: pnpm workspace, Turborepo, `packages/config` (tsconfig, eslint, prettier) | 2 jam | ⬜ |
+| 0.3 | `infra/docker-compose.yml`: Postgres 17 + init script (schema `core`, role `app_rw` & `analytics_ro`) | 2 jam | ⬜ |
+| 0.4 | `apps/api`: NestJS + Prisma + Pino + Problem Details + health check | 3 jam | ⬜ |
+| 0.5 | `packages/domain-kit`: `Money`, `Quantity`, `Result`, `DomainError` + unit test | 3 jam | ⬜ |
+| 0.6 | `packages/contracts`: Zod schema `Product` + pipeline validasi Nest | 2 jam | ⬜ |
+| 0.7 | Auth minimal: user seed, login, session cookie, guard, `GET /me` | 4 jam | ⬜ |
+| 0.8 | Modul `core/products`: CRUD + permission + audit log (pola acuan untuk semua modul) | 4 jam | ⬜ |
+| 0.9 | Outbox table + worker kosong + 1 event `ProductCreated` (bukti pola event) | 3 jam | ⬜ |
+| 0.10 | `apps/web`: Next.js + Tailwind + shadcn, layout app shell, login, daftar & form produk | 5 jam | ⬜ |
+| 0.11 | Lint batas modul (dependency-cruiser) | 1 jam | ⬜ |
+| 0.12 | Test: unit (domain-kit), integration (produk + DB), 1 E2E Playwright (login → tambah produk) | 4 jam | ⬜ |
+| 0.13 | `services/data`: proyek uv + skrip cek koneksi `analytics_ro` | 1 jam | ⬜ |
+| 0.14 | GitHub Actions CI (lint, typecheck, test dengan service Postgres) | 2 jam | ⬜ |
+| 0.15 | Demo M0 + tag `v0.0.1` + update CHANGELOG | 1 jam | ⬜ |
+
+**Kriteria selesai M0:** `pnpm dev` menjalankan web + api, login sebagai admin, tambah produk, produk tampil di daftar, audit log dan outbox event tercatat, serta CI hijau.
+
+## M1–M9 (garis besar task)
+
+Detail task setiap milestone ditulis **saat milestone sebelumnya hampir selesai**, berdasarkan spek modul yang sudah `Ready`.
+
+- **M1:** org (cabang/gudang/lokasi) · user & role UI · permission sync · cakupan cabang · master produk lengkap (UoM, barcode, kategori, merek) · partner + profil · price list · approval engine + inbox · penomoran · import CSV · notifikasi in-app
+- **M2:** stock ledger & balance · batch/ED · moving average · facade `receive/issue/reserve` · transfer · opname & adjustment · reorder point · kartu stok
+- **M3:** PR · PO + approval + PDF · GR parsial (batch, rusak) · supplier invoice + 3-way match · retur pembelian · laporan PO outstanding
+- **M4:** COA & mapping · periode · outbox handler → jurnal (GR, PI, PAY, ADJ) · AP sub-ledger + pembayaran · kas/bank · laporan keuangan · halaman antrean event · invarian I1–I9
+- **M5:** customer profile · SO + reservasi + limit kredit · faktur · pelunasan + alokasi · retur · AR aging · posting jurnal
+- **M6:** pick list · trip & armada · DO · `/driver` mobile · bukti terima · return-to-warehouse · laporan ketepatan kirim
+- **M7:** terminal & shift · layar POS · promo engine · pembayaran campuran · struk thermal · retur struk · PIN override · setoran · posting ringkasan shift · deploy demo VPS
+- **M8:** simulator (aktor, kalender, profil small/full) · dbt staging & marts · dashboard per peran · forecast & reorder suggestion · exception report
+- **M9:** ADR app 3D · scene & aset · binding event SSE · mode replay · asisten AI (tool use read-only) · video demo
+
+## Log perubahan roadmap
+
+| Tanggal | Perubahan | Alasan |
+|---|---|---|
+| 2026-11-08 | Roadmap awal dibuat | Fase 0 brainstorming |
