@@ -1,0 +1,25 @@
+import { NextResponse, type NextRequest } from 'next/server';
+
+/**
+ * Optimistic auth check only: no session cookie → go to /login. The real check is the API's
+ * AuthGuard on every request (docs/foundation/08); this just avoids flashing protected pages.
+ */
+export function proxy(request: NextRequest) {
+  const hasSession = request.cookies.has('sid');
+  const { pathname } = request.nextUrl;
+
+  if (!hasSession && pathname !== '/login') {
+    const url = new URL('/login', request.url);
+    if (pathname !== '/') url.searchParams.set('next', pathname);
+    return NextResponse.redirect(url);
+  }
+  if (hasSession && pathname === '/login') {
+    return NextResponse.redirect(new URL('/products', request.url));
+  }
+  return NextResponse.next();
+}
+
+export const config = {
+  // Everything except the API proxy, Next internals and static files.
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+};

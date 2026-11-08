@@ -1,6 +1,6 @@
 # ADR-001: Modular monolith dengan NestJS
 
-**Status:** Proposed
+**Status:** Accepted (2026-11-08)
 **Date:** 2026-11-08
 **Feature:** sinergi-erp-foundation
 **Author:** 10x-Team (Architect + Staff Engineer)

@@ -1,6 +1,6 @@
 # Spec: Sinergi ERP — Desain Fondasi
 
-**Tanggal:** 2026-11-08 · **Status:** Menunggu review pemilik project · **Feature slug:** `sinergi-erp-foundation`
+**Tanggal:** 2026-11-08 · **Status:** Disetujui pemilik (2026-11-08) · **Feature slug:** `sinergi-erp-foundation`
 
 ## Ringkasan keputusan brainstorming
 | Pertanyaan | Keputusan |

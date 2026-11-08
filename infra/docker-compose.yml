@@ -1,0 +1,30 @@
+# Alternatif untuk mesin yang memakai Docker (mesin pengembang utama memakai PostgreSQL 16 native).
+# Pemakaian: docker compose --env-file ../.env -f infra/docker-compose.yml up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres}
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+  db-init:
+    image: postgres:16-alpine
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres}
+    command: >
+      psql -h postgres -U postgres -d postgres -v ON_ERROR_STOP=1
+      -v app_password=${APP_DB_PASSWORD} -v analytics_password=${ANALYTICS_DB_PASSWORD}
+      -f /sql/01-roles-and-databases.sql
+    volumes:
+      - ./db/init:/sql:ro
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
+volumes:
+  pgdata:

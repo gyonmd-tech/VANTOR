@@ -12,3 +12,7 @@ __pycache__/
 .ipynb_checkpoints/
 target/
 logs/
+test-results/
+playwright-report/
+*.tsbuildinfo
+apps/api/src/generated/
