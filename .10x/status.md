@@ -1,6 +1,6 @@
 # Status Project — Sinergi ERP
 
-**Fase saat ini:** Phase 0–3 (dokumen) selesai, **menunggu review spec oleh pemilik**
+**Fase saat ini:** Phase 4 — Implementation M0 (kode selesai, menunggu setup DB untuk verifikasi)
 **Terakhir diupdate:** 2026-11-08
 
 ## Konteks lingkungan
@@ -11,7 +11,7 @@
 - [x] Phase 1 Strategy: decisions/cto, decisions/product-manager
 - [x] Phase 2 Design: ADR-001..007 (Proposed), decisions/architect, decisions/staff-engineer
 - [x] Phase 3 Planning (M0): decisions/engineering-manager, decisions/senior-engineer, ROADMAP M0
-- [ ] **Gate:** pemilik menyetujui spec, lalu ADR menjadi Accepted
+- [x] **Gate:** spec disetujui 2026-11-08, ADR Accepted
 - [ ] Phase 4 Implementation M0 (task 0.1–0.15)
 
 ## Jawaban brainstorming
