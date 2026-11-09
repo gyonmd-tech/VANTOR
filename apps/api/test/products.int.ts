@@ -48,7 +48,7 @@ describe('auth', () => {
     const me = await agent.get('/api/v1/auth/me').expect(200);
     expect(me.body.roles).toContain('ADMIN');
     expect(me.body.permissions).toContain('core.product.create');
-    expect(me.body.branchIds).toHaveLength(5);
+    expect(me.body.branchIds.length).toBeGreaterThanOrEqual(5); // tests add branches
   });
 
   it('sets an HttpOnly session cookie', async () => {

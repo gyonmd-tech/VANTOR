@@ -1,0 +1,50 @@
+import { z } from 'zod';
+
+const opt = (max: number) => z.string().trim().max(max).default('');
+
+/**
+ * One Zod schema per settings key (ADR-009). The API rejects unknown keys and invalid values;
+ * `parse({})` yields the defaults used before a key has ever been saved.
+ */
+export const SETTINGS_SCHEMAS = {
+  'company.profile': z.object({
+    legalName: z.string().trim().min(2).max(150).default('PT Sumber Makmur Distribusi'),
+    tradeName: opt(150),
+    npwp: z
+      .string()
+      .trim()
+      .regex(/^(\d{15,16})?$/, 'NPWP 15–16 digit tanpa titik')
+      .default(''),
+    address: opt(300),
+    phone: opt(32),
+    email: z.union([z.email('Email tidak valid'), z.literal('')]).default(''),
+  }),
+  tax: z.object({
+    vatRate: z
+      .string()
+      .trim()
+      .regex(/^\d{1,2}(\.\d{1,2})?$/, 'Contoh: 11 atau 11.00')
+      .default('11'),
+    pricesIncludeVat: z.boolean().default(false),
+    isPkp: z.boolean().default(true),
+  }),
+} as const;
+
+export type SettingKey = keyof typeof SETTINGS_SCHEMAS;
+export const SETTING_KEYS = Object.keys(SETTINGS_SCHEMAS) as SettingKey[];
+export type SettingValue<K extends SettingKey> = z.output<(typeof SETTINGS_SCHEMAS)[K]>;
+
+export const settingKeySchema = z.enum(SETTING_KEYS as [SettingKey, ...SettingKey[]]);
+
+export type SettingDto<K extends SettingKey = SettingKey> = {
+  key: K;
+  value: SettingValue<K>;
+  version: number; // 0 = never saved (defaults)
+  updatedAt: string | null;
+};
+
+export const saveSettingSchema = z.object({
+  value: z.unknown(),
+  version: z.number().int().min(0),
+});
+export type SaveSettingInput = z.input<typeof saveSettingSchema>;

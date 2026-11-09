@@ -8,6 +8,7 @@ export type Actor = {
   username: string;
   fullName: string;
   roles: string[];
+  roleIds: string[];
   permissions: ReadonlySet<string>;
   branchIds: string[];
   sessionId: string;
@@ -31,3 +32,8 @@ export const CurrentActor = createParamDecorator((_: unknown, ctx: ExecutionCont
   if (!req.actor) throw new Error('CurrentActor used on a public route');
   return req.actor;
 });
+
+/** Branch-scope check (docs/foundation/08 §1). A null branch means "company-wide". */
+export function canAccessBranch(actor: Pick<Actor, 'branchIds'>, branchId: string | null): boolean {
+  return branchId === null || actor.branchIds.includes(branchId);
+}

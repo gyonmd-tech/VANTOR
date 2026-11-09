@@ -12,6 +12,8 @@ ADR mencatat **keputusan struktural yang sulit diubah**, beserta alasan dan alte
 | [006](006-pos-online-first.md) | POS online-only di v1 | Accepted |
 | [007](007-data-platform-simulator-dbt.md) | Simulator lewat API + dbt read-only untuk analitik | Accepted |
 | [008](008-rename-to-vantor.md) | Nama produk menjadi Vantor | Accepted |
+| [009](009-admin-area-settings-system.md) | Area Administrasi, pengaturan, analitik sistem | Accepted |
+| [010](010-approval-engine-document-numbering.md) | Mesin approval generik & penomoran tanpa celah | Accepted |
 
 ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename lama "Sinergi", lihat ADR-008).
 

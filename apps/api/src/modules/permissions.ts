@@ -1,6 +1,21 @@
 import { collectPermissions } from '../platform/permissions/permission-registry.js';
 import { IDENTITY_PERMISSIONS } from './core/identity/public/permissions.js';
 import { PRODUCT_PERMISSION_DEFS } from './core/products/public/permissions.js';
+import { ORGANIZATION_PERMISSIONS } from './core/organization/public/permissions.js';
+import { USER_PERMISSIONS } from './core/users/public/permissions.js';
+import { SETTINGS_PERMISSIONS } from './core/settings/public/index.js';
+import { NUMBERING_PERMISSIONS } from './core/numbering/public/permissions.js';
+import { APPROVAL_PERMISSIONS } from './core/approvals/public/permissions.js';
+import { SYSTEM_PERMISSIONS } from './core/system/public/permissions.js';
 
 /** Every permission in the system. Add each new module's list here. */
-export const ALL_PERMISSIONS = collectPermissions(IDENTITY_PERMISSIONS, PRODUCT_PERMISSION_DEFS);
+export const ALL_PERMISSIONS = collectPermissions(
+  IDENTITY_PERMISSIONS,
+  PRODUCT_PERMISSION_DEFS,
+  ORGANIZATION_PERMISSIONS,
+  USER_PERMISSIONS,
+  SETTINGS_PERMISSIONS,
+  NUMBERING_PERMISSIONS,
+  APPROVAL_PERMISSIONS,
+  SYSTEM_PERMISSIONS,
+);

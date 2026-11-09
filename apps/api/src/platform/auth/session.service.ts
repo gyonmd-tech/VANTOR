@@ -39,6 +39,24 @@ export class SessionService {
     await this.prisma.session.deleteMany({ where: { id: sha256(token) } });
   }
 
+  /** Revoke every session of a user, optionally keeping one (CORE-R10). Runs in the caller's tx. */
+  async revokeAllForUser(
+    tx: Pick<PrismaService, 'session'>,
+    userId: string,
+    keepSessionId?: string,
+  ): Promise<number> {
+    const r = await tx.session.deleteMany({
+      where: { userId, ...(keepSessionId ? { id: { not: keepSessionId } } : {}) },
+    });
+    return r.count;
+  }
+
+  /** Delete expired sessions (TD-5). Returns how many were removed. */
+  async purgeExpired(): Promise<number> {
+    const r = await this.prisma.session.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+    return r.count;
+  }
+
   /** Resolve a cookie token to an Actor, or null if missing/expired/inactive. */
   async resolve(
     token: string,
@@ -67,6 +85,7 @@ export class SessionService {
       username: u.username,
       fullName: u.fullName,
       roles: u.roles.map((ur) => ur.role.code),
+      roleIds: u.roles.map((ur) => ur.role.id),
       permissions,
       branchIds: u.branches.map((b) => b.branchId),
       sessionId: session.id,

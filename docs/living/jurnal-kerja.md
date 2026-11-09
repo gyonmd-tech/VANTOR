@@ -16,6 +16,11 @@ Gunanya: saat kembali setelah jeda (seminggu atau sebulan), kamu langsung tahu h
 
 ---
 
+### 2026-11-09 — M1a Fondasi Administrasi selesai (sesi 4)
+- **Selesai:** API & web M1a lengkap (organisasi, pengguna, peran, pengaturan, penomoran, approval + inbox HP, analitik sistem, audit, akun saya). 69 unit, 27 integration, 4 E2E lulus. 5 bug UI/kontrak ditemukan & diperbaiki.
+- **Macet / pertanyaan:** —
+- **Berikutnya:** M1b — master data lengkap, daftar harga per saluran & cabang, banyak alamat pelanggan, Data Hub impor/ekspor.
+
 ### 2026-11-09 — Rename ke Vantor & push ke GitHub (sesi 3)
 - **Selesai:** nama project diganti Sinergi → Vantor di kode, paket, UI, DB, dan dokumen (ADR-008). Semua test lulus ulang. Repo didorong ke github.com/gyonmd-tech/VANTOR.
 - **Macet / pertanyaan:** `pg_hba.conf` masih `trust`.

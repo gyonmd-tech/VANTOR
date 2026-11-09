@@ -33,11 +33,15 @@ model Branch {
   code      String   @db.VarChar(16)
   name      String   @db.VarChar(150)
   kind      String   @db.VarChar(16) // OFFICE | WAREHOUSE | STORE
+  address   String?  @db.VarChar(300)
+  phone     String?  @db.VarChar(32)
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  company Company            @relation(fields: [companyId], references: [id])
-  access  UserBranchAccess[]
+  company    Company            @relation(fields: [companyId], references: [id])
+  access     UserBranchAccess[]
+  warehouses Warehouse[]
 
   @@unique([companyId, code])
   @@map("branches")
@@ -65,11 +69,16 @@ model User {
 }
 
 model Role {
-  id          String           @id @db.Uuid
-  code        String           @unique @db.VarChar(48)
-  name        String           @db.VarChar(120)
-  users       UserRole[]
-  permissions RolePermission[]
+  id            String           @id @db.Uuid
+  code          String           @unique @db.VarChar(48)
+  name          String           @db.VarChar(120)
+  description   String?          @db.VarChar(300)
+  /// System roles (ADMIN) cannot be edited or deleted (CORE-R11).
+  isSystem      Boolean          @default(false) @map("is_system")
+  users         UserRole[]
+  permissions   RolePermission[]
+  approvalRules ApprovalRule[]
+  approvalSteps ApprovalStep[]
 
   @@map("roles")
   @@schema("core")
@@ -198,5 +207,147 @@ model OutboxEvent {
   @@index([status, nextAttemptAt])
   @@index([aggregateId])
   @@map("outbox_events")
+  @@schema("core")
+}
+
+// ─── M1a: organization ─────────────────────────────────────────────────────
+
+model Warehouse {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  code      String   @db.VarChar(16)
+  name      String   @db.VarChar(150)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch    Branch     @relation(fields: [branchId], references: [id])
+  locations Location[]
+
+  @@unique([companyId, code])
+  @@index([branchId])
+  @@map("warehouses")
+  @@schema("core")
+}
+
+model Location {
+  id          String   @id @db.Uuid
+  warehouseId String   @map("warehouse_id") @db.Uuid
+  code        String   @db.VarChar(32)
+  name        String   @db.VarChar(120)
+  type        String   @db.VarChar(16) // STORAGE | DISPLAY | STAGING | QUARANTINE
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([warehouseId, code])
+  @@map("locations")
+  @@schema("core")
+}
+
+// ─── M1a: settings (ADR-009) ───────────────────────────────────────────────
+
+/// Typed key/value settings; each key has a Zod schema in @vantor/contracts.
+model Setting {
+  companyId String   @map("company_id") @db.Uuid
+  key       String   @db.VarChar(64)
+  value     Json
+  version   Int      @default(1)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  @@id([companyId, key])
+  @@map("settings")
+  @@schema("core")
+}
+
+// ─── M1a: document numbering (ADR-010) ─────────────────────────────────────
+
+model DocumentFormat {
+  companyId   String   @map("company_id") @db.Uuid
+  docType     String   @map("doc_type") @db.VarChar(16)
+  name        String   @db.VarChar(80)
+  pattern     String   @db.VarChar(80)
+  resetPeriod String   @default("MONTHLY") @map("reset_period") @db.VarChar(8) // MONTHLY | YEARLY | NEVER
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([companyId, docType])
+  @@map("document_formats")
+  @@schema("core")
+}
+
+/// One counter per (doc type, branch, period). branch_id uses the nil UUID for "no branch".
+model DocumentSequence {
+  companyId String @map("company_id") @db.Uuid
+  docType   String @map("doc_type") @db.VarChar(16)
+  branchId  String @map("branch_id") @db.Uuid
+  periodKey String @map("period_key") @db.VarChar(8) // 202611 | 2026 | ALL
+  lastNo    Int    @map("last_no")
+
+  @@id([companyId, docType, branchId, periodKey])
+  @@map("document_sequences")
+  @@schema("core")
+}
+
+// ─── M1a: approvals (ADR-010) ──────────────────────────────────────────────
+
+model ApprovalRule {
+  id             String   @id @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  docType        String   @map("doc_type") @db.VarChar(16)
+  level          Int
+  approverRoleId String   @map("approver_role_id") @db.Uuid
+  minAmount      Decimal? @map("min_amount") @db.Decimal(18, 2)
+  branchId       String?  @map("branch_id") @db.Uuid
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  approverRole Role @relation(fields: [approverRoleId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, docType, isActive])
+  @@map("approval_rules")
+  @@schema("core")
+}
+
+model ApprovalRequest {
+  id           String    @id @db.Uuid
+  companyId    String    @map("company_id") @db.Uuid
+  docType      String    @map("doc_type") @db.VarChar(16)
+  docId        String    @map("doc_id") @db.Uuid
+  docNo        String    @map("doc_no") @db.VarChar(48)
+  amount       Decimal?  @db.Decimal(18, 2)
+  branchId     String?   @map("branch_id") @db.Uuid
+  requesterId  String    @map("requester_id") @db.Uuid
+  status       String    @db.VarChar(16) // PENDING | APPROVED | REJECTED | CANCELLED | AUTO_APPROVED
+  currentLevel Int?      @map("current_level")
+  summary      Json
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(6)
+
+  steps ApprovalStep[]
+
+  @@index([companyId, status, createdAt(sort: Desc)])
+  @@index([docType, docId])
+  @@map("approval_requests")
+  @@schema("core")
+}
+
+model ApprovalStep {
+  id             String    @id @db.Uuid
+  requestId      String    @map("request_id") @db.Uuid
+  level          Int
+  approverRoleId String    @map("approver_role_id") @db.Uuid
+  status         String    @db.VarChar(16) // WAITING | PENDING | APPROVED | REJECTED | SKIPPED
+  decidedBy      String?   @map("decided_by") @db.Uuid
+  decidedAt      DateTime? @map("decided_at") @db.Timestamptz(6)
+  note           String?   @db.VarChar(500)
+
+  request      ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  approverRole Role            @relation(fields: [approverRoleId], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, level])
+  @@index([approverRoleId, status])
+  @@map("approval_steps")
   @@schema("core")
 }

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import { DomainError } from '@vantor/domain-kit';
-import type { LoginInput, MeResponse } from '@vantor/contracts';
+import type { ChangeOwnPasswordInput, LoginInput, MeResponse } from '@vantor/contracts';
 import { PrismaService } from '../../../../platform/prisma/prisma.service.js';
 import { SessionService } from '../../../../platform/auth/session.service.js';
 import { AuditService } from '../../../../platform/audit/audit.service.js';
@@ -58,6 +58,24 @@ export class AuthService {
       });
     });
     return session;
+  }
+
+  /** A5: change own password; other sessions are revoked, the current one stays (CORE-R10). */
+  async changePassword(actor: Actor, input: ChangeOwnPasswordInput): Promise<{ revokedSessions: number }> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: actor.userId } });
+    const ok = await verify(user.passwordHash, input.currentPassword).catch(() => false);
+    if (!ok) throw new DomainError('AUTH_WRONG_CURRENT_PASSWORD', 'Password saat ini salah.');
+    return this.prisma.tx(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { passwordHash: await hash(input.newPassword) } });
+      const revokedSessions = await this.sessions.revokeAllForUser(tx, user.id, actor.sessionId);
+      await this.audit.record(tx, actor, {
+        action: 'CHANGE_PASSWORD',
+        entity: 'core.user',
+        entityId: user.id,
+        after: { revokedSessions },
+      });
+      return { revokedSessions };
+    });
   }
 
   logout(token: string): Promise<void> {

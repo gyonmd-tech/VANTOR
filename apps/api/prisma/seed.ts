@@ -1,8 +1,9 @@
 /**
- * Reference-data seed (idempotent). Creates the case-study company, branches, default roles and the
- * admin user. Dummy business data is NOT seeded here: it comes from the Python simulator (ADR-007).
+ * Reference-data seed (idempotent). Creates the case-study company, branches, warehouses, roles,
+ * document formats, approval rules, the admin user and (optionally) demo approvers.
+ * Dummy business data is NOT seeded here: it comes from the Python simulator (ADR-007).
  *
- * Run: pnpm db:seed   (reads DATABASE_URL and SEED_ADMIN_* from the root .env)
+ * Run: pnpm db:seed   (reads DATABASE_URL, SEED_ADMIN_* and SEED_DEMO_PASSWORD from the root .env)
  */
 import path from 'node:path';
 import { hash } from '@node-rs/argon2';
@@ -30,12 +31,65 @@ const BRANCHES = [
 ];
 
 /** Default roles from docs/foundation/02 §5. Permissions grow as modules are built. */
-const ROLES: { code: string; name: string; permissions: string[] | 'ALL' }[] = [
-  { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL' },
-  { code: 'DIRECTOR', name: 'Direktur', permissions: ['core.product.view', 'core.audit.view'] },
-  { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: ['core.product.view', 'core.product.create', 'core.product.update'] },
-  { code: 'WAREHOUSE_HEAD', name: 'Kepala Gudang', permissions: ['core.product.view'] },
-  { code: 'CASHIER', name: 'Kasir', permissions: ['core.product.view'] },
+const VIEW = ['core.product.view'];
+const DECIDE = 'core.approval.decide';
+const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
+  { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
+  {
+    code: 'DIRECTOR',
+    name: 'Direktur',
+    permissions: [...VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view'],
+  },
+  { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view'] },
+  { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, DECIDE] },
+  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, DECIDE, 'core.setting.view', 'core.setting.manage'] },
+  { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, 'core.product.create', 'core.product.update'] },
+  { code: 'WAREHOUSE_HEAD', name: 'Kepala Gudang', permissions: [...VIEW, DECIDE, 'core.branch.view'] },
+  { code: 'STORE_HEAD', name: 'Kepala Toko', permissions: [...VIEW, DECIDE] },
+  { code: 'CASHIER', name: 'Kasir', permissions: VIEW },
+];
+
+/** Warehouses and rack locations per branch (docs/foundation/02 §2). */
+type Loc = [code: string, name: string, type: string];
+const STORE_LOCATIONS: Loc[] = [
+  ['RAK-DISPLAY', 'Rak display toko', 'DISPLAY'],
+  ['GUDANG-BELAKANG', 'Gudang belakang toko', 'STORAGE'],
+];
+const WAREHOUSES: { branch: string; code: string; name: string; locations: Loc[] }[] = [
+  {
+    branch: 'DC-CKR',
+    code: 'GD-CKR',
+    name: 'Gudang Utama Cikarang',
+    locations: [
+      ['A-01-01', 'Zona A rak 01 tingkat 01', 'STORAGE'],
+      ['A-01-02', 'Zona A rak 01 tingkat 02', 'STORAGE'],
+      ['B-01-01', 'Zona B rak 01 tingkat 01', 'STORAGE'],
+      ['STG-01', 'Area staging pengiriman', 'STAGING'],
+      ['KRT-01', 'Karantina barang rusak/ED', 'QUARANTINE'],
+    ],
+  },
+  { branch: 'TK-BKS', code: 'GD-BKS', name: 'Gudang Toko Bekasi', locations: STORE_LOCATIONS },
+  { branch: 'TK-CBT', code: 'GD-CBT', name: 'Gudang Toko Cibitung', locations: STORE_LOCATIONS },
+  { branch: 'TK-TMB', code: 'GD-TMB', name: 'Gudang Toko Tambun', locations: STORE_LOCATIONS },
+];
+
+/** Document number formats (ADR-010). */
+const STD = '{TYPE}/{BRANCH}/{YYYY}/{MM}/{SEQ:5}';
+const FORMATS: [docType: string, name: string, pattern: string, reset: 'MONTHLY' | 'YEARLY' | 'NEVER'][] = [
+  ['PR', 'Purchase Request', STD, 'MONTHLY'],
+  ['PO', 'Purchase Order', STD, 'MONTHLY'],
+  ['GR', 'Penerimaan Barang', STD, 'MONTHLY'],
+  ['PI', 'Tagihan Supplier', STD, 'MONTHLY'],
+  ['PAY', 'Pembayaran Supplier', STD, 'MONTHLY'],
+  ['SO', 'Sales Order', STD, 'MONTHLY'],
+  ['DO', 'Surat Jalan', STD, 'MONTHLY'],
+  ['SI', 'Faktur Penjualan', STD, 'MONTHLY'],
+  ['RCV', 'Pelunasan Pelanggan', STD, 'MONTHLY'],
+  ['TRF', 'Transfer Stok', STD, 'MONTHLY'],
+  ['ADJ', 'Penyesuaian Stok', STD, 'MONTHLY'],
+  ['POS', 'Transaksi Kasir', '{BRANCH}{YY}{MM}{SEQ:6}', 'MONTHLY'],
+  ['JV', 'Jurnal Manual', '{TYPE}/{YYYY}/{MM}/{SEQ:5}', 'MONTHLY'],
+  ['TEST', 'Uji Aturan Approval', 'UJI/{BRANCH}/{YYYY}/{SEQ:4}', 'YEARLY'],
 ];
 
 export async function seed(db: PrismaClient = prisma, opts = { adminPassword: process.env.SEED_ADMIN_PASSWORD }) {
@@ -51,13 +105,15 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
   });
 
   const branchIds: string[] = [];
+  const branchByCode: Record<string, string> = {};
   for (const b of BRANCHES) {
     const row = await db.branch.upsert({
       where: { companyId_code: { companyId: company.id, code: b.code } },
       create: { id: uuidv7(), companyId: company.id, ...b },
-      update: { name: b.name, kind: b.kind },
+      update: {},
     });
     branchIds.push(row.id);
+    branchByCode[b.code] = row.id;
   }
 
   for (const p of ALL_PERMISSIONS) {
@@ -68,8 +124,8 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
   for (const r of ROLES) {
     const role = await db.role.upsert({
       where: { code: r.code },
-      create: { id: uuidv7(), code: r.code, name: r.name },
-      update: { name: r.name },
+      create: { id: uuidv7(), code: r.code, name: r.name, isSystem: r.isSystem ?? false },
+      update: { isSystem: r.isSystem ?? false },
     });
     roleIds[r.code] = role.id;
     const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.map((p) => p.key) : r.permissions;
@@ -91,7 +147,75 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     skipDuplicates: true,
   });
 
-  return { companyId: company.id, adminId: admin.id, roleIds, branchIds };
+  // ─── M1a: warehouses & locations ────────────────────────────────────────
+  for (const w of WAREHOUSES) {
+    const wh = await db.warehouse.upsert({
+      where: { companyId_code: { companyId: company.id, code: w.code } },
+      create: { id: uuidv7(), companyId: company.id, branchId: branchByCode[w.branch]!, code: w.code, name: w.name },
+      update: {},
+    });
+    for (const [code, name, type] of w.locations) {
+      await db.location.upsert({
+        where: { warehouseId_code: { warehouseId: wh.id, code } },
+        create: { id: uuidv7(), warehouseId: wh.id, code, name, type },
+        update: {},
+      });
+    }
+  }
+
+  // ─── M1a: document formats (never overwrite an admin's change) ─────────
+  for (const [docType, name, pattern, resetPeriod] of FORMATS) {
+    await db.documentFormat.upsert({
+      where: { companyId_docType: { companyId: company.id, docType } },
+      create: { companyId: company.id, docType, name, pattern, resetPeriod },
+      update: {},
+    });
+  }
+
+  // ─── M1a: approval rules, policy from docs/foundation/02 §7 (only on first seed) ─
+  if ((await db.approvalRule.count({ where: { companyId: company.id } })) === 0) {
+    const rule = (docType: string, level: number, role: string, minAmount: string | null) => ({
+      id: uuidv7(),
+      companyId: company.id,
+      docType,
+      level,
+      approverRoleId: roleIds[role]!,
+      minAmount,
+    });
+    await db.approvalRule.createMany({
+      data: [
+        rule('PO', 1, 'OPS_MANAGER', '0'),
+        rule('PO', 2, 'DIRECTOR', '50000000'),
+        rule('TEST', 1, 'OPS_MANAGER', '0'),
+        rule('TEST', 2, 'DIRECTOR', '50000000'),
+        rule('ADJ', 1, 'WAREHOUSE_HEAD', '0'),
+        rule('ADJ', 2, 'OPS_MANAGER', '1000000'),
+        rule('JV', 1, 'FINANCE_MANAGER', null),
+      ],
+    });
+  }
+
+  // ─── Demo approvers, only when SEED_DEMO_PASSWORD is set ────────────────
+  const demoPassword = process.env.SEED_DEMO_PASSWORD;
+  if (demoPassword && demoPassword !== 'change-me') {
+    const demoHash = await hash(demoPassword);
+    const demo: [username: string, fullName: string, role: string, branches: string[]][] = [
+      ['manajer.ops', 'Budi Santoso', 'OPS_MANAGER', branchIds],
+      ['direktur', 'Hendra Wijaya', 'DIRECTOR', branchIds],
+      ['kepala.gudang', 'Siti Rahma', 'WAREHOUSE_HEAD', [branchByCode['DC-CKR']!]],
+    ];
+    for (const [username, fullName, role, branches] of demo) {
+      const u = await db.user.upsert({
+        where: { username },
+        create: { id: uuidv7(), companyId: company.id, username, fullName, passwordHash: demoHash },
+        update: {},
+      });
+      await db.userRole.createMany({ data: [{ userId: u.id, roleId: roleIds[role]! }], skipDuplicates: true });
+      await db.userBranchAccess.createMany({ data: branches.map((branchId) => ({ userId: u.id, branchId })), skipDuplicates: true });
+    }
+  }
+
+  return { companyId: company.id, adminId: admin.id, roleIds, branchIds, branchByCode };
 }
 
 // Run only when executed directly (the integration tests import `seed`).
