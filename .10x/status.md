@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M0 selesai & dirilis sebagai v0.0.1; berikutnya Phase 0–3 untuk M1 (Core Platform)
+**Fase saat ini:** M1a — Phase 4 Implementation (spec, ADR-009/010, rencana task selesai)
 **Terakhir diupdate:** 2026-11-09
 
 ## Lingkungan

@@ -46,8 +46,11 @@ stateDiagram-v2
 | CORE-R07 | Perubahan harga jual tercatat di audit dengan tanggal berlaku |
 
 ## 11. Pertanyaan terbuka
-| # | Pertanyaan | Pengaruh ke |
-|---|---|---|
-| 1 | Apakah harga grosir berbeda per cabang/toko? | Struktur price list |
-| 2 | Apakah satu pelanggan bisa punya beberapa alamat kirim? | Partner, DO |
-| 3 | Approval lewat HP (link/notifikasi) dibutuhkan di v1? | Notifikasi |
+| # | Pertanyaan | Pengaruh ke | Jawaban / keputusan | Tanggal |
+|---|---|---|---|---|
+| 1 | Apakah harga grosir berbeda per cabang/toko? | Struktur price list | **Ya.** Harga berbeda antara retail/grosir **dan** antar cabang. Program dibuat dulu; data harga dummy dari seed, data asli menyusul lewat impor | 2026-11-09 |
+| 2 | Apakah satu pelanggan bisa punya beberapa alamat kirim? | Partner, DO | **Ya**, setiap pelanggan bisa punya lebih dari satu alamat | 2026-11-09 |
+| 3 | Approval lewat HP (link/notifikasi) dibutuhkan di v1? | Notifikasi | **Boleh, selama tidak menyulitkan** → inbox approval web yang ramah HP; tanpa integrasi WhatsApp di v1 | 2026-11-09 |
+
+## 12. Ide pemilik untuk M1 (2026-11-09)
+Halaman **Administrasi** sebagai satu tempat untuk: master data, pengaturan, analitik sistem, fitur dasar besar, dan **pengolahan data (impor/ekspor)**. Sedang di-brainstorm, lihat `.10x/specs/` setelah disetujui.

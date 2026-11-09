@@ -3,3 +3,4 @@ Persona & kebijakan ada di docs/foundation/02. Spek modul ada di docs/modules/ (
 
 ## Fitur aktif
 - [vantor-erp-foundation](vantor-erp-foundation.md)
+- [m1a-admin-foundation](m1a-admin-foundation.md) — fondasi administrasi

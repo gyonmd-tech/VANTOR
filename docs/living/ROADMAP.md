@@ -1,7 +1,7 @@
 # ROADMAP — Vantor ERP
 
 **Dokumen hidup.** Diupdate setiap task atau milestone selesai, dan saat review mingguan.
-**Terakhir diupdate:** 2026-11-09 · **Milestone aktif:** M0 selesai → M1 berikutnya
+**Terakhir diupdate:** 2026-11-09 · **Milestone aktif:** M1a (Fondasi Administrasi) 🟦
 
 > Estimasi memakai **minggu efektif** dengan asumsi ± 15–20 jam kerja per minggu. Setiap milestone diakhiri dengan **demo yang bisa dijalankan**, bukan sekadar "kode selesai".
 
@@ -12,7 +12,8 @@
 | # | Milestone | Hasil yang bisa didemokan | Estimasi | Status |
 |---|---|---|---|---|
 | M0 | Walking Skeleton | Login → CRUD Produk → tersimpan di Postgres → tampil di web, CI hijau | 1–2 mgg | ✅ Selesai (CI hijau 2026-11-09) |
-| M1 | Core Platform | User/role/cabang, master lengkap, harga bertingkat, approval engine, penomoran, audit | 3 mgg | ⬜ |
+| M1a | Fondasi Administrasi | Area `/admin`: organisasi, user & peran, pengaturan, penomoran, mesin approval + inbox HP, analitik sistem | 2,5 mgg | 🟦 Berjalan |
+| M1b | Master Data & Data Hub | Master lengkap, harga per saluran & cabang, banyak alamat pelanggan, impor/ekspor, data dummy | 2,5 mgg | ⬜ |
 | M2 | Inventory | Stock ledger, batch/ED, transfer DC→toko, opname, moving average | 3 mgg | ⬜ |
 | M3 | Purchasing | PR → PO (approval) → GR parsial → supplier invoice → retur | 2–3 mgg | ⬜ |
 | M4 | Accounting | COA, outbox + jurnal otomatis dari M2/M3, AP, kas/bank, neraca saldo, L/R, neraca | 3 mgg | ⬜ |
@@ -21,7 +22,7 @@
 | M7 | POS Kasir | Layar kasir, shift, promo, pembayaran campuran, struk, setoran, deploy demo | 3 mgg | ⬜ |
 | M8 | Data Platform & Dashboard | Simulator 12 bulan, dbt marts, dashboard per peran, forecast reorder | 3 mgg | ⬜ |
 | M9 | AI Office 3D | Kantor 3D live/replay + asisten AI | 3–4 mgg | ⬜ |
-| | **Total** | | **± 26–29 mgg (± 6–7 bulan)** | |
+| | **Total** | | **± 28–31 mgg (± 7 bulan)** | |
 
 Status: ⬜ belum · 🟦 berjalan · ✅ selesai · ⛔ terblokir
 
@@ -32,9 +33,10 @@ gantt
     axisFormat %s
     section Fondasi
     M0 Walking Skeleton :m0, 0, 2
-    M1 Core Platform    :m1, after m0, 3
+    M1a Fondasi Admin   :m1a, after m0, 3
+    M1b Master & Data Hub :m1b, after m1a, 3
     section Operasional
-    M2 Inventory        :m2, after m1, 3
+    M2 Inventory        :m2, after m1b, 3
     M3 Purchasing       :m3, after m2, 3
     M4 Accounting       :m4, after m3, 3
     M5 Sales + AR       :m5, after m4, 3
@@ -86,7 +88,7 @@ Project ini dirancang supaya **setiap titik berhenti tetap bernilai**:
 
 Detail task setiap milestone ditulis **saat milestone sebelumnya hampir selesai**, berdasarkan spek modul yang sudah `Ready`.
 
-- **M1:** org (cabang/gudang/lokasi) · user & role UI · permission sync · cakupan cabang · master produk lengkap (UoM, barcode, kategori, merek) · partner + profil · price list · approval engine + inbox · penomoran · import CSV · notifikasi in-app
+- **M1 (dipecah 2026-11-09, lihat `.10x/specs/2026-11-09-m1a-admin-foundation-design.md`):** org (cabang/gudang/lokasi) · user & role UI · permission sync · cakupan cabang · master produk lengkap (UoM, barcode, kategori, merek) · partner + profil · price list · approval engine + inbox · penomoran · import CSV · notifikasi in-app
 - **M2:** stock ledger & balance · batch/ED · moving average · facade `receive/issue/reserve` · transfer · opname & adjustment · reorder point · kartu stok
 - **M3:** PR · PO + approval + PDF · GR parsial (batch, rusak) · supplier invoice + 3-way match · retur pembelian · laporan PO outstanding
 - **M4:** COA & mapping · periode · outbox handler → jurnal (GR, PI, PAY, ADJ) · AP sub-ledger + pembayaran · kas/bank · laporan keuangan · halaman antrean event · invarian I1–I9
@@ -102,3 +104,4 @@ Detail task setiap milestone ditulis **saat milestone sebelumnya hampir selesai*
 |---|---|---|
 | 2026-11-08 | Roadmap awal dibuat | Fase 0 brainstorming |
 | 2026-11-09 | M0 selesai; Postgres native menggantikan Docker | Docker belum terpasang |
+| 2026-11-09 | M1 dipecah menjadi M1a (admin) & M1b (master data + Data Hub) | Ide pemilik: halaman Administrasi & impor/ekspor |
