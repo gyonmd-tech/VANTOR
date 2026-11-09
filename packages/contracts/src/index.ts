@@ -8,3 +8,6 @@ export * from './settings';
 export * from './numbering';
 export * from './approvals';
 export * from './system';
+export * from './partners';
+export * from './pricing';
+export * from './datahub';

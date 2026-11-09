@@ -1,36 +1,32 @@
-import { DomainError, Money } from '@vantor/domain-kit';
+import { DomainError, Quantity } from '@vantor/domain-kit';
 import type { CreateProductDto, UpdateProductDto } from '@vantor/contracts';
 
-/** Product as the domain sees it. Money is a value object, never a float. */
+/** Product as the domain sees it (prices live in the pricing module, ADR-012). */
 export type Product = {
   id: string;
   companyId: string;
   code: string;
   name: string;
-  category: string;
+  categoryId: string;
+  brandId: string | null;
   baseUom: string;
-  barcode: string | null;
-  retailPrice: Money;
   trackBatch: boolean;
   isActive: boolean;
   version: number;
 };
 
 type Changes = Record<string, { from: unknown; to: unknown }>;
-const EDITABLE = ['name', 'category', 'barcode', 'retailPrice', 'trackBatch', 'isActive'] as const;
+const EDITABLE = ['name', 'categoryId', 'brandId', 'trackBatch', 'isActive'] as const;
 
 export function createProduct(id: string, companyId: string, dto: CreateProductDto): Product {
-  const retailPrice = Money.of(dto.retailPrice);
-  assertPrice(retailPrice);
   return {
     id,
     companyId,
     code: dto.code,
     name: dto.name,
-    category: dto.category,
+    categoryId: dto.categoryId,
+    brandId: dto.brandId,
     baseUom: dto.baseUom,
-    barcode: dto.barcode ?? null,
-    retailPrice,
     trackBatch: dto.trackBatch,
     isActive: true,
     version: 1,
@@ -38,39 +34,54 @@ export function createProduct(id: string, companyId: string, dto: CreateProductD
 }
 
 /**
- * Apply an edit with optimistic locking. Returns the new state and a field-level diff for audit/events.
+ * Apply an edit with optimistic locking. Returns the new state and a field diff for audit/events.
  * `code` and `baseUom` are not editable (CORE-R02); the contract already omits them.
  */
-export function updateProduct(
-  current: Product,
-  patch: UpdateProductDto,
-): { next: Product; changes: Changes } {
+export function updateProduct(current: Product, patch: UpdateProductDto): { next: Product; changes: Changes } {
   if (patch.version !== current.version) {
-    throw new DomainError(
-      'CORE_PRODUCT_VERSION_CONFLICT',
-      'Produk sudah diubah orang lain. Muat ulang lalu ulangi perubahan.',
-      { expected: current.version, received: patch.version },
-    );
+    throw new DomainError('CORE_PRODUCT_VERSION_CONFLICT', 'Produk sudah diubah orang lain. Muat ulang lalu ulangi perubahan.', {
+      expected: current.version,
+      received: patch.version,
+    });
   }
-  const next: Product = { ...current, version: current.version + 1 };
   const changes: Changes = {};
-
+  const next: Product = { ...current };
   for (const field of EDITABLE) {
-    const raw = patch[field];
-    if (raw === undefined) continue;
-    const value = field === 'retailPrice' ? Money.of(raw as string) : field === 'barcode' ? (raw ?? null) : raw;
-    const before = current[field];
-    const same = before instanceof Money ? before.equals(value as Money) : before === value;
-    if (same) continue;
-    changes[field] = { from: before instanceof Money ? before.toString() : before, to: value instanceof Money ? value.toString() : value };
+    const value = patch[field];
+    if (value === undefined || value === current[field]) continue;
+    changes[field] = { from: current[field], to: value };
     (next as Record<string, unknown>)[field] = value;
   }
-
-  assertPrice(next.retailPrice);
   if (Object.keys(changes).length === 0) return { next: current, changes };
-  return { next, changes };
+  return { next: { ...next, version: current.version + 1 }, changes };
 }
 
-function assertPrice(p: Money): void {
-  if (p.isNegative()) throw new DomainError('CORE_PRODUCT_INVALID_PRICE', 'Harga tidak boleh negatif.');
+// ─── Units (CORE-R03, CORE-R17) ─────────────────────────────────────────
+
+export type Uom = { uomCode: string; factorToBase: string; isBase: boolean; isPurchaseDefault: boolean; isSalesDefault: boolean };
+
+/** Validate the full unit set of a product. Returns the normalized list. */
+export function validateUoms(baseUom: string, uoms: Uom[]): Uom[] {
+  const base = uoms.filter((u) => u.isBase);
+  if (base.length !== 1 || base[0]!.uomCode !== baseUom) {
+    throw new DomainError('CORE_UOM_BASE_INVALID', `Satuan dasar harus tepat satu, yaitu ${baseUom}.`);
+  }
+  if (!Quantity.of(base[0]!.factorToBase).equals(1)) throw new DomainError('CORE_UOM_BASE_INVALID', 'Faktor satuan dasar harus 1.');
+  const seen = new Set<string>();
+  for (const u of uoms) {
+    if (seen.has(u.uomCode)) throw new DomainError('CORE_DUPLICATE_UOM', `Satuan ${u.uomCode} ganda.`);
+    seen.add(u.uomCode);
+    if (!u.isBase && !Quantity.of(u.factorToBase).greaterThan(1)) {
+      throw new DomainError('CORE_UOM_FACTOR_INVALID', `Faktor ${u.uomCode} harus lebih dari 1.`);
+    }
+  }
+  // Exactly one default per purpose; fall back to the base unit.
+  for (const flag of ['isPurchaseDefault', 'isSalesDefault'] as const) {
+    const marked = uoms.filter((u) => u[flag]);
+    if (marked.length !== 1) {
+      const keep = marked.at(-1)?.uomCode ?? baseUom;
+      for (const u of uoms) u[flag] = u.uomCode === keep;
+    }
+  }
+  return uoms;
 }

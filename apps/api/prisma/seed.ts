@@ -32,18 +32,19 @@ const BRANCHES = [
 
 /** Default roles from docs/foundation/02 §5. Permissions grow as modules are built. */
 const VIEW = ['core.product.view'];
+const MASTER_VIEW = ['core.partner.view', 'core.price.view'];
 const DECIDE = 'core.approval.decide';
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
     code: 'DIRECTOR',
     name: 'Direktur',
-    permissions: [...VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view'],
+    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view'],
   },
   { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view'] },
-  { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, DECIDE] },
-  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, DECIDE, 'core.setting.view', 'core.setting.manage'] },
-  { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, 'core.product.create', 'core.product.update'] },
+  { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.partner.manage', 'core.price.manage', 'core.datahub.import', 'core.datahub.export'] },
+  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage'] },
+  { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, ...MASTER_VIEW, 'core.product.create', 'core.product.update', 'core.category.manage', 'core.partner.manage', 'core.datahub.import', 'core.datahub.export'] },
   { code: 'WAREHOUSE_HEAD', name: 'Kepala Gudang', permissions: [...VIEW, DECIDE, 'core.branch.view'] },
   { code: 'STORE_HEAD', name: 'Kepala Toko', permissions: [...VIEW, DECIDE] },
   { code: 'CASHIER', name: 'Kasir', permissions: VIEW },
@@ -145,6 +146,25 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
   await db.userBranchAccess.createMany({
     data: branchIds.map((branchId) => ({ userId: admin.id, branchId })),
     skipDuplicates: true,
+  });
+
+  // ─── M1b: price lists (also created by the M1b migration for existing companies) ─
+  for (const [code, name, channel] of [
+    ['RETAIL', 'Retail (toko)', 'RETAIL'],
+    ['GROSIR-1', 'Grosir 1 (warung/toko kecil)', 'WHOLESALE'],
+    ['GROSIR-2', 'Grosir 2 (agen/minimarket)', 'WHOLESALE'],
+  ] as const) {
+    await db.priceList.upsert({
+      where: { companyId_code: { companyId: company.id, code } },
+      create: { id: uuidv7(), companyId: company.id, code, name, channel },
+      update: {},
+    });
+  }
+  // A default category so products can be created right after a fresh install.
+  await db.category.upsert({
+    where: { companyId_code: { companyId: company.id, code: 'UMUM' } },
+    create: { id: uuidv7(), companyId: company.id, code: 'UMUM', name: 'Umum' },
+    update: {},
   });
 
   // ─── M1a: warehouses & locations ────────────────────────────────────────

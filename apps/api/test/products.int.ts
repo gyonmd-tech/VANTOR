@@ -10,6 +10,8 @@ let prisma: PrismaService;
 
 beforeAll(async () => {
   ({ app, prisma } = await createTestApp());
+  const umum = await prisma.category.findFirstOrThrow({ where: { code: 'UMUM' } });
+  product.categoryId = umum.id;
 });
 afterAll(async () => {
   await app?.close();
@@ -22,7 +24,7 @@ const CODE = `MIE-${RUN}`;
 const product = {
   code: CODE.toLowerCase(),
   name: `Mi Goreng Spesial ${RUN}`,
-  category: 'Mi Instan',
+  categoryId: '',
   baseUom: 'PCS',
   barcode: BARCODE,
   retailPrice: '3500',
@@ -73,7 +75,9 @@ describe('products', () => {
   it('creates a product: row + outbox event + audit log in one transaction', async () => {
     const { agent, csrf } = await loginAs(app, 'admin', ADMIN_PASSWORD);
     const res = await agent.post('/api/v1/products').set('x-csrf-token', csrf).send(product).expect(201);
-    expect(res.body).toMatchObject({ code: CODE, retailPrice: '3500.00', version: 1, isActive: true });
+    expect(res.body).toMatchObject({ code: CODE, retailPrice: '3500.00', version: 1, isActive: true, baseUom: 'PCS' });
+    expect(res.body.uoms).toEqual([expect.objectContaining({ uomCode: 'PCS', factorToBase: '1', isBase: true })]);
+    expect(res.body.barcodes).toEqual([expect.objectContaining({ code: BARCODE, uomCode: 'PCS' })]);
     createdId = res.body.id;
 
     const events = await prisma.outboxEvent.findMany({ where: { aggregateId: createdId } });
@@ -114,7 +118,7 @@ describe('products', () => {
     const res = await agent
       .post('/api/v1/products')
       .set('x-csrf-token', csrf)
-      .send({ ...product, code: `OK-${RUN}`, retailPrice: '1.234', baseUom: 'GALON' })
+      .send({ ...product, code: `OK-${RUN}`, retailPrice: '1.234', baseUom: 'G4L' })
       .expect(400);
     expect(res.body.code).toBe('VALIDATION_FAILED');
     expect(res.body.errors.map((e: { path: string }) => e.path).sort()).toEqual(['baseUom', 'retailPrice']);
@@ -122,14 +126,14 @@ describe('products', () => {
 
   it('updates with optimistic locking and records a diff', async () => {
     const { agent, csrf } = await loginAs(app, 'admin', ADMIN_PASSWORD);
-    const ok = await agent.patch(`/api/v1/products/${createdId}`).set('x-csrf-token', csrf).send({ retailPrice: '3750', version: 1 }).expect(200);
-    expect(ok.body).toMatchObject({ retailPrice: '3750.00', version: 2 });
+    const ok = await agent.patch(`/api/v1/products/${createdId}`).set('x-csrf-token', csrf).send({ name: `Mi Goreng Baru ${RUN}`, version: 1 }).expect(200);
+    expect(ok.body).toMatchObject({ name: `Mi Goreng Baru ${RUN}`, version: 2, retailPrice: '3500.00' });
 
     const stale = await agent.patch(`/api/v1/products/${createdId}`).set('x-csrf-token', csrf).send({ name: 'Basi', version: 1 }).expect(409);
     expect(stale.body.code).toBe('CORE_PRODUCT_VERSION_CONFLICT');
 
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityId: createdId, action: 'UPDATE' } });
-    expect(audit.before).toEqual({ retailPrice: { from: '3500.00', to: '3750.00' } });
+    expect(audit.before).toEqual({ name: { from: `Mi Goreng Spesial ${RUN}`, to: `Mi Goreng Baru ${RUN}` } });
   });
 
   it('lists with search and paging', async () => {
