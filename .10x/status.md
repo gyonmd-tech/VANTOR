@@ -25,3 +25,4 @@
 - [x] Spec, ADR-009/010, rencana
 - [x] API + web + seed
 - [x] Verifikasi: 69 unit · 27 integration · 4 E2E · review `.10x/reviews/2026-11-09-m1a-review.md`
+- [x] Merge ke main + tag v0.1.0; CI hijau (run 42580546124)
