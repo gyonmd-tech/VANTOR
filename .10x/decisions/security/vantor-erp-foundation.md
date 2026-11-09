@@ -16,3 +16,5 @@
 | Rahasia di `.env` (di-ignore Git) | ✅ | `.env.example` tanpa nilai |
 
 **Temuan lingkungan (bukan kode):** setelah reset password `postgres`, `pg_hba.conf` **dan** cadangannya berisi `trust` untuk localhost — siapa pun di komputer ini bisa login ke Postgres tanpa password. Perbaikan menunggu pemilik (butuh Administrator). Lihat review.
+
+**Update 2026-11-09:** `pg_hba.conf` sudah kembali ke `scram-sha-256`; login dengan password salah ditolak, `app_rw` tetap bisa login.

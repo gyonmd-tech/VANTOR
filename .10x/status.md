@@ -17,4 +17,5 @@
 41 unit · 14 integration · 2 E2E · boundaries 0 pelanggaran · pytest/ruff lulus. CI GitHub hijau: https://github.com/gyonmd-tech/VANTOR/actions/runs/42553216879
 
 ## Blocker / tindakan pemilik
-- `pg_hba.conf` masih `trust` → kembalikan ke `scram-sha-256` (Administrator).
+- Tidak ada blocker. Disarankan: upgrade Node ke LTS terbaru.
+- 2026-11-09: `pg_hba.conf` sudah kembali `scram-sha-256` (terverifikasi).
