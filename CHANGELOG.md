@@ -4,6 +4,18 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-11-09 — M1b Master Data & Data Hub
+
+### Ditambahkan
+- **Kategori & merek**, **satuan bertingkat** (mis. PCS → PAK → DUS) dan **barcode per satuan** untuk setiap produk.
+- **Mitra**: pelanggan dan/atau supplier dengan profil (kelas, daftar harga, limit kredit, termin, lead time) dan **banyak alamat** (satu utama).
+- **Daftar harga** Retail, Grosir 1, Grosir 2 dengan **tanggal berlaku**, harga khusus cabang, dan harga bertingkat per jumlah; jadwalkan & batalkan harga; riwayat harga per produk.
+- **Data Hub**: template Excel, impor .xlsx/.csv dengan pratinjau per baris dan simpan semua-atau-tidak, ekspor Excel/CSV, riwayat impor.
+- **Data dummy** (Python `uv run seed-master`): 800 produk, 12 supplier, 300 pelanggan, 372 alamat, 4.434 harga — dimasukkan lewat Data Hub.
+
+### Diubah
+- Harga retail tidak lagi disimpan di produk; dipindahkan otomatis ke daftar harga Retail (migrasi data).
+
 ## [0.1.0] — 2026-11-09 — M1a Fondasi Administrasi
 
 ### Ditambahkan

@@ -16,7 +16,7 @@ const admin = {
   password: process.env.SEED_ADMIN_PASSWORD ?? '',
 };
 
-test('login → tambah produk → muncul di daftar → ubah harga', async ({ page }) => {
+test('login → tambah produk (kategori, barcode, harga) → satuan DUS → muncul di daftar', async ({ page }) => {
   test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
   const code = `E2E-${Date.now().toString(36).toUpperCase()}`;
 
@@ -31,20 +31,24 @@ test('login → tambah produk → muncul di daftar → ubah harga', async ({ pag
   await page.getByRole('button', { name: '+ Tambah produk' }).click();
   await page.getByRole('textbox', { name: 'Kode produk' }).fill(code);
   await page.getByRole('textbox', { name: 'Nama produk' }).fill('Produk Uji E2E');
-  await page.getByRole('textbox', { name: 'Kategori' }).fill('Uji');
+  await page.getByRole('combobox', { name: 'Kategori' }).selectOption({ label: 'Umum' });
   await page.getByRole('textbox', { name: 'Harga retail (Rp)' }).fill('12500');
   await page.getByRole('button', { name: 'Simpan produk' }).click();
 
-  await expect(page).toHaveURL(/\/products$/);
+  // After saving, the product page opens to continue with units and barcodes.
+  await expect(page.getByRole('heading', { name: 'Produk Uji E2E' })).toBeVisible();
+  // An input with a <datalist> has the combobox role.
+  await page.getByRole('combobox', { name: 'Satuan', exact: true }).fill('DUS');
+  await page.getByRole('textbox', { name: 'Isi (PCS)' }).fill('40');
+  await page.getByRole('button', { name: 'Simpan satuan' }).click();
+  await expect(page.getByRole('cell', { name: '40 PCS' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Rp 12.500' })).toBeVisible(); // price history
+
+  await page.goto('/products');
   await page.getByRole('textbox', { name: 'Cari produk' }).fill(code);
   const row = page.getByRole('row', { name: new RegExp(code) });
   await expect(row).toContainText('Rp 12.500');
-
-  await row.getByRole('link', { name: code }).click();
-  await page.getByRole('textbox', { name: 'Harga retail (Rp)' }).fill('13000');
-  await page.getByRole('button', { name: 'Simpan perubahan' }).click();
-  await page.getByRole('textbox', { name: 'Cari produk' }).fill(code);
-  await expect(page.getByRole('row', { name: new RegExp(code) })).toContainText('Rp 13.000');
+  await expect(row).toContainText('Umum');
 });
 
 test('validasi form tampil per field', async ({ page }) => {

@@ -4,11 +4,15 @@ version = "0.0.1"
 description = "Vantor ERP data platform: simulator, analytics pipeline, forecasts (ADR-007)"
 requires-python = ">=3.12"
 dependencies = [
+  "faker>=40.44.0",
+  "httpx>=0.28.1",
+  "openpyxl>=3.1.5",
   "psycopg[binary]>=3.2",
 ]
 
 [project.scripts]
 check-db = "vantor_data.check_db:main"
+seed-master = "vantor_data.master.load:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
@@ -23,3 +27,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Product catalogue data tables read better as one line per category.
+"vantor_data/master/generate.py" = ["E501"]

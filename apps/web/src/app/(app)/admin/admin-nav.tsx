@@ -17,8 +17,11 @@ export const ADMIN_SECTIONS: { href: string; label: string; group: string; perm?
   { href: '/admin/approval-rules', label: 'Aturan approval', group: 'Konfigurasi', perm: P.approvalRule.manage },
   { href: '/admin/system', label: 'Analitik sistem', group: 'Sistem', perm: P.system.view },
   { href: '/admin/audit', label: 'Audit log', group: 'Sistem', perm: P.audit.view },
-  { href: '#master', label: 'Master data', group: 'Data', soon: 'M1b' },
-  { href: '#data-hub', label: 'Data Hub (impor/ekspor)', group: 'Data', soon: 'M1b' },
+  { href: '/products', label: 'Produk', group: 'Master data', perm: P.product.view },
+  { href: '/admin/catalog', label: 'Kategori & merek', group: 'Master data', perm: P.product.view },
+  { href: '/admin/partners', label: 'Mitra', group: 'Master data', perm: P.partner.view },
+  { href: '/admin/prices', label: 'Daftar harga', group: 'Master data', perm: P.price.view },
+  { href: '/admin/data-hub', label: 'Data Hub (impor/ekspor)', group: 'Master data', perm: P.datahub.import },
 ];
 
 export function AdminNav() {
