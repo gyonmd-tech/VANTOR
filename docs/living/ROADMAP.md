@@ -78,7 +78,7 @@ Project ini dirancang supaya **setiap titik berhenti tetap bernilai**:
 | 0.12 | Test: unit (domain-kit), integration (produk + DB), 1 E2E Playwright (login → tambah produk) | 4 jam | ✅ |
 | 0.13 | `services/data`: proyek uv + skrip cek koneksi `analytics_ro` | 1 jam | ✅ |
 | 0.14 | GitHub Actions CI (lint, typecheck, test dengan service Postgres) | 2 jam | ✅ |
-| 0.15 | Demo M0 + tag `v0.0.1` + update CHANGELOG | 1 jam | 🟦 tag menunggu merge ke main |
+| 0.15 | Demo M0 + tag `v0.0.1` + update CHANGELOG | 1 jam | ✅ |
 
 **Kriteria selesai M0:** `pnpm dev` menjalankan web + api, login sebagai admin, tambah produk, produk tampil di daftar, audit log dan outbox event tercatat, serta CI hijau.
 

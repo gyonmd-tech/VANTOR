@@ -1,7 +1,7 @@
 # Handoff → M1 Core Platform
 
 M0 selesai di `feat/m0-walking-skeleton`. Sebelum M1:
-1. Merge ke `main`, tag `v0.0.1`.
+1. ~~Merge ke `main`, tag `v0.0.1`~~ — selesai 2026-11-09.
 2. Pemilik memperdalam `docs/modules/core.md` (pertanyaan terbuka: harga per cabang, alamat kirim ganda, approval lewat HP) → status `Ready`.
 3. Rinci task M1 di ROADMAP (EM + Senior Engineer) dan tulis ADR bila ada keputusan baru (mis. adopsi `@nestjs/outbox`, shadcn di `packages/ui`).
 
