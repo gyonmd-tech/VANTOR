@@ -11,6 +11,7 @@ import { Prisma } from '../../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../../../platform/audit/audit.service.js';
 import type { Actor } from '../../../../platform/auth/actor.js';
+import { TRANSIT_CODE } from '../public/organization.facade.js';
 
 /** Cabang → gudang → lokasi rak (docs/foundation/02 §2, CORE-R08). */
 @Injectable()
@@ -110,6 +111,7 @@ export class OrganizationService {
   createLocation(actor: Actor, warehouseId: string, dto: LocationInputDto) {
     return this.prisma.tx(async (tx) => {
       await this.mustGetWarehouse(tx, actor, warehouseId);
+      assertNotReserved(dto.code);
       const row = await unique(
         () => tx.location.create({ data: { id: uuidv7(), warehouseId, ...dto } }),
         'CORE_DUPLICATE_LOCATION_CODE',
@@ -126,6 +128,9 @@ export class OrganizationService {
         where: { id, warehouse: { companyId: actor.companyId } },
       });
       if (!before) throw new DomainError('CORE_LOCATION_NOT_FOUND', 'Lokasi tidak ditemukan.');
+      // INV-R09: the TRANSIT location is managed by the system.
+      if (before.type === 'TRANSIT') throw new DomainError('CORE_LOCATION_SYSTEM_MANAGED', 'Lokasi TRANSIT dikelola sistem dan tidak bisa diubah.');
+      assertNotReserved(dto.code);
       const row = await unique(
         () => tx.location.update({ where: { id }, data: dto }),
         'CORE_DUPLICATE_LOCATION_CODE',
@@ -147,6 +152,10 @@ export class OrganizationService {
     if (!w) throw new DomainError('CORE_WAREHOUSE_NOT_FOUND', 'Gudang tidak ditemukan.');
     return w;
   }
+}
+
+function assertNotReserved(code: string) {
+  if (code === TRANSIT_CODE) throw new DomainError('CORE_LOCATION_RESERVED', `Kode ${TRANSIT_CODE} dipakai sistem untuk barang dalam perjalanan.`);
 }
 
 function toLocationDto(r: { id: string; warehouseId: string; code: string; name: string; type: string; isActive: boolean }): LocationDto {

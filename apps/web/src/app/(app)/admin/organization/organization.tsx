@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   BRANCH_KINDS,
   LOCATION_TYPES,
+  USER_LOCATION_TYPES,
   P,
   branchInputSchema,
   locationInputSchema,
@@ -32,6 +33,7 @@ const LOC_LABEL: Record<(typeof LOCATION_TYPES)[number], string> = {
   DISPLAY: 'Display',
   STAGING: 'Staging',
   QUARANTINE: 'Karantina',
+  TRANSIT: 'Dalam perjalanan (sistem)',
 };
 
 type Dialog =
@@ -261,7 +263,7 @@ function Locations({ warehouse, canManage }: { warehouse: WarehouseDto; canManag
             </Field>
             <Field label="Jenis" htmlFor={`${uid}-ltype`}>
               <Select id={`${uid}-ltype`} {...form.register('type')}>
-                {LOCATION_TYPES.map((t) => (
+                {USER_LOCATION_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {LOC_LABEL[t]}
                   </option>

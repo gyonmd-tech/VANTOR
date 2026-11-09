@@ -34,20 +34,28 @@ const BRANCHES = [
 const VIEW = ['core.product.view'];
 const MASTER_VIEW = ['core.partner.view', 'core.price.view'];
 const DECIDE = 'core.approval.decide';
+// M2 inventory (spec m2-inventory, decisions/staff-engineer/m2-inventory).
+const STOCK = 'inventory.stock.view';
+const COST = 'inventory.stock.view_cost';
+const INV_MANAGE = [STOCK, COST, 'inventory.transfer.request', 'inventory.transfer.manage', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'inventory.reorder.manage'];
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
     code: 'DIRECTOR',
     name: 'Direktur',
-    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view'],
+    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST],
   },
-  { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view'] },
-  { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.partner.manage', 'core.price.manage', 'core.datahub.import', 'core.datahub.export'] },
-  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage'] },
-  { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, ...MASTER_VIEW, 'core.product.create', 'core.product.update', 'core.category.manage', 'core.partner.manage', 'core.datahub.import', 'core.datahub.export'] },
-  { code: 'WAREHOUSE_HEAD', name: 'Kepala Gudang', permissions: [...VIEW, DECIDE, 'core.branch.view'] },
-  { code: 'STORE_HEAD', name: 'Kepala Toko', permissions: [...VIEW, DECIDE] },
-  { code: 'CASHIER', name: 'Kasir', permissions: VIEW },
+  { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE] },
+  { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.partner.manage', 'core.price.manage', 'core.datahub.import', 'core.datahub.export', STOCK] },
+  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST] },
+  { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, ...MASTER_VIEW, 'core.product.create', 'core.product.update', 'core.category.manage', 'core.partner.manage', 'core.datahub.import', 'core.datahub.export', STOCK, COST, 'inventory.reorder.manage'] },
+  { code: 'WAREHOUSE_HEAD', name: 'Kepala Gudang', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, 'core.datahub.import', 'core.datahub.export'] },
+  {
+    code: 'STORE_HEAD',
+    name: 'Kepala Toko',
+    permissions: [...VIEW, DECIDE, STOCK, 'inventory.transfer.request', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create'],
+  },
+  { code: 'CASHIER', name: 'Kasir', permissions: [...VIEW, STOCK] },
 ];
 
 /** Warehouses and rack locations per branch (docs/foundation/02 §2). */
@@ -88,6 +96,7 @@ const FORMATS: [docType: string, name: string, pattern: string, reset: 'MONTHLY'
   ['RCV', 'Pelunasan Pelanggan', STD, 'MONTHLY'],
   ['TRF', 'Transfer Stok', STD, 'MONTHLY'],
   ['ADJ', 'Penyesuaian Stok', STD, 'MONTHLY'],
+  ['CNT', 'Stock Opname', STD, 'MONTHLY'],
   ['POS', 'Transaksi Kasir', '{BRANCH}{YY}{MM}{SEQ:6}', 'MONTHLY'],
   ['JV', 'Jurnal Manual', '{TYPE}/{YYYY}/{MM}/{SEQ:5}', 'MONTHLY'],
   ['TEST', 'Uji Aturan Approval', 'UJI/{BRANCH}/{YYYY}/{SEQ:4}', 'YEARLY'],
@@ -222,7 +231,9 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     const demo: [username: string, fullName: string, role: string, branches: string[]][] = [
       ['manajer.ops', 'Budi Santoso', 'OPS_MANAGER', branchIds],
       ['direktur', 'Hendra Wijaya', 'DIRECTOR', branchIds],
-      ['kepala.gudang', 'Siti Rahma', 'WAREHOUSE_HEAD', [branchByCode['DC-CKR']!]],
+      // The DC head oversees store stock too (approves store adjustments, L1 of ADJ).
+      ['kepala.gudang', 'Siti Rahma', 'WAREHOUSE_HEAD', ['DC-CKR', 'TK-BKS', 'TK-CBT', 'TK-TMB'].map((c) => branchByCode[c]!)],
+      ['kepala.toko', 'Dewi Lestari', 'STORE_HEAD', [branchByCode['TK-BKS']!]],
     ];
     for (const [username, fullName, role, branches] of demo) {
       const u = await db.user.upsert({

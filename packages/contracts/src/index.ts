@@ -11,3 +11,4 @@ export * from './system';
 export * from './partners';
 export * from './pricing';
 export * from './datahub';
+export * from './inventory';

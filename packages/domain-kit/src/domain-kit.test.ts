@@ -63,6 +63,14 @@ describe('Quantity', () => {
     expect(q.isNegative()).toBe(true);
     expect(Quantity.zero().isPositive()).toBe(false);
   });
+
+  it('negate, abs, min, times, lessThan', () => {
+    expect(Quantity.of(3).negate().toString()).toBe('-3.0000');
+    expect(Quantity.of(-3).abs().toString()).toBe('3.0000');
+    expect(Quantity.min(Quantity.of(2), Quantity.of(5)).toString()).toBe('2.0000');
+    expect(Quantity.of('1.5').times(3).toString()).toBe('4.5000');
+    expect(Quantity.of(1).lessThan(2)).toBe(true);
+  });
 });
 
 describe('Result', () => {

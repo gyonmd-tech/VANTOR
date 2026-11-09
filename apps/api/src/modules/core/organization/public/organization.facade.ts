@@ -1,7 +1,41 @@
 import { Injectable } from '@nestjs/common';
+import { uuidv7 } from '@vantor/domain-kit';
 import type { PrismaService, Tx } from '../../../../platform/prisma/prisma.service.js';
 
 type Db = Tx | PrismaService;
+
+/** Code of the system-managed in-transit location, one per warehouse (INV-R09). */
+export const TRANSIT_CODE = 'TRANSIT';
+
+export type WarehouseInfo = {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  branchId: string;
+  branchCode: string;
+  /** OFFICE | WAREHOUSE | STORE — decides the stock rules (ADR-013). */
+  branchKind: string;
+};
+export type LocationInfo = { id: string; code: string; type: string; isActive: boolean; warehouseId: string };
+
+const WAREHOUSE_SELECT = {
+  id: true,
+  code: true,
+  name: true,
+  isActive: true,
+  branchId: true,
+  branch: { select: { code: true, kind: true } },
+} as const;
+const toWarehouseInfo = (w: { id: string; code: string; name: string; isActive: boolean; branchId: string; branch: { code: string; kind: string } }): WarehouseInfo => ({
+  id: w.id,
+  code: w.code,
+  name: w.name,
+  isActive: w.isActive,
+  branchId: w.branchId,
+  branchCode: w.branch.code,
+  branchKind: w.branch.kind,
+});
 
 /** What other modules may ask the organization module (ADR-001: only through public/). */
 @Injectable()
@@ -32,5 +66,52 @@ export class OrganizationFacade {
   async branchIdsByCode(db: Db, companyId: string): Promise<Map<string, string>> {
     const rows = await db.branch.findMany({ where: { companyId }, select: { id: true, code: true } });
     return new Map(rows.map((r) => [r.code.toUpperCase(), r.id]));
+  }
+
+  /** Warehouses of the company (all, or the given ids) with their branch kind. */
+  async warehouses(db: Db, companyId: string, ids?: string[]): Promise<Map<string, WarehouseInfo>> {
+    const rows = await db.warehouse.findMany({
+      where: { companyId, ...(ids ? { id: { in: [...new Set(ids)] } } : {}) },
+      select: WAREHOUSE_SELECT,
+      orderBy: { code: 'asc' },
+    });
+    return new Map(rows.map((w) => [w.id, toWarehouseInfo(w)]));
+  }
+
+  /** Warehouse ids by code (upper-cased), for imports. */
+  async warehouseIdsByCode(db: Db, companyId: string): Promise<Map<string, string>> {
+    const rows = await db.warehouse.findMany({ where: { companyId }, select: { id: true, code: true } });
+    return new Map(rows.map((r) => [r.code.toUpperCase(), r.id]));
+  }
+
+  /** Locations by id, restricted to the company. */
+  async locations(db: Db, companyId: string, ids: string[]): Promise<Map<string, LocationInfo>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await db.location.findMany({
+      where: { id: { in: unique }, warehouse: { companyId } },
+      select: { id: true, code: true, type: true, isActive: true, warehouseId: true },
+    });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  /** All locations of the given warehouses (of this company), ordered by code. */
+  async locationsOf(db: Db, companyId: string, warehouseIds: string[]): Promise<LocationInfo[]> {
+    if (warehouseIds.length === 0) return [];
+    return db.location.findMany({
+      where: { warehouseId: { in: [...new Set(warehouseIds)] }, warehouse: { companyId } },
+      select: { id: true, code: true, type: true, isActive: true, warehouseId: true },
+      orderBy: [{ warehouseId: 'asc' }, { code: 'asc' }],
+    });
+  }
+
+  /** The system TRANSIT location of a warehouse, created on first use (INV-R09). */
+  async ensureTransitLocation(tx: Tx, warehouseId: string): Promise<LocationInfo> {
+    return tx.location.upsert({
+      where: { warehouseId_code: { warehouseId, code: TRANSIT_CODE } },
+      create: { id: uuidv7(), warehouseId, code: TRANSIT_CODE, name: 'Barang dalam perjalanan', type: 'TRANSIT' },
+      update: {},
+      select: { id: true, code: true, type: true, isActive: true, warehouseId: true },
+    });
   }
 }

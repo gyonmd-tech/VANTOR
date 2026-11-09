@@ -43,6 +43,22 @@ export class Quantity {
   minus(o: Input): Quantity {
     return Quantity.of(this.raw.minus(toDecimal(o)));
   }
+  /** Multiply by a plain number (e.g. a count), kept at 4 decimals. */
+  times(n: Input): Quantity {
+    return Quantity.of(this.raw.times(toDecimal(n)));
+  }
+  negate(): Quantity {
+    return Quantity.of(this.raw.negated());
+  }
+  abs(): Quantity {
+    return Quantity.of(this.raw.abs());
+  }
+  static min(a: Quantity, b: Quantity): Quantity {
+    return a.raw.lte(b.raw) ? a : b;
+  }
+  lessThan(o: Input): boolean {
+    return this.raw.lessThan(toDecimal(o));
+  }
   isZero(): boolean {
     return this.raw.isZero();
   }
