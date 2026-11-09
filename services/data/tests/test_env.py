@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from sinergi_data.env import load_env
+from vantor_data.env import load_env
 
 
 def test_load_env_parses_and_does_not_override(tmp_path: Path, monkeypatch) -> None:

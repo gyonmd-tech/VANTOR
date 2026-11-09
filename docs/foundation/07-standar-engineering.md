@@ -2,7 +2,7 @@
 
 **Status:** Review · **Versi:** 1.0 · **Tanggal:** 2026-11-08 · **Pemilik:** Staff Engineer
 
-> Aturan menulis kode di Sinergi ERP supaya modul ke-1 dan modul ke-10 terasa ditulis oleh orang yang sama. Kalau ragu, **ikuti pola modul yang sudah ada**. Kalau polanya perlu diubah, tulis ADR.
+> Aturan menulis kode di Vantor ERP supaya modul ke-1 dan modul ke-10 terasa ditulis oleh orang yang sama. Kalau ragu, **ikuti pola modul yang sudah ada**. Kalau polanya perlu diubah, tulis ADR.
 
 ---
 

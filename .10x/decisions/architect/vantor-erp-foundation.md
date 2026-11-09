@@ -1,4 +1,4 @@
-# Architect — sinergi-erp-foundation (2026-11-08)
+# Architect — vantor-erp-foundation (2026-11-08)
 - **Komponen:** apps/web (Next.js), apps/api (NestJS modular monolith), apps/office-3d (M9), packages/{contracts,domain-kit,ui,config}, services/data (Python), PostgreSQL.
 - **Batas:** modul hanya meng-import `public/` modul lain, tanpa query lintas schema. Ditegakkan dengan dependency-cruiser.
 - **Konsistensi:** dokumen + stok atomik (facade dalam transaksi, ADR-004). Jurnal/notifikasi/3D eventual via outbox (ADR-005).

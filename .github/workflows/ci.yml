@@ -23,8 +23,8 @@ jobs:
     env:
       APP_DB_PASSWORD: ci-app-password
       ANALYTICS_DB_PASSWORD: ci-analytics-password
-      DATABASE_URL: postgresql://app_rw:ci-app-password@localhost:5432/sinergi?schema=core
-      DATABASE_URL_TEST: postgresql://app_rw:ci-app-password@localhost:5432/sinergi_test?schema=core
+      DATABASE_URL: postgresql://app_rw:ci-app-password@localhost:5432/vantor?schema=core
+      DATABASE_URL_TEST: postgresql://app_rw:ci-app-password@localhost:5432/vantor_test?schema=core
       SEED_ADMIN_USERNAME: admin
       SEED_ADMIN_PASSWORD: ci-admin-password
     steps:
@@ -44,16 +44,16 @@ jobs:
           -f infra/db/init/01-roles-and-databases.sql
       - run: pnpm --filter "./packages/*" build
       - run: pnpm typecheck
-      - run: pnpm --filter @sinergi/web lint
+      - run: pnpm --filter @vantor/web lint
       - run: pnpm boundaries
       - run: pnpm test
       - run: pnpm test:integration
       - name: E2E
         run: |
-          pnpm --filter @sinergi/api db:deploy
+          pnpm --filter @vantor/api db:deploy
           pnpm db:seed
-          pnpm --filter @sinergi/api build
-          pnpm --filter @sinergi/web exec playwright install --with-deps chromium
+          pnpm --filter @vantor/api build
+          pnpm --filter @vantor/web exec playwright install --with-deps chromium
           pnpm test:e2e
 
   python:

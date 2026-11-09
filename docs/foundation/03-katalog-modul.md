@@ -2,7 +2,7 @@
 
 **Status:** Review · **Versi:** 1.0 · **Tanggal:** 2026-11-08 · **Pemilik:** Product Manager + Architect
 
-> Daftar semua modul Sinergi ERP: apa isinya di v1, apa yang ditunda, dan bagaimana modul saling bergantung. Detail tiap modul ada di `docs/modules/<modul>.md`.
+> Daftar semua modul Vantor ERP: apa isinya di v1, apa yang ditunda, dan bagaimana modul saling bergantung. Detail tiap modul ada di `docs/modules/<modul>.md`.
 
 ---
 

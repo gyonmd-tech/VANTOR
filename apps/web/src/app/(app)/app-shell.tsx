@@ -74,8 +74,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 border-r border-border bg-surface md:block">
         <div className="flex h-14 items-center gap-2 border-b border-border px-4">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">S</span>
-          <span className="font-semibold">Sinergi ERP</span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">V</span>
+          <span className="font-semibold">Vantor ERP</span>
         </div>
         <Suspense fallback={<ModuleNav pathname={null} />}>
           <ActiveModuleNav />

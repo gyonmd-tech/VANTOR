@@ -158,7 +158,7 @@ wheels = [
 ]
 
 [[package]]
-name = "sinergi-data"
+name = "vantor-data"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [

@@ -2,7 +2,7 @@
 
 **Status:** Review · **Versi:** 1.0 · **Tanggal:** 2026-11-08 · **Pemilik:** Principal Architect
 
-> Sinergi ERP dibangun sebagai **modular monolith**: satu aplikasi API (NestJS) dengan batas modul yang tegas, satu database PostgreSQL dengan **satu schema per modul**, satu web app Next.js, dan layanan Python terpisah untuk data. Keputusan lengkapnya ada di ADR-001 s/d ADR-007 (`.10x/adrs/`).
+> Vantor ERP dibangun sebagai **modular monolith**: satu aplikasi API (NestJS) dengan batas modul yang tegas, satu database PostgreSQL dengan **satu schema per modul**, satu web app Next.js, dan layanan Python terpisah untuk data. Keputusan lengkapnya ada di ADR-001 s/d ADR-007 (`.10x/adrs/`).
 
 ---
 
@@ -40,7 +40,7 @@ flowchart LR
 
 ## 2. Kenapa modular monolith?
 
-| Pilihan | Cocok untuk Sinergi? |
+| Pilihan | Cocok untuk Vantor? |
 |---|---|
 | **Modular monolith** ✅ | Satu deploy, transaksi database tunggal untuk dokumen + stok, mudah di-debug sendirian, dan batas modul tetap tegas |
 | Microservices | Terlalu mahal untuk tim 1 orang: transaksi terdistribusi, banyak deploy, dan observability yang rumit |
@@ -51,7 +51,7 @@ Monolith ini tetap bisa dipecah nanti: modul hanya bicara lewat **interface publ
 ## 3. Struktur repository (monorepo)
 
 ```
-sinergi-erp/
+vantor-erp/
 ├── apps/
 │   ├── web/                 # Next.js — back-office, /pos (kasir), /driver (sopir)
 │   ├── api/                 # NestJS — semua logika bisnis

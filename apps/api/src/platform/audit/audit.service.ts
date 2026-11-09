@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { uuidv7 } from '@sinergi/domain-kit';
+import { uuidv7 } from '@vantor/domain-kit';
 import type { Tx } from '../prisma/prisma.service.js';
 import type { Actor } from '../auth/actor.js';
 

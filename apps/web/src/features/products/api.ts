@@ -5,7 +5,7 @@ import type {
   Paginated,
   ProductDto,
   UpdateProductInput,
-} from '@sinergi/contracts';
+} from '@vantor/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 

@@ -2,7 +2,7 @@
 
 **Status:** Review · **Versi:** 1.0 · **Tanggal:** 2026-11-08 · **Pemilik:** Security Engineer
 
-> Bagaimana Sinergi ERP memastikan **orang yang tepat melakukan hal yang tepat di lokasi yang tepat**, dan bahwa setiap tindakan bisa dipertanggungjawabkan.
+> Bagaimana Vantor ERP memastikan **orang yang tepat melakukan hal yang tepat di lokasi yang tepat**, dan bahwa setiap tindakan bisa dipertanggungjawabkan.
 
 ---
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, uuidv7 } from '@sinergi/domain-kit';
-import type { CreateProductDto, Paginated, ProductDto, ProductListQuery, UpdateProductDto } from '@sinergi/contracts';
+import { DomainError, uuidv7 } from '@vantor/domain-kit';
+import type { CreateProductDto, Paginated, ProductDto, ProductListQuery, UpdateProductDto } from '@vantor/contracts';
 import { PrismaService } from '../../../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../../../platform/audit/audit.service.js';
 import { OutboxService } from '../../../../platform/outbox/outbox.service.js';

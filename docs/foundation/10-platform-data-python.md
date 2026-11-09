@@ -2,7 +2,7 @@
 
 **Status:** Review · **Versi:** 1.0 · **Tanggal:** 2026-11-08 · **Pemilik:** Architect + DBA
 
-> Bagian Python dari Sinergi ERP punya tiga tugas: **(1) menghidupkan sistem** dengan data dummy yang realistis dan banyak, **(2) mengalirkan data** dari transaksi ke data mart analitik, dan **(3) memberi kecerdasan** seperti forecast permintaan dan deteksi anomali yang hasilnya kembali ke sistem.
+> Bagian Python dari Vantor ERP punya tiga tugas: **(1) menghidupkan sistem** dengan data dummy yang realistis dan banyak, **(2) mengalirkan data** dari transaksi ke data mart analitik, dan **(3) memberi kecerdasan** seperti forecast permintaan dan deteksi anomali yang hasilnya kembali ke sistem.
 
 ---
 

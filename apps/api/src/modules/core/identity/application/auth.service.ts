@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
-import { DomainError } from '@sinergi/domain-kit';
-import type { LoginInput, MeResponse } from '@sinergi/contracts';
+import { DomainError } from '@vantor/domain-kit';
+import type { LoginInput, MeResponse } from '@vantor/contracts';
 import { PrismaService } from '../../../../platform/prisma/prisma.service.js';
 import { SessionService } from '../../../../platform/auth/session.service.js';
 import { AuditService } from '../../../../platform/audit/audit.service.js';

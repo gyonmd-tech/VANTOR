@@ -3,7 +3,7 @@ import { ValidationProblem } from './problem-details.filter.js';
 
 /**
  * Global pipe: any `@Body({ schema })`, `@Query({ schema })`, `@Param(name, { schema })` is validated
- * with the shared Zod contracts from @sinergi/contracts. Errors become Problem Details with field paths.
+ * with the shared Zod contracts from @vantor/contracts. Errors become Problem Details with field paths.
  */
 export function createValidationPipe(): StandardSchemaValidationPipe {
   return new StandardSchemaValidationPipe({

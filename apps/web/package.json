@@ -1,5 +1,5 @@
 {
-  "name": "@sinergi/web",
+  "name": "@vantor/web",
   "version": "0.0.0",
   "private": true,
   "scripts": {
@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.3",
-    "@sinergi/contracts": "workspace:*",
+    "@vantor/contracts": "workspace:*",
     "@tanstack/react-query": "^5.107.1",
     "clsx": "^2.1.1",
     "next": "16.4.5",

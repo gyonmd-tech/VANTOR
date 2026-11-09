@@ -1,5 +1,5 @@
 {
-  "extends": "@sinergi/config/tsconfig.base.json",
+  "extends": "@vantor/config/tsconfig.base.json",
   "compilerOptions": {
     "module": "nodenext",
     "moduleResolution": "nodenext",

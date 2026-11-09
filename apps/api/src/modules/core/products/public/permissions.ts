@@ -1,4 +1,4 @@
-import { PRODUCT_PERMISSIONS } from '@sinergi/contracts';
+import { PRODUCT_PERMISSIONS } from '@vantor/contracts';
 import type { PermissionDef } from '../../../../platform/permissions/permission-registry.js';
 
 export const PRODUCT_PERMISSION_DEFS: PermissionDef[] = [

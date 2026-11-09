@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { uuidv7 } from '@sinergi/domain-kit';
+import { uuidv7 } from '@vantor/domain-kit';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { ALL_PERMISSIONS } from '../src/modules/permissions.js';
 

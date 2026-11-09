@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DomainError } from '@sinergi/domain-kit';
+import { DomainError } from '@vantor/domain-kit';
 import { createProduct, updateProduct } from './product.js';
 
 const base = createProduct('p-1', 'c-1', {

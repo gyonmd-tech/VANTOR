@@ -1,5 +1,5 @@
-import { DomainError, Money } from '@sinergi/domain-kit';
-import type { CreateProductDto, UpdateProductDto } from '@sinergi/contracts';
+import { DomainError, Money } from '@vantor/domain-kit';
+import type { CreateProductDto, UpdateProductDto } from '@vantor/contracts';
 
 /** Product as the domain sees it. Money is a value object, never a float. */
 export type Product = {

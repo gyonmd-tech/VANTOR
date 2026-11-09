@@ -1,6 +1,6 @@
 'use client';
 
-import type { MeResponse } from '@sinergi/contracts';
+import type { MeResponse } from '@vantor/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 

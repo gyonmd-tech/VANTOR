@@ -4,6 +4,11 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.0.2] — 2026-11-09
+
+### Diubah
+- Nama project menjadi **Vantor ERP** (ADR-008): paket `@vantor/*`, paket Python `vantor_data`, database `vantor`/`vantor_test`, teks UI dan dokumen.
+
 ## [0.0.1] — 2026-11-09 — M0 Walking Skeleton
 
 ### Ditambahkan

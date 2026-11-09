@@ -1,4 +1,4 @@
-# Status Project — Sinergi ERP
+# Status Project — Vantor ERP
 
 **Fase saat ini:** M0 selesai & dirilis sebagai v0.0.1; berikutnya Phase 0–3 untuk M1 (Core Platform)
 **Terakhir diupdate:** 2026-11-09

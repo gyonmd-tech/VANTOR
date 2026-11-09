@@ -1,14 +1,14 @@
 [project]
-name = "sinergi-data"
+name = "vantor-data"
 version = "0.0.1"
-description = "Sinergi ERP data platform: simulator, analytics pipeline, forecasts (ADR-007)"
+description = "Vantor ERP data platform: simulator, analytics pipeline, forecasts (ADR-007)"
 requires-python = ">=3.12"
 dependencies = [
   "psycopg[binary]>=3.2",
 ]
 
 [project.scripts]
-check-db = "sinergi_data.check_db:main"
+check-db = "vantor_data.check_db:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]

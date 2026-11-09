@@ -17,11 +17,11 @@ export type Actor = {
 
 export type RequestWithActor = Request & { actor?: Actor; id?: string | number };
 
-export const IS_PUBLIC = 'sinergi:isPublic';
+export const IS_PUBLIC = 'vantor:isPublic';
 /** Route needs no session (login, health). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
-export const REQUIRED_PERMISSION = 'sinergi:requiredPermission';
+export const REQUIRED_PERMISSION = 'vantor:requiredPermission';
 /** Route requires this permission key (`<module>.<resource>.<action>`). Checked by AuthGuard. */
 export const RequirePermission = (key: string) => SetMetadata(REQUIRED_PERMISSION, key);
 

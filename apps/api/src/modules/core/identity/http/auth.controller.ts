@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { loginSchema, type LoginInput, type MeResponse } from '@sinergi/contracts';
+import { loginSchema, type LoginInput, type MeResponse } from '@vantor/contracts';
 import { AuthService } from '../application/auth.service.js';
 import { CurrentActor, Public, type Actor, type RequestWithActor } from '../../../../platform/auth/actor.js';
 import {

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { hash } from '@node-rs/argon2';
-import { uuidv7 } from '@sinergi/domain-kit';
+import { uuidv7 } from '@vantor/domain-kit';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/main.js';

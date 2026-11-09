@@ -16,6 +16,11 @@ Gunanya: saat kembali setelah jeda (seminggu atau sebulan), kamu langsung tahu h
 
 ---
 
+### 2026-11-09 — Rename ke Vantor & push ke GitHub (sesi 3)
+- **Selesai:** nama project diganti Sinergi → Vantor di kode, paket, UI, DB, dan dokumen (ADR-008). Semua test lulus ulang. Repo didorong ke github.com/gyonmd-tech/VANTOR.
+- **Macet / pertanyaan:** `pg_hba.conf` masih `trust`.
+- **Berikutnya:** cek hasil CI pertama di GitHub → riset kasus `core` → rinci M1.
+
 ### 2026-11-09 — M0 Walking Skeleton selesai (sesi 2)
 - **Selesai:** monorepo, API NestJS 12 + Prisma 7, auth/CSRF/RBAC, audit, outbox, modul produk, web Next.js 16, data Python, CI. Semua test lulus (41 unit, 14 integration, 2 E2E). 6 bug ditemukan & diperbaiki (lihat `.10x/reviews/2026-11-09-qa-report.md`).
 - **Macet / pertanyaan:** `pg_hba.conf` masih `trust` (perlu dikembalikan ke `scram-sha-256` sebagai Administrator). Node 22.14 sebaiknya di-upgrade.

@@ -1,4 +1,4 @@
-# ROADMAP — Sinergi ERP
+# ROADMAP — Vantor ERP
 
 **Dokumen hidup.** Diupdate setiap task atau milestone selesai, dan saat review mingguan.
 **Terakhir diupdate:** 2026-11-09 · **Milestone aktif:** M0 selesai → M1 berikutnya

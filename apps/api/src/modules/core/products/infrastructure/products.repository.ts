@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money } from '@sinergi/domain-kit';
-import type { ProductDto, ProductListQuery } from '@sinergi/contracts';
+import { DomainError, Money } from '@vantor/domain-kit';
+import type { ProductDto, ProductListQuery } from '@vantor/contracts';
 import { Prisma, type Product as ProductRow } from '../../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../../platform/prisma/prisma.service.js';
 import type { Product } from '../domain/product.js';

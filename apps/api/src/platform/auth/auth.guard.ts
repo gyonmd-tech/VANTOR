@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { DomainError } from '@sinergi/domain-kit';
+import { DomainError } from '@vantor/domain-kit';
 import { IS_PUBLIC, REQUIRED_PERMISSION, type RequestWithActor } from './actor.js';
 import { CSRF_HEADER, SESSION_COOKIE, SessionService } from './session.service.js';
 

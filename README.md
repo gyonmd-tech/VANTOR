@@ -1,7 +1,7 @@
-# Sinergi ERP
+# Vantor ERP
 
 > ERP modular untuk perusahaan **distributor** yang membeli dari pabrik lalu menjual lewat **toko retail (kasir)** dan **grosir (sales + pengiriman)**.
-> Codename: **Sinergi**. Studi kasus: **PT Sumber Makmur Distribusi** (fiktif).
+> Codename: **Vantor**. Studi kasus: **PT Sumber Makmur Distribusi** (fiktif).
 
 **Status:** M0 (Walking Skeleton) selesai: login, master produk, audit log, outbox event, test lengkap.
 **Milestone berikutnya:** M1 (Core Platform). Lihat [ROADMAP](docs/living/ROADMAP.md).
@@ -113,7 +113,7 @@ Buka http://localhost:3000 dan masuk dengan `SEED_ADMIN_USERNAME` / `SEED_ADMIN_
 |---|---|
 | `pnpm typecheck` | Typecheck semua paket |
 | `pnpm test` | Unit test (domain-kit, contracts, API) |
-| `pnpm test:integration` | Integration test API terhadap database `sinergi_test` |
+| `pnpm test:integration` | Integration test API terhadap database `vantor_test` |
 | `pnpm test:e2e` | E2E Playwright (menyalakan API + web bila belum jalan) |
 | `pnpm boundaries` | Cek batas antar modul (ADR-001) |
 | `cd services/data && uv run pytest` | Test Python |

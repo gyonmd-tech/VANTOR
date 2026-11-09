@@ -1,4 +1,4 @@
-# Sinergi ERP - buat role & database lokal di PostgreSQL native (Windows).
+# Vantor ERP - buat role & database lokal di PostgreSQL native (Windows).
 # Pemakaian (dari root repo):  powershell -ExecutionPolicy Bypass -File infra\db\setup-local.ps1
 # Password superuser 'postgres' akan diminta oleh psql (tidak disimpan di mana pun).
 param(

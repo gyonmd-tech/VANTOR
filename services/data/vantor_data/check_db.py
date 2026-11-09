@@ -10,7 +10,7 @@ import sys
 
 import psycopg
 
-from sinergi_data.env import load_env
+from vantor_data.env import load_env
 
 
 def main() -> int:

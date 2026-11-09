@@ -1,5 +1,5 @@
 {
-  "name": "@sinergi/contracts",
+  "name": "@vantor/contracts",
   "version": "0.0.0",
   "private": true,
   "main": "dist/index.js",
@@ -14,7 +14,7 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "@sinergi/config": "workspace:*",
+    "@vantor/config": "workspace:*",
     "@types/node": "^22.20.5",
     "typescript": "~5.9.3",
     "vitest": "^5.1.0"

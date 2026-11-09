@@ -1,21 +1,21 @@
 {
-  "name": "sinergi-erp",
+  "name": "vantor-erp",
   "private": true,
   "packageManager": "pnpm@10.34.6",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "dev": "turbo run dev --parallel --filter=@sinergi/api --filter=@sinergi/web",
+    "dev": "turbo run dev --parallel --filter=@vantor/api --filter=@vantor/web",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:integration": "pnpm --filter @sinergi/api test:integration",
-    "test:e2e": "pnpm --filter @sinergi/web test:e2e",
+    "test:integration": "pnpm --filter @vantor/api test:integration",
+    "test:e2e": "pnpm --filter @vantor/web test:e2e",
     "boundaries": "depcruise apps/api/src --config .dependency-cruiser.cjs",
-    "db:migrate": "pnpm --filter @sinergi/api db:migrate",
-    "db:seed": "pnpm --filter @sinergi/api db:seed",
+    "db:migrate": "pnpm --filter @vantor/api db:migrate",
+    "db:seed": "pnpm --filter @vantor/api db:seed",
     "format": "prettier --write ."
   },
   "devDependencies": {

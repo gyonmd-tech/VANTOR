@@ -7,8 +7,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { DomainError } from '@sinergi/domain-kit';
-import type { ProblemDetails } from '@sinergi/contracts';
+import { DomainError } from '@vantor/domain-kit';
+import type { ProblemDetails } from '@vantor/contracts';
 
 /** Thrown by the validation pipe; carries field-level errors. */
 export class ValidationProblem extends HttpException {
@@ -80,7 +80,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     errors?: ProblemDetails['errors'],
   ): ProblemDetails {
     return {
-      type: `https://sinergi.local/problems/${code.toLowerCase().replaceAll('_', '-')}`,
+      type: `https://vantor.local/problems/${code.toLowerCase().replaceAll('_', '-')}`,
       title: TITLES[status] ?? 'Error',
       status,
       code,

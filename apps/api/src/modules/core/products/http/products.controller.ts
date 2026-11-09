@@ -10,7 +10,7 @@ import {
   type ProductDto,
   type ProductListQuery,
   type UpdateProductDto,
-} from '@sinergi/contracts';
+} from '@vantor/contracts';
 import { CurrentActor, RequirePermission, type Actor } from '../../../../platform/auth/actor.js';
 import { ProductsService } from '../application/products.service.js';
 

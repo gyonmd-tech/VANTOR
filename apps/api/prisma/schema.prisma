@@ -1,4 +1,4 @@
-// Sinergi ERP — Prisma schema. One PostgreSQL schema per module (ADR-003).
+// Vantor ERP — Prisma schema. One PostgreSQL schema per module (ADR-003).
 // M0 contains only the `core` schema. Money = Decimal(18,2), qty = Decimal(18,4), ids = UUID v7 (app-generated).
 
 generator client {

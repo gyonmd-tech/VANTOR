@@ -1,4 +1,4 @@
-import type { ProblemDetails } from '@sinergi/contracts';
+import type { ProblemDetails } from '@vantor/contracts';
 
 /** Error thrown for any non-2xx API response; carries the Problem Details body. */
 export class ApiError extends Error {

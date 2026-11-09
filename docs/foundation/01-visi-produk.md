@@ -2,7 +2,7 @@
 
 **Status:** Review · **Versi:** 1.0 · **Tanggal:** 2026-11-08 · **Pemilik:** CTO + Product Manager
 
-> Sinergi ERP adalah sistem kerja terpadu untuk perusahaan distributor. Pembelian dari pabrik, gudang, penjualan grosir, kasir toko, pengiriman dan akuntansi berjalan di **satu data yang sama**, sehingga setiap barang dan setiap rupiah bisa dilacak dari awal sampai akhir.
+> Vantor ERP adalah sistem kerja terpadu untuk perusahaan distributor. Pembelian dari pabrik, gudang, penjualan grosir, kasir toko, pengiriman dan akuntansi berjalan di **satu data yang sama**, sehingga setiap barang dan setiap rupiah bisa dilacak dari awal sampai akhir.
 
 ---
 
@@ -68,7 +68,7 @@ Detail persona ada di [Studi Kasus](02-studi-kasus-perusahaan.md#5-peran--person
 
 ```mermaid
 timeline
-    title Arah Sinergi ERP
+    title Arah Vantor ERP
     Prototype (M0–M7) : Core + Inventory + Purchasing + Accounting + Sales + Distribusi + POS
     Showcase (M8–M9) : Data platform Python + Dashboard + AI Office 3D
     Siap Pakai : Hardening, deploy, migrasi data, pelatihan user

@@ -1,6 +1,6 @@
 'use client';
 
-import { PRODUCT_PERMISSIONS } from '@sinergi/contracts';
+import { PRODUCT_PERMISSIONS } from '@vantor/contracts';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';

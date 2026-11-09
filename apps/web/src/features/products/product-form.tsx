@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createProductSchema, UOM_CODES, type CreateProductInput, type ProductDto } from '@sinergi/contracts';
+import { createProductSchema, UOM_CODES, type CreateProductInput, type ProductDto } from '@vantor/contracts';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';

@@ -25,14 +25,14 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'pnpm --filter @sinergi/api start',
+      command: 'pnpm --filter @vantor/api start',
       url: 'http://localhost:4000/api/v1/health',
       reuseExistingServer: !process.env.CI,
       cwd: '../..',
       timeout: 180_000,
     },
     {
-      command: 'pnpm --filter @sinergi/web dev',
+      command: 'pnpm --filter @vantor/web dev',
       url: 'http://localhost:3000/login',
       reuseExistingServer: !process.env.CI,
       cwd: '../..',
