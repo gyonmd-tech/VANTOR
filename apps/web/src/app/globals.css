@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* Design tokens — Sinergi ERP back-office. Dense, calm, high-contrast (AA). */
+:root {
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --foreground: #14181f;
+  --muted: #5b6472;
+  --border: #dfe3e8;
+  --primary: #0f6e5a;
+  --primary-foreground: #ffffff;
+  --danger: #b42318;
+  --warning: #b54708;
+  --success: #067647;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0d1117;
+    --surface: #151b23;
+    --foreground: #e6e9ee;
+    --muted: #9aa4b2;
+    --border: #2a323d;
+    --primary: #3fb68e;
+    --primary-foreground: #0d1117;
+    --danger: #f97066;
+    --warning: #fdb022;
+    --success: #47cd89;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

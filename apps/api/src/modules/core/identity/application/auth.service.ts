@@ -1,0 +1,77 @@
+import { Injectable } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import { hash, verify } from '@node-rs/argon2';
+import { DomainError } from '@sinergi/domain-kit';
+import type { LoginInput, MeResponse } from '@sinergi/contracts';
+import { PrismaService } from '../../../../platform/prisma/prisma.service.js';
+import { SessionService } from '../../../../platform/auth/session.service.js';
+import { AuditService } from '../../../../platform/audit/audit.service.js';
+import type { Actor } from '../../../../platform/auth/actor.js';
+import { LoginThrottle } from '../domain/login-throttle.js';
+
+// Verifying against a real hash when the user does not exist keeps response time similar,
+// so attackers cannot enumerate usernames by timing.
+let dummyHash: Promise<string> | null = null;
+const getDummyHash = () => (dummyHash ??= hash(randomBytes(16).toString('hex')));
+
+@Injectable()
+export class AuthService {
+  private readonly throttle = new LoginThrottle();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sessions: SessionService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async login(input: LoginInput, meta: { ip: string | null; userAgent: string | null; requestId: string }) {
+    const key = `${input.username.toLowerCase()}|${meta.ip ?? '-'}`;
+    if (this.throttle.isBlocked(key)) {
+      throw new DomainError('AUTH_RATE_LIMITED', 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.');
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { username: input.username } });
+    const valid = await verify(user?.passwordHash ?? (await getDummyHash()), input.password).catch(() => false);
+
+    if (!user || !valid || !user.isActive) {
+      this.throttle.recordFailure(key);
+      if (user) {
+        await this.prisma.tx((tx) =>
+          this.audit.record(tx, { companyId: user.companyId, userId: null, ip: meta.ip, requestId: meta.requestId }, {
+            action: 'AUTH_LOGIN_FAILED',
+            entity: 'core.user',
+            entityId: user.id,
+          }),
+        );
+      }
+      throw new DomainError('AUTH_INVALID_CREDENTIALS', 'Username atau password salah.');
+    }
+
+    this.throttle.reset(key);
+    const session = await this.sessions.create(user.id, meta);
+    await this.prisma.tx(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+      await this.audit.record(tx, { companyId: user.companyId, userId: user.id, ip: meta.ip, requestId: meta.requestId }, {
+        action: 'AUTH_LOGIN',
+        entity: 'core.user',
+        entityId: user.id,
+      });
+    });
+    return session;
+  }
+
+  logout(token: string): Promise<void> {
+    return this.sessions.revoke(token);
+  }
+
+  toMe(actor: Actor): MeResponse {
+    return {
+      id: actor.userId,
+      username: actor.username,
+      fullName: actor.fullName,
+      roles: actor.roles,
+      permissions: [...actor.permissions].sort(),
+      branchIds: actor.branchIds,
+    };
+  }
+}

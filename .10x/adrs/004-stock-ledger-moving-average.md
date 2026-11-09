@@ -1,6 +1,6 @@
 # ADR-004: Stock ledger append-only + moving average + facade sinkron
 
-**Status:** Proposed
+**Status:** Accepted (2026-11-08)
 **Date:** 2026-11-08
 **Feature:** sinergi-erp-foundation
 **Author:** 10x-Team (Architect + DBA)

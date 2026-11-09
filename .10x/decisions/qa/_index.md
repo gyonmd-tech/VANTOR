@@ -1,3 +1,5 @@
-# qa — Index
+# QA — Index
+Test integrasi selalu pakai PostgreSQL nyata; E2E pakai `getByRole` (Next 16 menyimpan rute tersembunyi).
 
-Belum ada keputusan. Diisi mulai fase Implementation/Verification/Delivery M0.
+## Fitur aktif
+- [sinergi-erp-foundation](sinergi-erp-foundation.md)

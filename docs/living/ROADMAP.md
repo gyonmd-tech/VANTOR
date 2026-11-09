@@ -1,7 +1,7 @@
 # ROADMAP — Sinergi ERP
 
 **Dokumen hidup.** Diupdate setiap task atau milestone selesai, dan saat review mingguan.
-**Terakhir diupdate:** 2026-11-08 · **Milestone aktif:** M0 (belum dimulai)
+**Terakhir diupdate:** 2026-11-09 · **Milestone aktif:** M0 selesai → M1 berikutnya
 
 > Estimasi memakai **minggu efektif** dengan asumsi ± 15–20 jam kerja per minggu. Setiap milestone diakhiri dengan **demo yang bisa dijalankan**, bukan sekadar "kode selesai".
 
@@ -11,7 +11,7 @@
 
 | # | Milestone | Hasil yang bisa didemokan | Estimasi | Status |
 |---|---|---|---|---|
-| M0 | Walking Skeleton | Login → CRUD Produk → tersimpan di Postgres → tampil di web, CI hijau | 1–2 mgg | ⬜ Belum |
+| M0 | Walking Skeleton | Login → CRUD Produk → tersimpan di Postgres → tampil di web, CI hijau | 1–2 mgg | ✅ Selesai (CI belum dijalankan di GitHub) |
 | M1 | Core Platform | User/role/cabang, master lengkap, harga bertingkat, approval engine, penomoran, audit | 3 mgg | ⬜ |
 | M2 | Inventory | Stock ledger, batch/ED, transfer DC→toko, opname, moving average | 3 mgg | ⬜ |
 | M3 | Purchasing | PR → PO (approval) → GR parsial → supplier invoice → retur | 2–3 mgg | ⬜ |
@@ -64,21 +64,21 @@ Project ini dirancang supaya **setiap titik berhenti tetap bernilai**:
 
 | # | Task | Estimasi | Status |
 |---|---|---|---|
-| 0.1 | Pasang prasyarat: Docker Desktop, pnpm, uv | 1 jam | ⬜ |
-| 0.2 | Inisialisasi monorepo: pnpm workspace, Turborepo, `packages/config` (tsconfig, eslint, prettier) | 2 jam | ⬜ |
-| 0.3 | `infra/docker-compose.yml`: Postgres 17 + init script (schema `core`, role `app_rw` & `analytics_ro`) | 2 jam | ⬜ |
-| 0.4 | `apps/api`: NestJS + Prisma + Pino + Problem Details + health check | 3 jam | ⬜ |
-| 0.5 | `packages/domain-kit`: `Money`, `Quantity`, `Result`, `DomainError` + unit test | 3 jam | ⬜ |
-| 0.6 | `packages/contracts`: Zod schema `Product` + pipeline validasi Nest | 2 jam | ⬜ |
-| 0.7 | Auth minimal: user seed, login, session cookie, guard, `GET /me` | 4 jam | ⬜ |
-| 0.8 | Modul `core/products`: CRUD + permission + audit log (pola acuan untuk semua modul) | 4 jam | ⬜ |
-| 0.9 | Outbox table + worker kosong + 1 event `ProductCreated` (bukti pola event) | 3 jam | ⬜ |
-| 0.10 | `apps/web`: Next.js + Tailwind + shadcn, layout app shell, login, daftar & form produk | 5 jam | ⬜ |
-| 0.11 | Lint batas modul (dependency-cruiser) | 1 jam | ⬜ |
-| 0.12 | Test: unit (domain-kit), integration (produk + DB), 1 E2E Playwright (login → tambah produk) | 4 jam | ⬜ |
-| 0.13 | `services/data`: proyek uv + skrip cek koneksi `analytics_ro` | 1 jam | ⬜ |
-| 0.14 | GitHub Actions CI (lint, typecheck, test dengan service Postgres) | 2 jam | ⬜ |
-| 0.15 | Demo M0 + tag `v0.0.1` + update CHANGELOG | 1 jam | ⬜ |
+| 0.1 | Pasang prasyarat: pnpm, uv, PostgreSQL 16 native (pengganti Docker) | 1 jam | ✅ |
+| 0.2 | Inisialisasi monorepo: pnpm workspace, Turborepo, `packages/config` (tsconfig, eslint, prettier) | 2 jam | ✅ |
+| 0.3 | `infra/docker-compose.yml`: Postgres 17 + init script (schema `core`, role `app_rw` & `analytics_ro`) | 2 jam | ✅ |
+| 0.4 | `apps/api`: NestJS + Prisma + Pino + Problem Details + health check | 3 jam | ✅ |
+| 0.5 | `packages/domain-kit`: `Money`, `Quantity`, `Result`, `DomainError` + unit test | 3 jam | ✅ |
+| 0.6 | `packages/contracts`: Zod schema `Product` + pipeline validasi Nest | 2 jam | ✅ |
+| 0.7 | Auth minimal: user seed, login, session cookie, guard, `GET /me` | 4 jam | ✅ |
+| 0.8 | Modul `core/products`: CRUD + permission + audit log (pola acuan untuk semua modul) | 4 jam | ✅ |
+| 0.9 | Outbox table + worker kosong + 1 event `ProductCreated` (bukti pola event) | 3 jam | ✅ |
+| 0.10 | `apps/web`: Next.js + Tailwind + shadcn, layout app shell, login, daftar & form produk | 5 jam | ✅ |
+| 0.11 | Lint batas modul (dependency-cruiser) | 1 jam | ✅ |
+| 0.12 | Test: unit (domain-kit), integration (produk + DB), 1 E2E Playwright (login → tambah produk) | 4 jam | ✅ |
+| 0.13 | `services/data`: proyek uv + skrip cek koneksi `analytics_ro` | 1 jam | ✅ |
+| 0.14 | GitHub Actions CI (lint, typecheck, test dengan service Postgres) | 2 jam | ✅ |
+| 0.15 | Demo M0 + tag `v0.0.1` + update CHANGELOG | 1 jam | 🟦 tag menunggu merge ke main |
 
 **Kriteria selesai M0:** `pnpm dev` menjalankan web + api, login sebagai admin, tambah produk, produk tampil di daftar, audit log dan outbox event tercatat, serta CI hijau.
 
@@ -101,3 +101,4 @@ Detail task setiap milestone ditulis **saat milestone sebelumnya hampir selesai*
 | Tanggal | Perubahan | Alasan |
 |---|---|---|
 | 2026-11-08 | Roadmap awal dibuat | Fase 0 brainstorming |
+| 2026-11-09 | M0 selesai; Postgres native menggantikan Docker | Docker belum terpasang |

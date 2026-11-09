@@ -1,0 +1,27 @@
+{
+  "name": "sinergi-erp",
+  "private": true,
+  "packageManager": "pnpm@10.34.6",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel --filter=@sinergi/api --filter=@sinergi/web",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "pnpm --filter @sinergi/api test:integration",
+    "test:e2e": "pnpm --filter @sinergi/web test:e2e",
+    "boundaries": "depcruise apps/api/src --config .dependency-cruiser.cjs",
+    "db:migrate": "pnpm --filter @sinergi/api db:migrate",
+    "db:seed": "pnpm --filter @sinergi/api db:seed",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "dependency-cruiser": "^18.7.2",
+    "prettier": "^3.9.10",
+    "turbo": "2.11.10",
+    "typescript": "~5.9.3"
+  }
+}

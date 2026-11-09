@@ -1,0 +1,45 @@
+import path from 'node:path';
+import { z } from 'zod';
+
+// Load the monorepo root .env once (values already in the environment win).
+try {
+  process.loadEnvFile(path.resolve(import.meta.dirname, '../../../.env'));
+} catch {
+  /* provided by shell / CI */
+}
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DATABASE_URL: z.string().startsWith('postgresql://'),
+  API_PORT: z.coerce.number().int().default(4000),
+  WEB_ORIGIN: z.string().default('http://localhost:3000'),
+  SESSION_TTL_HOURS: z.coerce.number().positive().default(12),
+  OUTBOX_WORKER: z.enum(['on', 'off']).default('on'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+});
+
+/** Typed, validated configuration. Injected as a provider so tests can override it. */
+export class AppConfig {
+  readonly nodeEnv: 'development' | 'test' | 'production';
+  readonly databaseUrl: string;
+  readonly port: number;
+  readonly webOrigin: string;
+  readonly sessionTtlMs: number;
+  readonly outboxWorker: boolean;
+  readonly logLevel: string;
+
+  constructor(env: NodeJS.ProcessEnv = process.env) {
+    const e = schema.parse(env);
+    this.nodeEnv = e.NODE_ENV;
+    this.databaseUrl = e.DATABASE_URL;
+    this.port = e.API_PORT;
+    this.webOrigin = e.WEB_ORIGIN;
+    this.sessionTtlMs = e.SESSION_TTL_HOURS * 3_600_000;
+    this.outboxWorker = e.OUTBOX_WORKER === 'on';
+    this.logLevel = e.LOG_LEVEL;
+  }
+
+  get isProduction(): boolean {
+    return this.nodeEnv === 'production';
+  }
+}
