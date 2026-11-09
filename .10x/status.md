@@ -38,3 +38,4 @@
 - [x] Brainstorm (Q1 tanggal berlaku, Q2 Excel+CSV, Q3 semua-atau-tidak), spec, ADR-011/012, rencana
 - [x] API + web + migrasi data + data dummy
 - [x] Verifikasi: 110 unit · 38 integration · 5 E2E · review `.10x/reviews/2026-11-09-m1b-review.md`
+- [x] Merge ke main + tag v0.2.0; CI hijau (run 42587360171)
