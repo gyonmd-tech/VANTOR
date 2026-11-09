@@ -14,7 +14,7 @@
 - [ ] Phase 6 (delivery) untuk demo: dijadwalkan M7 (deploy VPS)
 
 ## Hasil test M0
-41 unit · 14 integration · 2 E2E · boundaries 0 pelanggaran · pytest/ruff lulus. CI GitHub belum dijalankan.
+41 unit · 14 integration · 2 E2E · boundaries 0 pelanggaran · pytest/ruff lulus. CI GitHub hijau: https://github.com/gyonmd-tech/VANTOR/actions/runs/42553216879
 
 ## Blocker / tindakan pemilik
 - `pg_hba.conf` masih `trust` → kembalikan ke `scram-sha-256` (Administrator).

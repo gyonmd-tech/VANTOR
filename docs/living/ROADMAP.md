@@ -11,7 +11,7 @@
 
 | # | Milestone | Hasil yang bisa didemokan | Estimasi | Status |
 |---|---|---|---|---|
-| M0 | Walking Skeleton | Login → CRUD Produk → tersimpan di Postgres → tampil di web, CI hijau | 1–2 mgg | ✅ Selesai (CI belum dijalankan di GitHub) |
+| M0 | Walking Skeleton | Login → CRUD Produk → tersimpan di Postgres → tampil di web, CI hijau | 1–2 mgg | ✅ Selesai (CI hijau 2026-11-09) |
 | M1 | Core Platform | User/role/cabang, master lengkap, harga bertingkat, approval engine, penomoran, audit | 3 mgg | ⬜ |
 | M2 | Inventory | Stock ledger, batch/ED, transfer DC→toko, opname, moving average | 3 mgg | ⬜ |
 | M3 | Purchasing | PR → PO (approval) → GR parsial → supplier invoice → retur | 2–3 mgg | ⬜ |
