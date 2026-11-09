@@ -9,11 +9,13 @@ export const orgCodeSchema = z
   .toUpperCase()
   .regex(/^[A-Z0-9][A-Z0-9-]{1,15}$/, 'Huruf besar, angka, tanda hubung (2–16 karakter)');
 
+/**
+ * Optional free text: '' → null. Accepts null as input too, so the parsed output can be validated
+ * again by the API (client parses with the same schema before sending).
+ */
 const optionalText = (max: number) =>
   z
-    .string()
-    .trim()
-    .max(max)
+    .union([z.string().trim().max(max), z.null()])
     .optional()
     .transform((v) => (v ? v : null));
 

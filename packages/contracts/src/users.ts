@@ -84,9 +84,7 @@ export const createRoleSchema = z.object({
   code: roleCodeSchema,
   name: z.string().trim().min(2).max(120),
   description: z
-    .string()
-    .trim()
-    .max(300)
+    .union([z.string().trim().max(300), z.null()])
     .optional()
     .transform((v) => v || null),
   permissions: z.array(z.string().max(96)).default([]),

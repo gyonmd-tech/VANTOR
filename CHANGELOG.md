@@ -4,6 +4,18 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.0] — 2026-11-09 — M1a Fondasi Administrasi
+
+### Ditambahkan
+- Area **Administrasi** (`/admin`) dengan menu yang mengikuti izin: Ringkasan sistem, Organisasi (cabang, gudang, lokasi rak), Pengguna, Peran & izin (matriks izin), Pengaturan (profil perusahaan, pajak), Penomoran dokumen, Aturan approval (+ uji aturan), Analitik sistem (event gagal + ulangi, sesi aktif + cabut), Audit log.
+- **Mesin approval** bertingkat per jenis dokumen, nilai minimum, dan cabang; kotak masuk **Approval** yang ramah HP dengan badge jumlah menunggu.
+- **Penomoran dokumen tanpa celah** per jenis, cabang, dan periode.
+- Halaman **Akun saya** untuk ganti password (sesi lain otomatis keluar).
+- Seed: 9 peran, gudang & rak, 14 format nomor, aturan approval contoh, user demo penyetuju (opsional).
+
+### Diperbaiki
+- Kolom opsional yang dikosongkan (alamat, telepon, deskripsi) tidak lagi ditolak saat disimpan.
+
 ## [0.0.2] — 2026-11-09
 
 ### Diubah

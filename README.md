@@ -3,8 +3,8 @@
 > ERP modular untuk perusahaan **distributor** yang membeli dari pabrik lalu menjual lewat **toko retail (kasir)** dan **grosir (sales + pengiriman)**.
 > Codename: **Vantor**. Studi kasus: **PT Sumber Makmur Distribusi** (fiktif).
 
-**Status:** M0 (Walking Skeleton) selesai: login, master produk, audit log, outbox event, test lengkap.
-**Milestone berikutnya:** M1 (Core Platform). Lihat [ROADMAP](docs/living/ROADMAP.md).
+**Status:** M1a (Fondasi Administrasi) selesai: area Administrasi, mesin approval + inbox HP, penomoran dokumen, analitik sistem.
+**Milestone berikutnya:** M1b (Master Data & Data Hub). Lihat [ROADMAP](docs/living/ROADMAP.md).
 
 ---
 

@@ -24,7 +24,7 @@ function readCookie(name: string): string | undefined {
     ?.slice(name.length + 1);
 }
 
-type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; query?: Record<string, unknown> };
+type Options = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; query?: Record<string, unknown> };
 
 /**
  * Thin fetch wrapper for the NestJS API (proxied at /api by next.config rewrites).

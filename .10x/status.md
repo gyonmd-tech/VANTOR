@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M1a — Phase 4 Implementation (spec, ADR-009/010, rencana task selesai)
+**Fase saat ini:** M1a selesai (Phase 4–5); berikutnya Phase 0–3 untuk M1b
 **Terakhir diupdate:** 2026-11-09
 
 ## Lingkungan
@@ -20,3 +20,8 @@
 - Tidak ada blocker.
 - 2026-11-09: Node di-upgrade ke 26.13; semua test lulus ulang.
 - 2026-11-09: `pg_hba.conf` sudah kembali `scram-sha-256` (terverifikasi).
+
+## M1a (2026-11-09)
+- [x] Spec, ADR-009/010, rencana
+- [x] API + web + seed
+- [x] Verifikasi: 69 unit · 27 integration · 4 E2E · review `.10x/reviews/2026-11-09-m1a-review.md`

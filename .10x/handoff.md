@@ -1,9 +1,13 @@
-# Handoff → SDE (M1a)
-Spec: `.10x/specs/2026-11-09-m1a-admin-foundation-design.md`. ADR-009, ADR-010.
-Urutan task: `.10x/decisions/engineering-manager/m1a-admin-foundation.md`. Pendekatan: `decisions/senior-engineer/m1a-admin-foundation.md`.
-Pola wajib dari M0 tetap berlaku (lihat bagian akhir handoff M0 di git history / decisions/sde/vantor-erp-foundation.md).
+# Handoff → M1b Master Data & Data Hub
 
-## Progres 2026-11-09 (sesi terhenti karena batas pemakaian)
-- SELESAI (API M1a): migrasi `m1a_admin`, kontrak Zod, modul organization/users/settings/numbering/approvals/system, seed (peran, gudang/rak, format nomor, aturan approval, user demo via SEED_DEMO_PASSWORD), change-password, purge sesi. Unit 39 + integration 27 lulus.
-- CATATAN: kode error `*_FORBIDDEN` → HTTP 403 (bukan 422).
-- BELUM: Web (EM task 9–13): shell `/admin`, organisasi, pengguna, peran, pengaturan, penomoran, aturan approval, inbox `/approvals` mobile + badge, akun saya, analitik sistem; E2E M1a; state SDE/QA/security M1a; merge & tag v0.1.0.
+M1a selesai (v0.1.0). Untuk M1b, mulai dengan brainstorm singkat lalu spec:
+- Master lengkap: kategori, merek, satuan bertingkat + barcode per satuan (DUS/PAK/PCS), supplier & pelanggan (`core.partners` + profil), **banyak alamat per pelanggan** (jawaban pemilik #2), armada, karyawan dasar.
+- **Daftar harga per saluran (RETAIL/GROSIR-1/GROSIR-2) & cabang** dengan aturan prioritas: harga cabang > harga umum > harga terbaik sesuai minimum qty (jawaban pemilik #1).
+- **Data Hub**: unduh template → unggah CSV/XLSX → pratinjau & cek error → simpan sebagai job; ekspor daftar ke CSV/XLSX; riwayat impor. Data harga asli pemilik masuk lewat sini.
+- Data dummy master (Faker id_ID) via seed/simulator ringan.
+
+Pola wajib (M0 + M1a):
+- API: modul di `core/<nama>` dengan `public/` (facade, permissions, events); daftarkan izin di `src/modules/permissions.ts`; kode error `*_FORBIDDEN`→403, `*_CONFLICT`/`_DUPLICATE_`→409, `*_NOT_FOUND`→404, lainnya 422.
+- Kontrak: **setiap skema form harus menerima output-nya sendiri** (tambahkan ke `roundtrip.test.ts`).
+- Web: pakai `components/kit.tsx`; form `useForm<Input, unknown, Output>` + `useId()`; error via `lib/form-errors.ts`; hook URL di dalam `<Suspense>`; UI berizin via `useCan` (aman hydration).
+- Test: integration dengan data unik per run; E2E pakai `getByRole`, viewport HP untuk alur lapangan.

@@ -27,6 +27,7 @@ jobs:
       DATABASE_URL_TEST: postgresql://app_rw:ci-app-password@localhost:5432/vantor_test?schema=core
       SEED_ADMIN_USERNAME: admin
       SEED_ADMIN_PASSWORD: ci-admin-password
+      SEED_DEMO_PASSWORD: ci-demo-password-1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
