@@ -15,12 +15,16 @@ afterAll(async () => {
   await app?.close();
 });
 
+// Unique per run, so tests never need to wipe the database.
+const RUN = Date.now().toString(36).toUpperCase();
+const BARCODE = String(Date.now()).slice(-13).padStart(13, '8');
+const CODE = `MIE-${RUN}`;
 const product = {
-  code: 'mie-goreng-85',
-  name: 'Mi Goreng Spesial 85g',
+  code: CODE.toLowerCase(),
+  name: `Mi Goreng Spesial ${RUN}`,
   category: 'Mi Instan',
   baseUom: 'PCS',
-  barcode: '8991000000017',
+  barcode: BARCODE,
   retailPrice: '3500',
 };
 
@@ -69,14 +73,14 @@ describe('products', () => {
   it('creates a product: row + outbox event + audit log in one transaction', async () => {
     const { agent, csrf } = await loginAs(app, 'admin', ADMIN_PASSWORD);
     const res = await agent.post('/api/v1/products').set('x-csrf-token', csrf).send(product).expect(201);
-    expect(res.body).toMatchObject({ code: 'MIE-GORENG-85', retailPrice: '3500.00', version: 1, isActive: true });
+    expect(res.body).toMatchObject({ code: CODE, retailPrice: '3500.00', version: 1, isActive: true });
     createdId = res.body.id;
 
     const events = await prisma.outboxEvent.findMany({ where: { aggregateId: createdId } });
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ type: 'core.ProductCreated', status: 'PENDING' });
     const payload = events[0]!.payload as { companyId: string; actor: { roles: string[] }; summary: { code: string } };
-    expect(payload.summary.code).toBe('MIE-GORENG-85');
+    expect(payload.summary.code).toBe(CODE);
     expect(payload.actor.roles).toContain('ADMIN');
 
     const audit = await prisma.auditLog.findMany({ where: { entityId: createdId } });
@@ -93,7 +97,7 @@ describe('products', () => {
 
   it('rejects mutations without the CSRF header', async () => {
     const { agent } = await loginAs(app, 'admin', ADMIN_PASSWORD);
-    const res = await agent.post('/api/v1/products').send({ ...product, code: 'X-1' }).expect(403);
+    const res = await agent.post('/api/v1/products').send({ ...product, code: `X-${RUN}` }).expect(403);
     expect(res.body.code).toBe('AUTH_CSRF_FORBIDDEN');
   });
 
@@ -101,7 +105,7 @@ describe('products', () => {
     const { agent, csrf } = await loginAs(app, 'admin', ADMIN_PASSWORD);
     const dupCode = await agent.post('/api/v1/products').set('x-csrf-token', csrf).send({ ...product, barcode: '' }).expect(409);
     expect(dupCode.body.code).toBe('CORE_DUPLICATE_PRODUCT_CODE');
-    const dupBarcode = await agent.post('/api/v1/products').set('x-csrf-token', csrf).send({ ...product, code: 'OTHER-1' }).expect(409);
+    const dupBarcode = await agent.post('/api/v1/products').set('x-csrf-token', csrf).send({ ...product, code: `OTHER-${RUN}` }).expect(409);
     expect(dupBarcode.body.code).toBe('CORE_DUPLICATE_BARCODE');
   });
 
@@ -110,7 +114,7 @@ describe('products', () => {
     const res = await agent
       .post('/api/v1/products')
       .set('x-csrf-token', csrf)
-      .send({ ...product, code: 'OK-2', retailPrice: '1.234', baseUom: 'GALON' })
+      .send({ ...product, code: `OK-${RUN}`, retailPrice: '1.234', baseUom: 'GALON' })
       .expect(400);
     expect(res.body.code).toBe('VALIDATION_FAILED');
     expect(res.body.errors.map((e: { path: string }) => e.path).sort()).toEqual(['baseUom', 'retailPrice']);
@@ -130,7 +134,7 @@ describe('products', () => {
 
   it('lists with search and paging', async () => {
     const { agent } = await loginAs(app, 'admin', ADMIN_PASSWORD);
-    const res = await agent.get('/api/v1/products').query({ q: 'goreng', pageSize: 10 }).expect(200);
+    const res = await agent.get('/api/v1/products').query({ q: RUN, pageSize: 10 }).expect(200);
     expect(res.body.meta).toMatchObject({ page: 1, pageSize: 10, total: 1 });
     expect(res.body.data[0].id).toBe(createdId);
   });
@@ -144,7 +148,7 @@ describe('products', () => {
   it('a cashier can view but not create (403)', async () => {
     const { agent, csrf } = await loginAs(app, VIEWER.username, VIEWER.password);
     await agent.get('/api/v1/products').expect(200);
-    const res = await agent.post('/api/v1/products').set('x-csrf-token', csrf).send({ ...product, code: 'KASIR-1', barcode: '' }).expect(403);
+    const res = await agent.post('/api/v1/products').set('x-csrf-token', csrf).send({ ...product, code: `KASIR-${RUN}`, barcode: '' }).expect(403);
     expect(res.body.code).toBe('AUTH_PERMISSION_FORBIDDEN');
   });
 });

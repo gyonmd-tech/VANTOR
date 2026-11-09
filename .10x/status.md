@@ -1,19 +1,20 @@
 # Status Project — Sinergi ERP
 
-**Fase saat ini:** Phase 4 — Implementation M0 (kode selesai, menunggu setup DB untuk verifikasi)
-**Terakhir diupdate:** 2026-11-08
+**Fase saat ini:** M0 selesai (Phase 4–5 untuk M0), menunggu merge & tag; berikutnya Phase 0–3 untuk M1 (Core Platform)
+**Terakhir diupdate:** 2026-11-09
 
-## Konteks lingkungan
-- Node 22.14, npm 11.1, Python 3.11, Git 2.49. **Docker belum terpasang.**
+## Lingkungan
+- Node 22.14 (disarankan upgrade), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
 
-## Fase
-- [x] Phase 0 Brainstorming: studi kasus, stack, dan spec `.10x/specs/2026-11-08-sinergi-erp-design.md`
-- [x] Phase 1 Strategy: decisions/cto, decisions/product-manager
-- [x] Phase 2 Design: ADR-001..007 (Proposed), decisions/architect, decisions/staff-engineer
-- [x] Phase 3 Planning (M0): decisions/engineering-manager, decisions/senior-engineer, ROADMAP M0
-- [x] **Gate:** spec disetujui 2026-11-08, ADR Accepted
-- [ ] Phase 4 Implementation M0 (task 0.1–0.15)
+## Fase fondasi
+- [x] Phase 0–3: brainstorming, strategi, desain (ADR-001..007 Accepted), planning M0
+- [x] Phase 4: implementasi M0 — branch `feat/m0-walking-skeleton`
+- [x] Phase 5: verifikasi M0 — `.10x/reviews/2026-11-09-qa-report.md`
+- [ ] Merge ke `main` + tag `v0.0.1`
+- [ ] Phase 6 (delivery) untuk demo: dijadwalkan M7 (deploy VPS)
 
-## Jawaban brainstorming
-- Q1: Distributor beli dari pabrik, jual retail (3 toko, kasir) + grosir. Divisi: distribusi, accounting, gudang, kasir, dll.
-- Q2: Stack TS (ekosistem Next.js) + Python untuk data. Minta dokumen dasar & hidup yang lengkap. Visi jangka panjang: AI Office 3D dengan data dummy besar.
+## Hasil test M0
+41 unit · 14 integration · 2 E2E · boundaries 0 pelanggaran · pytest/ruff lulus. CI GitHub belum dijalankan.
+
+## Blocker / tindakan pemilik
+- `pg_hba.conf` masih `trust` → kembalikan ke `scram-sha-256` (Administrator).

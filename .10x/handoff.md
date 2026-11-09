@@ -1,16 +1,12 @@
-# Handoff — M0 berjalan (Phase 4 Implementation)
+# Handoff → M1 Core Platform
 
-Branch: `feat/m0-walking-skeleton` (commit 1a67ccf). Kode M0 selesai ditulis, **belum diverifikasi terhadap DB**.
+M0 selesai di `feat/m0-walking-skeleton`. Sebelum M1:
+1. Merge ke `main`, tag `v0.0.1`.
+2. Pemilik memperdalam `docs/modules/core.md` (pertanyaan terbuka: harga per cabang, alamat kirim ganda, approval lewat HP) → status `Ready`.
+3. Rinci task M1 di ROADMAP (EM + Senior Engineer) dan tulis ADR bila ada keputusan baru (mis. adopsi `@nestjs/outbox`, shadcn di `packages/ui`).
 
-Sudah lulus tanpa DB: unit test domain-kit (14), contracts (10), api (17); typecheck api & web; lint web; boundary check; pytest + ruff.
-
-Menunggu: pemilik menjalankan `infra\db\setup-local.ps1` (butuh password superuser postgres, diketik sendiri di Terminal tab "db setup").
-
-Setelah DB siap:
-1. `cd apps/api && npx prisma migrate dev --name init_core` (buat migrasi pertama, commit folder prisma/migrations)
-2. `pnpm db:seed`
-3. `pnpm test:integration` lalu `pnpm test:e2e`
-4. `cd services/data && uv run check-db`
-5. Tulis decisions/sde & dba, update ROADMAP/jurnal/CHANGELOG, tag v0.0.1
-
-Catatan teknis: Node 22.14 punya bug require(esm) yang membuat Nest CLI gagal, jadi build API memakai `tsc` (bukan `nest build`). Disarankan upgrade Node ke 22 terbaru / 24 LTS.
+Pola wajib untuk modul baru (dari M0):
+- API: tiru `apps/api/src/modules/core/products` (public/ domain/ application/ infrastructure/ http/), daftarkan permission di `src/modules/permissions.ts`.
+- Web: hook URL di dalam `<Suspense>`; form pakai `useId()`; form "buat baru" di-reset setelah simpan; update URL daftar dengan `history.replaceState` dan batalkan debounce saat klik.
+- Test: integration dengan data unik per run (tanpa reset DB); E2E pakai `getByRole`.
+- Menjalankan lokal: `.claude/launch.json` (api, web) atau `pnpm dev`; build API = `pnpm --filter @sinergi/api build`.

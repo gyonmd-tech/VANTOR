@@ -2,8 +2,8 @@
 
 import { PRODUCT_PERMISSIONS } from '@sinergi/contracts';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Card, Input, Select } from '@/components/ui';
 import { useCan } from '@/features/auth/use-me';
 import { useProducts } from '@/features/products/api';
@@ -13,7 +13,6 @@ const PAGE_SIZE = 20;
 
 /** List state lives in the URL (?q=&page=&status=), so it survives reloads and can be shared. */
 export function ProductList() {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const q = params.get('q') ?? '';
@@ -22,20 +21,34 @@ export function ProductList() {
   const [search, setSearch] = useState(q);
   const canCreate = useCan(PRODUCT_PERMISSIONS.create);
 
+  // Update the URL with the native History API (Next.js syncs it into useSearchParams). Unlike
+  // router.replace, it does not start a navigation, so a debounced search firing late can never
+  // cancel a click the user already made (e.g. opening a product right after typing).
   const setParams = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) {
       if (v) next.set(k, v);
       else next.delete(k);
     }
-    router.replace(`${pathname}?${next.toString()}`);
+    const qs = next.toString();
+    window.history.replaceState(null, '', qs ? `${pathname}?${qs}` : pathname);
   };
 
-  // Debounced search: update the URL 300 ms after typing stops.
+  // Debounced search: update the URL 300 ms after typing stops. A click anywhere in the list
+  // cancels a pending update, so it cannot interrupt the navigation the user just started
+  // (found by E2E: type a code, click the result → the late URL update cancelled the navigation).
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelPendingSearch = () => {
+    if (pending.current) clearTimeout(pending.current);
+    pending.current = null;
+  };
   useEffect(() => {
     if (search === q) return;
-    const t = setTimeout(() => setParams({ q: search, page: '' }), 300);
-    return () => clearTimeout(t);
+    pending.current = setTimeout(() => {
+      pending.current = null;
+      setParams({ q: search, page: '' });
+    }, 300);
+    return cancelPendingSearch;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
@@ -79,6 +92,8 @@ export function ProductList() {
       {error ? <Alert>{error.message}</Alert> : null}
 
       <Card className="overflow-x-auto">
+        {/* Capture phase: runs before the Link's own click handler starts navigating. */}
+        <div onClickCapture={cancelPendingSearch}>
         <table className="w-full text-sm">
           <thead className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
             <tr>
@@ -123,6 +138,7 @@ export function ProductList() {
             )}
           </tbody>
         </table>
+        </div>
       </Card>
 
       {data && data.meta.total > 0 ? (

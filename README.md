@@ -3,8 +3,8 @@
 > ERP modular untuk perusahaan **distributor** yang membeli dari pabrik lalu menjual lewat **toko retail (kasir)** dan **grosir (sales + pengiriman)**.
 > Codename: **Sinergi**. Studi kasus: **PT Sumber Makmur Distribusi** (fiktif).
 
-**Status:** Fase 0, dokumen fondasi selesai dan sedang direview. Kode belum dimulai.
-**Milestone berikutnya:** M0 (Walking Skeleton). Lihat [ROADMAP](docs/living/ROADMAP.md).
+**Status:** M0 (Walking Skeleton) selesai: login, master produk, audit log, outbox event, test lengkap.
+**Milestone berikutnya:** M1 (Core Platform). Lihat [ROADMAP](docs/living/ROADMAP.md).
 
 ---
 
@@ -71,9 +71,49 @@ docs/
 
 Alasan pemilihan ada di [ADR](.10x/adrs/).
 
-## Prasyarat (sebelum M0)
+## Menjalankan secara lokal
 
-- Node.js 22+ dan pnpm (`npm i -g pnpm`): Node sudah terpasang.
-- **Docker Desktop**, untuk PostgreSQL lokal. Belum terpasang. Alternatifnya PostgreSQL native untuk Windows.
-- Python 3.12 lewat **uv** (`pip install uv` lalu `uv python install 3.12`).
-- Git: sudah terpasang.
+Prasyarat: Node.js 22+ (disarankan versi 22 terbaru atau 24 LTS), pnpm, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 (native atau lewat `infra/docker-compose.yml`), Google Chrome untuk E2E.
+
+```bash
+pnpm install
+```
+
+```bash
+cp .env.example .env
+```
+
+Isi semua nilai `change-me` di `.env`, lalu buat role dan database (meminta password superuser `postgres`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File infra\db\setup-local.ps1
+```
+
+```bash
+pnpm --filter "./packages/*" build
+```
+
+```bash
+pnpm db:migrate
+```
+
+```bash
+pnpm db:seed
+```
+
+```bash
+pnpm dev
+```
+
+Buka http://localhost:3000 dan masuk dengan `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` dari `.env`.
+
+### Pemeriksaan
+
+| Perintah | Isi |
+|---|---|
+| `pnpm typecheck` | Typecheck semua paket |
+| `pnpm test` | Unit test (domain-kit, contracts, API) |
+| `pnpm test:integration` | Integration test API terhadap database `sinergi_test` |
+| `pnpm test:e2e` | E2E Playwright (menyalakan API + web bila belum jalan) |
+| `pnpm boundaries` | Cek batas antar modul (ADR-001) |
+| `cd services/data && uv run pytest` | Test Python |

@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createProductSchema, UOM_CODES, type CreateProductInput, type ProductDto } from '@sinergi/contracts';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Alert, Button, Card, Field, Input, Select } from '@/components/ui';
 import { ApiError } from '@/lib/api';
@@ -20,11 +20,16 @@ type Props = {
  */
 export function ProductForm({ initial, submitLabel, onSubmit }: Props) {
   const isEdit = !!initial;
+  // Unique ids per form instance: Next.js keeps previously visited routes mounted (hidden), so a
+  // fixed id like "retailPrice" would be duplicated and labels would point at the hidden form.
+  const uid = useId();
+  const fid = (name: string) => `${uid}-${name}`;
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     setError,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateProductInput>({
     resolver: zodResolver(createProductSchema),
@@ -37,6 +42,9 @@ export function ProductForm({ initial, submitLabel, onSubmit }: Props) {
     setFormError(null);
     try {
       await onSubmit(values);
+      // Next.js keeps this page mounted (hidden) after navigating away; clear a create form so
+      // returning to "Tambah produk" starts empty instead of showing the last product.
+      if (!isEdit) reset();
     } catch (e) {
       if (!(e instanceof ApiError)) return setFormError('Tidak dapat terhubung ke server.');
       const fields = e.fieldErrors;
@@ -54,22 +62,22 @@ export function ProductForm({ initial, submitLabel, onSubmit }: Props) {
       <form onSubmit={submit} className="space-y-5" noValidate>
         {formError ? <Alert>{formError}</Alert> : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Kode produk" htmlFor="code" error={err('code')} hint={isEdit ? 'Kode tidak bisa diubah.' : 'Contoh: MIE-GORENG-85'}>
-            <Input id="code" disabled={isEdit} aria-invalid={!!errors.code} {...register('code')} />
+          <Field label="Kode produk" htmlFor={fid('code')} error={err('code')} hint={isEdit ? 'Kode tidak bisa diubah.' : 'Contoh: MIE-GORENG-85'}>
+            <Input id={fid('code')} disabled={isEdit} aria-invalid={!!errors.code} {...register('code')} />
           </Field>
-          <Field label="Barcode (opsional)" htmlFor="barcode" error={err('barcode')}>
-            <Input id="barcode" inputMode="numeric" aria-invalid={!!errors.barcode} {...register('barcode')} />
+          <Field label="Barcode (opsional)" htmlFor={fid('barcode')} error={err('barcode')}>
+            <Input id={fid('barcode')} inputMode="numeric" aria-invalid={!!errors.barcode} {...register('barcode')} />
           </Field>
         </div>
-        <Field label="Nama produk" htmlFor="name" error={err('name')}>
-          <Input id="name" aria-invalid={!!errors.name} {...register('name')} />
+        <Field label="Nama produk" htmlFor={fid('name')} error={err('name')}>
+          <Input id={fid('name')} aria-invalid={!!errors.name} {...register('name')} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Kategori" htmlFor="category" error={err('category')}>
-            <Input id="category" aria-invalid={!!errors.category} {...register('category')} />
+          <Field label="Kategori" htmlFor={fid('category')} error={err('category')}>
+            <Input id={fid('category')} aria-invalid={!!errors.category} {...register('category')} />
           </Field>
-          <Field label="Satuan dasar" htmlFor="baseUom" error={err('baseUom')} hint={isEdit ? 'Terkunci (CORE-R02).' : undefined}>
-            <Select id="baseUom" disabled={isEdit} {...register('baseUom')}>
+          <Field label="Satuan dasar" htmlFor={fid('baseUom')} error={err('baseUom')} hint={isEdit ? 'Terkunci (CORE-R02).' : undefined}>
+            <Select id={fid('baseUom')} disabled={isEdit} {...register('baseUom')}>
               {UOM_CODES.map((u) => (
                 <option key={u} value={u}>
                   {u}
@@ -77,8 +85,8 @@ export function ProductForm({ initial, submitLabel, onSubmit }: Props) {
               ))}
             </Select>
           </Field>
-          <Field label="Harga retail (Rp)" htmlFor="retailPrice" error={err('retailPrice')}>
-            <Input id="retailPrice" inputMode="decimal" className="tabular text-right" aria-invalid={!!errors.retailPrice} {...register('retailPrice')} />
+          <Field label="Harga retail (Rp)" htmlFor={fid('retailPrice')} error={err('retailPrice')}>
+            <Input id={fid('retailPrice')} inputMode="decimal" className="tabular text-right" aria-invalid={!!errors.retailPrice} {...register('retailPrice')} />
           </Field>
         </div>
         <label className="flex items-center gap-2 text-sm">

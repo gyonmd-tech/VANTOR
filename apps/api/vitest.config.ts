@@ -18,6 +18,8 @@ export default defineConfig({
           include: ['test/**/*.int.ts'],
           environment: 'node',
           globalSetup: ['test/global-setup.ts'],
+          // Set before any module is imported (app.module reads LOG_LEVEL at import time).
+          env: { NODE_ENV: 'test', LOG_LEVEL: 'error', OUTBOX_WORKER: 'off' },
           fileParallelism: false,
           testTimeout: 30_000,
           hookTimeout: 120_000,

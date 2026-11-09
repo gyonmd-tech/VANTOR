@@ -23,7 +23,7 @@ def main() -> int:
     with psycopg.connect(url, connect_timeout=5) as conn, conn.cursor() as cur:
         cur.execute("select current_user, version()")
         user, version = cur.fetchone()  # type: ignore[misc]
-        print(f"Terhubung sebagai {user} — {version.split(',')[0]}")
+        print(f"Terhubung sebagai {user} - {version.split(',')[0]}")
 
         cur.execute("select count(*) from core.products")
         print(f"core.products dapat dibaca: {cur.fetchone()[0]} baris")  # type: ignore[index]

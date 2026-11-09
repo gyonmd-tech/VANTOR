@@ -3,7 +3,9 @@ import path from 'node:path';
 
 /**
  * Integration tests run against a real PostgreSQL database (`sinergi_test`), never a mock
- * (docs/foundation/09 §1). The schema is reset and migrated once per run.
+ * (docs/foundation/09 §1). Pending migrations are applied once per run with `migrate deploy`, which
+ * never drops data. Tests do not rely on an empty database: every run uses unique codes, so no
+ * destructive reset is needed (and AI agents/CI never run one).
  */
 export default function setup(): void {
   try {
@@ -13,9 +15,9 @@ export default function setup(): void {
   }
   const url = process.env.DATABASE_URL_TEST;
   if (!url) throw new Error('DATABASE_URL_TEST is not set (see .env.example)');
-  execSync('npx prisma migrate reset --force', {
+  execSync('npx prisma migrate deploy', {
     cwd: path.resolve(import.meta.dirname, '..'),
-    env: { ...process.env, DATABASE_URL: url, PRISMA_SKIP_SEED: '1' },
+    env: { ...process.env, DATABASE_URL: url },
     stdio: 'inherit',
   });
 }

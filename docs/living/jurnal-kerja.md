@@ -16,6 +16,11 @@ Gunanya: saat kembali setelah jeda (seminggu atau sebulan), kamu langsung tahu h
 
 ---
 
+### 2026-11-09 — M0 Walking Skeleton selesai (sesi 2)
+- **Selesai:** monorepo, API NestJS 12 + Prisma 7, auth/CSRF/RBAC, audit, outbox, modul produk, web Next.js 16, data Python, CI. Semua test lulus (41 unit, 14 integration, 2 E2E). 6 bug ditemukan & diperbaiki (lihat `.10x/reviews/2026-11-09-qa-report.md`).
+- **Macet / pertanyaan:** `pg_hba.conf` masih `trust` (perlu dikembalikan ke `scram-sha-256` sebagai Administrator). Node 22.14 sebaiknya di-upgrade.
+- **Berikutnya:** merge `feat/m0-walking-skeleton` → tag `v0.0.1` → riset kasus untuk spek `core` → rinci task M1.
+
 ### 2026-11-08 — Brainstorming & dokumen fondasi (sesi 1)
 - **Selesai:** studi kasus ditetapkan (distributor retail + grosir), stack dipilih (Next.js + NestJS + PostgreSQL + Python), dokumen fondasi 01–11, dokumen hidup, template, dan ADR 001–007 ditulis.
 - **Macet / pertanyaan:** Docker belum terpasang. Review dokumen oleh pemilik project.
