@@ -39,4 +39,4 @@
 | TD-3 | UI kit belum shadcn/`packages/ui` | M1 |
 | TD-4 | Outbox manual; evaluasi `@nestjs/outbox` bawaan Nest 12 | M4 (saat konsumen Accounting dibuat) |
 | TD-5 | Belum ada pembersihan sesi kedaluwarsa | M1 |
-| TD-6 | Node 22.14 → upgrade ke 22 terbaru/24 LTS supaya Nest CLI bisa dipakai | Segera (5 menit) |
+| TD-6 | ~~Node 22.14 → upgrade supaya Nest CLI bisa dipakai~~ | Selesai 2026-11-09: Node 26.13, Nest CLI jalan lagi (build tetap `tsc`, CLI dipakai untuk generator) |

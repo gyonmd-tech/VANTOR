@@ -4,7 +4,7 @@
 **Terakhir diupdate:** 2026-11-09
 
 ## Lingkungan
-- Node 22.14 (disarankan upgrade), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
+- Node 26.13 LTS (CI juga 26), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
 
 ## Fase fondasi
 - [x] Phase 0–3: brainstorming, strategi, desain (ADR-001..007 Accepted), planning M0
@@ -17,5 +17,6 @@
 41 unit · 14 integration · 2 E2E · boundaries 0 pelanggaran · pytest/ruff lulus. CI GitHub hijau: https://github.com/gyonmd-tech/VANTOR/actions/runs/42553216879
 
 ## Blocker / tindakan pemilik
-- Tidak ada blocker. Disarankan: upgrade Node ke LTS terbaru.
+- Tidak ada blocker.
+- 2026-11-09: Node di-upgrade ke 26.13; semua test lulus ulang.
 - 2026-11-09: `pg_hba.conf` sudah kembali `scram-sha-256` (terverifikasi).

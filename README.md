@@ -73,7 +73,7 @@ Alasan pemilihan ada di [ADR](.10x/adrs/).
 
 ## Menjalankan secara lokal
 
-Prasyarat: Node.js 22+ (disarankan versi 22 terbaru atau 24 LTS), pnpm, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 (native atau lewat `infra/docker-compose.yml`), Google Chrome untuk E2E.
+Prasyarat: Node.js 26 LTS (minimal 22.12), pnpm, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 (native atau lewat `infra/docker-compose.yml`), Google Chrome untuk E2E.
 
 ```bash
 pnpm install
