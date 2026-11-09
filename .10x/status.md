@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M1b selesai (Phase 4–5); berikutnya Phase 0 untuk M2 (Inventory)
+**Fase saat ini:** M2 — Phase 4 Implementation (spec, ADR-013/014, rencana selesai)
 **Terakhir diupdate:** 2026-11-09
 
 ## Lingkungan
@@ -39,3 +39,10 @@
 - [x] API + web + migrasi data + data dummy
 - [x] Verifikasi: 110 unit · 38 integration · 5 E2E · review `.10x/reviews/2026-11-09-m1b-review.md`
 - [x] Merge ke main + tag v0.2.0; CI hijau (run 42587360171)
+
+## M2 Inventory — Phase 0 Brainstorming (mulai 2026-11-09)
+- Dasar: ADR-004 (stock ledger append-only, moving average, facade sinkron), docs/modules/inventory.md, studi kasus §2/§4/§6.
+- [x] Q1 (2026-11-09): **gudang tidak boleh minus; toko boleh minus sementara** + laporan pengecualian (HPP saat minus = rata-rata terakhir)
+- [x] Q2 (2026-11-09): transfer bisa **diminta toko** atau **dikirim langsung gudang pusat** (satu dokumen, dua titik awal)
+- [x] Q3 (2026-11-09): opname **mengunci per rak** (rak lain jalan normal; mendukung cycle count)
+- [x] Desain M2 disetujui 2026-11-09 → spec `.10x/specs/2026-11-09-m2-inventory-design.md`

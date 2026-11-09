@@ -16,6 +16,8 @@ ADR mencatat **keputusan struktural yang sulit diubah**, beserta alasan dan alte
 | [010](010-approval-engine-document-numbering.md) | Mesin approval generik & penomoran tanpa celah | Accepted |
 | [011](011-data-hub-import-export.md) | Data Hub: impor pratinjau → simpan, importer per modul | Accepted |
 | [012](012-effective-dated-price-lists.md) | Daftar harga bertanggal berlaku & resolusi harga | Accepted |
+| [013](013-negative-stock-and-batch-scope.md) | Stok minus per jenis gudang; batch hanya di gudang pusat | Accepted |
+| [014](014-stock-count-locking-and-approval-posting.md) | Kunci opname per rak; posting stok lewat event approval | Accepted |
 
 ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename lama "Sinergi", lihat ADR-008).
 
