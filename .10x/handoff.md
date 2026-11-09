@@ -1,13 +1,11 @@
-# Handoff → M1b Master Data & Data Hub
+# Handoff → M2 Inventory
 
-M1a selesai (v0.1.0). Untuk M1b, mulai dengan brainstorm singkat lalu spec:
-- Master lengkap: kategori, merek, satuan bertingkat + barcode per satuan (DUS/PAK/PCS), supplier & pelanggan (`core.partners` + profil), **banyak alamat per pelanggan** (jawaban pemilik #2), armada, karyawan dasar.
-- **Daftar harga per saluran (RETAIL/GROSIR-1/GROSIR-2) & cabang** dengan aturan prioritas: harga cabang > harga umum > harga terbaik sesuai minimum qty (jawaban pemilik #1).
-- **Data Hub**: unduh template → unggah CSV/XLSX → pratinjau & cek error → simpan sebagai job; ekspor daftar ke CSV/XLSX; riwayat impor. Data harga asli pemilik masuk lewat sini.
-- Data dummy master (Faker id_ID) via seed/simulator ringan.
+M1b selesai (v0.2.0). Data master realistis sudah ada (800 produk dengan satuan & barcode, 12 supplier, 300 pelanggan, harga 3 daftar). M2 dimulai dengan brainstorm (riset kasus gudang): stock ledger, batch & kedaluwarsa (FEFO), transfer DC → toko, stock opname, moving average (ADR-004), **stok awal lewat Data Hub** (importer baru `stocks`).
 
-Pola wajib (M0 + M1a):
-- API: modul di `core/<nama>` dengan `public/` (facade, permissions, events); daftarkan izin di `src/modules/permissions.ts`; kode error `*_FORBIDDEN`→403, `*_CONFLICT`/`_DUPLICATE_`→409, `*_NOT_FOUND`→404, lainnya 422.
-- Kontrak: **setiap skema form harus menerima output-nya sendiri** (tambahkan ke `roundtrip.test.ts`).
-- Web: pakai `components/kit.tsx`; form `useForm<Input, unknown, Output>` + `useId()`; error via `lib/form-errors.ts`; hook URL di dalam `<Suspense>`; UI berizin via `useCan` (aman hydration).
-- Test: integration dengan data unik per run; E2E pakai `getByRole`, viewport HP untuk alur lapangan.
+Pola wajib (M0–M1b):
+- Modul di `core/<nama>` atau `<modul>` dengan `public/` (facade, permissions, events); izin di `src/modules/permissions.ts`.
+- Data Hub: importer baru = implementasi `DataImporter` + `registry.register(this)` di `onModuleInit` + entry di `DATAHUB_ENTITIES`.
+- Operasi massal: `prisma.tx(fn, { timeoutMs })` dan insert batch.
+- Kontrak: skema form menerima output-nya sendiri (`roundtrip.test.ts`); update parsial membedakan "tidak dikirim" vs "dikosongkan".
+- Web: `components/kit.tsx`; `useForm<Input, unknown, Output>` + `useId()`; input ber-`datalist` = role combobox di E2E.
+- Data dummy: `cd services/data && uv run seed-master` (idempoten).

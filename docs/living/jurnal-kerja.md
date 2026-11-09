@@ -16,6 +16,11 @@ Gunanya: saat kembali setelah jeda (seminggu atau sebulan), kamu langsung tahu h
 
 ---
 
+### 2026-11-09 — M1b Master Data & Data Hub selesai (sesi 5)
+- **Selesai:** kategori/merek, satuan & barcode, mitra & alamat, daftar harga bertanggal berlaku, Data Hub (xlsx/csv, pratinjau, semua-atau-tidak, ekspor), data dummy lewat Data Hub. 110 unit, 38 integration, 5 E2E lulus.
+- **Macet / pertanyaan:** TD-14 (CSV injection pada ekspor) sebelum produksi.
+- **Berikutnya:** M2 Inventory — brainstorm & riset kasus gudang (opname, batch/ED, transfer).
+
 ### 2026-11-09 — M1a Fondasi Administrasi selesai (sesi 4)
 - **Selesai:** API & web M1a lengkap (organisasi, pengguna, peran, pengaturan, penomoran, approval + inbox HP, analitik sistem, audit, akun saya). 69 unit, 27 integration, 4 E2E lulus. 5 bug UI/kontrak ditemukan & diperbaiki.
 - **Macet / pertanyaan:** —

@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M1b — Phase 4 Implementation (spec, ADR-011/012, rencana selesai)
+**Fase saat ini:** M1b selesai (Phase 4–5); berikutnya Phase 0 untuk M2 (Inventory)
 **Terakhir diupdate:** 2026-11-09
 
 ## Lingkungan
@@ -33,3 +33,8 @@
 - [x] Q2 (2026-11-09): Excel (.xlsx) + CSV untuk impor & ekspor
 - [x] Q3 (2026-11-09): impor **semua-atau-tidak** (simpan terkunci selama ada error); cocokkan per kode (baru/ubah)
 - [x] Desain M1b disetujui 2026-11-09 → spec `.10x/specs/2026-11-09-m1b-master-data-hub-design.md`
+
+## M1b (2026-11-09)
+- [x] Brainstorm (Q1 tanggal berlaku, Q2 Excel+CSV, Q3 semua-atau-tidak), spec, ADR-011/012, rencana
+- [x] API + web + migrasi data + data dummy
+- [x] Verifikasi: 110 unit · 38 integration · 5 E2E · review `.10x/reviews/2026-11-09-m1b-review.md`

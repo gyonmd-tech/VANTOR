@@ -1,6 +1,6 @@
 # Spek Modul: Core Platform
 
-**Kode:** `core` · **Status:** Draft · **Milestone:** M0–M1 · **Terakhir diupdate:** 2026-11-08
+**Kode:** `core` · **Status:** Stable (M0, M1a, M1b) · **Milestone:** M0–M1b · **Terakhir diupdate:** 2026-11-09
 **ADR terkait:** ADR-001, ADR-003, ADR-005
 
 > Fondasi bersama semua modul: identitas & akses, struktur organisasi, master data, harga, approval, penomoran dokumen, audit, notifikasi, dan antrean event. Modul ini **tidak** punya logika bisnis transaksi, tapi semua transaksi bergantung padanya.

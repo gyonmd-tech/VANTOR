@@ -3,8 +3,8 @@
 > ERP modular untuk perusahaan **distributor** yang membeli dari pabrik lalu menjual lewat **toko retail (kasir)** dan **grosir (sales + pengiriman)**.
 > Codename: **Vantor**. Studi kasus: **PT Sumber Makmur Distribusi** (fiktif).
 
-**Status:** M1a (Fondasi Administrasi) selesai: area Administrasi, mesin approval + inbox HP, penomoran dokumen, analitik sistem.
-**Milestone berikutnya:** M1b (Master Data & Data Hub). Lihat [ROADMAP](docs/living/ROADMAP.md).
+**Status:** M1b (Master Data & Data Hub) selesai: produk dengan satuan & barcode, mitra & alamat, daftar harga bertanggal berlaku, impor/ekspor Excel.
+**Milestone berikutnya:** M2 (Inventory). Lihat [ROADMAP](docs/living/ROADMAP.md).
 
 ---
 
@@ -106,6 +106,12 @@ pnpm dev
 ```
 
 Buka http://localhost:3000 dan masuk dengan `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` dari `.env`.
+
+Isi data dummy (800 produk, 300 pelanggan, harga) lewat Data Hub — API harus sedang berjalan:
+
+```bash
+cd services/data && uv run seed-master
+```
 
 ### Pemeriksaan
 

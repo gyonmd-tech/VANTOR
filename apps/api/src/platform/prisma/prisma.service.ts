@@ -14,9 +14,16 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
     super({ adapter: new PrismaPg({ connectionString }) });
   }
 
-  /** Run `fn` inside a single DB transaction (step 2 of the use case pattern, docs/foundation/07 §4). */
-  tx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  /**
+   * Run `fn` inside a single DB transaction (step 2 of the use case pattern, docs/foundation/07 §4).
+   * Default timeout 5 s keeps user-facing writes short; bulk jobs (Data Hub) pass a longer one.
+   */
+  tx<T>(fn: (tx: Tx) => Promise<T>, opts: { timeoutMs?: number } = {}): Promise<T> {
+    return this.$transaction(fn, {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      timeout: opts.timeoutMs ?? 5_000,
+      maxWait: 10_000,
+    });
   }
 
   async onModuleDestroy(): Promise<void> {

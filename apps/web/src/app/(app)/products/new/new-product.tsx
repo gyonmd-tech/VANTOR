@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ProductForm } from '@/features/products/product-form';
+import { ProductCreateForm } from '@/features/products/product-form';
 import { useCreateProduct } from '@/features/products/api';
 
 export function NewProduct() {
@@ -10,11 +10,10 @@ export function NewProduct() {
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-semibold">Tambah produk</h1>
-      <ProductForm
-        submitLabel="Simpan produk"
+      <ProductCreateForm
         onSubmit={async (values) => {
-          await create.mutateAsync(values);
-          router.push('/products');
+          const p = await create.mutateAsync(values);
+          router.push(`/products/${p.id}`); // continue with units, barcodes and prices
         }}
       />
     </div>

@@ -1,104 +1,180 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createProductSchema, UOM_CODES, type CreateProductInput, type ProductDto } from '@vantor/contracts';
+import {
+  createProductSchema,
+  updateProductSchema,
+  UOM_CODES,
+  UOM_LABELS,
+  type CreateProductDto,
+  type CreateProductInput,
+  type ProductDto,
+  type UpdateProductDto,
+  type UpdateProductInput,
+} from '@vantor/contracts';
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { useId, useState, type ComponentProps } from 'react';
 import { useForm } from 'react-hook-form';
 import { Alert, Button, Card, Field, Input, Select } from '@/components/ui';
-import { ApiError } from '@/lib/api';
+import { Checkbox } from '@/components/kit';
+import { useCatalog } from '@/features/master/api';
+import { applyApiError } from '@/lib/form-errors';
 
-type Props = {
-  initial?: ProductDto;
-  submitLabel: string;
-  onSubmit: (values: CreateProductInput) => Promise<unknown>;
-};
+type SelectProps = ComponentProps<typeof Select>;
 
-/**
- * One form for create and edit. Validation uses the same Zod schema as the API, so client and
- * server rules can never drift (docs/foundation/05 §7). Code and base UoM lock after creation (CORE-R02).
- */
-export function ProductForm({ initial, submitLabel, onSubmit }: Props) {
-  const isEdit = !!initial;
-  // Unique ids per form instance: Next.js keeps previously visited routes mounted (hidden), so a
-  // fixed id like "retailPrice" would be duplicated and labels would point at the hidden form.
+/** Category & brand pickers shared by the create and edit forms. */
+function CatalogSelects({
+  uid,
+  category,
+  brand,
+  categoryError,
+}: {
+  uid: string;
+  category: SelectProps;
+  brand: SelectProps;
+  categoryError?: string;
+}) {
+  const categories = useCatalog('categories');
+  const brands = useCatalog('brands');
+  return (
+    <>
+      <Field label="Kategori" htmlFor={`${uid}-category`} error={categoryError}>
+        <Select id={`${uid}-category`} {...category}>
+          <option value="">Pilih kategori…</option>
+          {categories.data
+            ?.filter((c) => c.isActive)
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+        </Select>
+      </Field>
+      <Field label="Merek (opsional)" htmlFor={`${uid}-brand`}>
+        <Select id={`${uid}-brand`} {...brand}>
+          <option value="">Tanpa merek</option>
+          {brands.data
+            ?.filter((b) => b.isActive)
+            .map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+        </Select>
+      </Field>
+    </>
+  );
+}
+
+/** Create form. Validation is the same Zod schema the API uses (docs/foundation/05 §7). */
+export function ProductCreateForm({ onSubmit }: { onSubmit: (values: CreateProductDto) => Promise<unknown> }) {
+  // Unique ids: Next.js keeps visited routes mounted (hidden), so fixed ids would clash.
   const uid = useId();
-  const fid = (name: string) => `${uid}-${name}`;
   const [formError, setFormError] = useState<string | null>(null);
-  const {
-    register,
-    handleSubmit,
-    setError,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<CreateProductInput>({
+  const form = useForm<CreateProductInput, unknown, CreateProductDto>({
     resolver: zodResolver(createProductSchema),
-    defaultValues: initial
-      ? { ...initial, barcode: initial.barcode ?? '', baseUom: initial.baseUom }
-      : { baseUom: 'PCS', trackBatch: false, retailPrice: '' },
+    defaultValues: { baseUom: 'PCS', trackBatch: false, retailPrice: '', barcode: '', categoryId: '', brandId: '' },
   });
-
-  const submit = handleSubmit(async (values) => {
+  const e = form.formState.errors;
+  const submit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
       await onSubmit(values);
-      // Next.js keeps this page mounted (hidden) after navigating away; clear a create form so
-      // returning to "Tambah produk" starts empty instead of showing the last product.
-      if (!isEdit) reset();
-    } catch (e) {
-      if (!(e instanceof ApiError)) return setFormError('Tidak dapat terhubung ke server.');
-      const fields = e.fieldErrors;
-      for (const [path, message] of Object.entries(fields)) setError(path as keyof CreateProductInput, { message });
-      if (e.problem.code === 'CORE_DUPLICATE_PRODUCT_CODE') setError('code', { message: e.message });
-      else if (e.problem.code === 'CORE_DUPLICATE_BARCODE') setError('barcode', { message: e.message });
-      else if (Object.keys(fields).length === 0) setFormError(e.message);
+      form.reset(); // the hidden page would otherwise show the last product when reopened
+    } catch (err) {
+      applyApiError(err, form.setError, setFormError);
     }
   });
-
-  const err = (k: keyof CreateProductInput) => errors[k]?.message as string | undefined;
-
   return (
     <Card className="max-w-2xl p-6">
       <form onSubmit={submit} className="space-y-5" noValidate>
         {formError ? <Alert>{formError}</Alert> : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Kode produk" htmlFor={fid('code')} error={err('code')} hint={isEdit ? 'Kode tidak bisa diubah.' : 'Contoh: MIE-GORENG-85'}>
-            <Input id={fid('code')} disabled={isEdit} aria-invalid={!!errors.code} {...register('code')} />
+          <Field label="Kode produk" htmlFor={`${uid}-code`} error={e.code?.message} hint="Contoh: MIE-GORENG-85">
+            <Input id={`${uid}-code`} {...form.register('code')} />
           </Field>
-          <Field label="Barcode (opsional)" htmlFor={fid('barcode')} error={err('barcode')}>
-            <Input id={fid('barcode')} inputMode="numeric" aria-invalid={!!errors.barcode} {...register('barcode')} />
+          <Field label="Nama produk" htmlFor={`${uid}-name`} error={e.name?.message}>
+            <Input id={`${uid}-name`} {...form.register('name')} />
           </Field>
-        </div>
-        <Field label="Nama produk" htmlFor={fid('name')} error={err('name')}>
-          <Input id={fid('name')} aria-invalid={!!errors.name} {...register('name')} />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Kategori" htmlFor={fid('category')} error={err('category')}>
-            <Input id={fid('category')} aria-invalid={!!errors.category} {...register('category')} />
-          </Field>
-          <Field label="Satuan dasar" htmlFor={fid('baseUom')} error={err('baseUom')} hint={isEdit ? 'Terkunci (CORE-R02).' : undefined}>
-            <Select id={fid('baseUom')} disabled={isEdit} {...register('baseUom')}>
+          <CatalogSelects uid={uid} category={form.register('categoryId')} brand={form.register('brandId')} categoryError={e.categoryId?.message} />
+          <Field label="Satuan dasar" htmlFor={`${uid}-uom`} error={e.baseUom?.message} hint="Satuan terkecil; tidak bisa diubah setelah dibuat">
+            <Input id={`${uid}-uom`} list={`${uid}-uoms`} {...form.register('baseUom')} />
+            <datalist id={`${uid}-uoms`}>
               {UOM_CODES.map((u) => (
                 <option key={u} value={u}>
-                  {u}
+                  {UOM_LABELS[u]}
                 </option>
               ))}
-            </Select>
+            </datalist>
           </Field>
-          <Field label="Harga retail (Rp)" htmlFor={fid('retailPrice')} error={err('retailPrice')}>
-            <Input id={fid('retailPrice')} inputMode="decimal" className="tabular text-right" aria-invalid={!!errors.retailPrice} {...register('retailPrice')} />
+          <Field label="Barcode satuan dasar (opsional)" htmlFor={`${uid}-barcode`} error={e.barcode?.message}>
+            <Input id={`${uid}-barcode`} inputMode="numeric" {...form.register('barcode')} />
+          </Field>
+          <Field label="Harga retail (Rp)" htmlFor={`${uid}-price`} error={e.retailPrice?.message} hint="Opsional; berlaku mulai hari ini di daftar harga Retail">
+            <Input id={`${uid}-price`} inputMode="decimal" className="tabular text-right" {...form.register('retailPrice')} />
           </Field>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" {...register('trackBatch')} />
-          Lacak batch &amp; tanggal kedaluwarsa
-        </label>
+        <Checkbox label="Lacak batch & tanggal kedaluwarsa" {...form.register('trackBatch')} />
         <div className="flex gap-2 border-t border-border pt-5">
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Menyimpan…' : submitLabel}
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting ? 'Menyimpan…' : 'Simpan produk'}
           </Button>
           <Link href="/products" className="inline-flex h-9 items-center rounded-md px-3.5 text-sm text-muted hover:text-foreground">
             Batal
+          </Link>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+/** Edit form: code and base unit are immutable (CORE-R02); prices live in the price lists. */
+export function ProductEditForm({ product, onSubmit }: { product: ProductDto; onSubmit: (values: UpdateProductDto) => Promise<unknown> }) {
+  const uid = useId();
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<UpdateProductInput, unknown, UpdateProductDto>({
+    resolver: zodResolver(updateProductSchema),
+    defaultValues: {
+      name: product.name,
+      categoryId: product.category.id,
+      brandId: product.brand?.id ?? '',
+      trackBatch: product.trackBatch,
+      isActive: product.isActive,
+      version: product.version,
+    },
+  });
+  const e = form.formState.errors;
+  const submit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      await onSubmit(values);
+    } catch (err) {
+      applyApiError(err, form.setError, setFormError);
+    }
+  });
+  return (
+    <Card className="p-6">
+      <form onSubmit={submit} className="space-y-5" noValidate>
+        {formError ? <Alert>{formError}</Alert> : null}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Kode produk" htmlFor={`${uid}-code`} hint={`Kode & satuan dasar (${product.baseUom}) tidak bisa diubah.`}>
+            <Input id={`${uid}-code`} value={product.code} disabled readOnly />
+          </Field>
+          <Field label="Nama produk" htmlFor={`${uid}-name`} error={e.name?.message}>
+            <Input id={`${uid}-name`} {...form.register('name')} />
+          </Field>
+          <CatalogSelects uid={uid} category={form.register('categoryId')} brand={form.register('brandId')} categoryError={e.categoryId?.message} />
+        </div>
+        <div className="space-y-2">
+          <Checkbox label="Lacak batch & tanggal kedaluwarsa" {...form.register('trackBatch')} />
+          <Checkbox label="Aktif (bisa dipakai di transaksi)" {...form.register('isActive')} />
+        </div>
+        <div className="flex gap-2 border-t border-border pt-5">
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            Simpan perubahan
+          </Button>
+          <Link href="/products" className="inline-flex h-9 items-center rounded-md px-3.5 text-sm text-muted hover:text-foreground">
+            Kembali
           </Link>
         </div>
       </form>

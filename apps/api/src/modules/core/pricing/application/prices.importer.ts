@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { Quantity } from '@vantor/domain-kit';
+import { Quantity, uuidv7 } from '@vantor/domain-kit';
 import { uomCodeSchema, type ImportColumnDto } from '@vantor/contracts';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../../platform/prisma/prisma.service.js';
@@ -102,9 +102,26 @@ export class PricesImporter implements DataImporter, OnModuleInit {
 
   async apply(tx: Tx, actor: Actor, rows: RawRow[], plan: PlannedRow[]) {
     const parsed = await this.parse(tx, actor, rows);
-    const todo = new Set(plan.filter((p) => p.action === 'CREATE' || p.action === 'UPDATE').map((p) => p.rowNo));
+    const action = new Map(plan.map((p) => [p.rowNo, p.action]));
+    // New prices go in one bulk insert (thousands of rows); the plan already proved they don't exist.
+    const creates = parsed.filter((x) => x.parsed && action.get(x.row.rowNo) === 'CREATE').map((x) => x.parsed!);
+    for (let k = 0; k < creates.length; k += 1000) {
+      await tx.priceListItem.createMany({
+        data: creates.slice(k, k + 1000).map((p) => ({
+          id: uuidv7(),
+          priceListId: p.listId,
+          productId: p.productId,
+          uomCode: p.uomCode,
+          branchId: p.branchId ?? ALL_BRANCHES,
+          minQty: new Prisma.Decimal(p.minQty),
+          price: new Prisma.Decimal(p.price),
+          validFrom: new Date(`${p.validFrom}T00:00:00Z`),
+          createdBy: actor.userId,
+        })),
+      });
+    }
     for (const { row, parsed: p } of parsed) {
-      if (!p || !todo.has(row.rowNo)) continue;
+      if (!p || action.get(row.rowNo) !== 'UPDATE') continue;
       await this.pricing.setPrice(tx, {
         companyId: actor.companyId,
         priceListId: p.listId,

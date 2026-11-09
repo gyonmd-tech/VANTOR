@@ -20,6 +20,8 @@ import { readCsv, readXlsx, writeCsv, writeXlsx } from './spreadsheet.js';
 
 const PREVIEW_TTL_MS = 24 * 3_600_000;
 const PREVIEW_ROWS = 500;
+/** Bulk imports may take longer than a normal write (5 000 rows × several tables). */
+const BULK_TX = { timeoutMs: 120_000 };
 
 function summarize(plan: PlannedRow[], notes?: string[]): ImportSummaryDto {
   const count = (a: PlannedRow['action']) => plan.filter((p) => p.action === a).length;
@@ -70,7 +72,7 @@ export class DataHubService {
     else if (name.endsWith('.csv')) rows = readCsv(file.buffer, i.columns, IMPORT_LIMITS.maxRows);
     else throw new DomainError('CORE_IMPORT_BAD_FILE', 'Format file harus .xlsx atau .csv.');
 
-    const plan = await this.prisma.tx((tx) => i.plan(tx, actor, rows));
+    const plan = await this.prisma.tx((tx) => i.plan(tx, actor, rows), BULK_TX);
     const summary = summarize(plan);
     const id = uuidv7();
     await this.prisma.importJob.create({
@@ -137,7 +139,7 @@ export class DataHubService {
       );
       await this.audit.record(tx, actor, { action: 'IMPORT', entity: `datahub.${job.entity}`, entityId: id, after: { fileName: job.fileName, ...summary } });
       return this.toPreview(id, job.entity as DataHubEntity, job.fileName, 'COMMITTED', summary, fresh);
-    });
+    }, BULK_TX);
   }
 
   async history(actor: Actor): Promise<ImportJobDto[]> {

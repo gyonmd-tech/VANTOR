@@ -1,10 +1,10 @@
 'use client';
 
 import type {
-  CreateProductInput,
+  CreateProductDto,
   Paginated,
   ProductDto,
-  UpdateProductInput,
+  UpdateProductDto,
 } from '@vantor/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -32,7 +32,7 @@ export function useProduct(id: string) {
 export function useCreateProduct() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreateProductInput) => api<ProductDto>('/products', { method: 'POST', body }),
+    mutationFn: (body: CreateProductDto) => api<ProductDto>('/products', { method: 'POST', body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: productKeys.all }),
   });
 }
@@ -40,7 +40,7 @@ export function useCreateProduct() {
 export function useUpdateProduct(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: UpdateProductInput) => api<ProductDto>(`/products/${id}`, { method: 'PATCH', body }),
+    mutationFn: (body: UpdateProductDto) => api<ProductDto>(`/products/${id}`, { method: 'PATCH', body }),
     onSuccess: (p) => {
       qc.setQueryData(productKeys.detail(id), p);
       return qc.invalidateQueries({ queryKey: ['products', 'list'] });

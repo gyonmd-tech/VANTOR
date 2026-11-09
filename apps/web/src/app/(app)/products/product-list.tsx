@@ -127,9 +127,9 @@ export function ProductList() {
                     </Link>
                   </td>
                   <td className="px-4 py-2.5">{p.name}</td>
-                  <td className="px-4 py-2.5 text-muted">{p.category}</td>
+                  <td className="px-4 py-2.5 text-muted">{p.category.name}</td>
                   <td className="px-4 py-2.5">{p.baseUom}</td>
-                  <td className="tabular px-4 py-2.5 text-right">{formatRupiah(p.retailPrice)}</td>
+                  <td className="tabular px-4 py-2.5 text-right">{p.retailPrice ? formatRupiah(p.retailPrice) : <span className="text-muted">—</span>}</td>
                   <td className="px-4 py-2.5">
                     {p.isActive ? <Badge tone="success">Aktif</Badge> : <Badge>Nonaktif</Badge>}
                   </td>

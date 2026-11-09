@@ -1,7 +1,7 @@
 # ROADMAP — Vantor ERP
 
 **Dokumen hidup.** Diupdate setiap task atau milestone selesai, dan saat review mingguan.
-**Terakhir diupdate:** 2026-11-09 · **Milestone aktif:** M1b (Master Data & Data Hub) 🟦
+**Terakhir diupdate:** 2026-11-09 · **Milestone aktif:** M1b selesai → M2 (Inventory) berikutnya
 
 > Estimasi memakai **minggu efektif** dengan asumsi ± 15–20 jam kerja per minggu. Setiap milestone diakhiri dengan **demo yang bisa dijalankan**, bukan sekadar "kode selesai".
 
@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | M0 | Walking Skeleton | Login → CRUD Produk → tersimpan di Postgres → tampil di web, CI hijau | 1–2 mgg | ✅ Selesai (CI hijau 2026-11-09) |
 | M1a | Fondasi Administrasi | Area `/admin`: organisasi, user & peran, pengaturan, penomoran, mesin approval + inbox HP, analitik sistem | 2,5 mgg | ✅ Selesai 2026-11-09 |
-| M1b | Master Data & Data Hub | Master lengkap, harga per saluran & cabang (bertanggal berlaku), banyak alamat pelanggan, impor/ekspor Excel+CSV, data dummy | 2,5–3 mgg | 🟦 Berjalan |
+| M1b | Master Data & Data Hub | Master lengkap, harga per saluran & cabang (bertanggal berlaku), banyak alamat pelanggan, impor/ekspor Excel+CSV, data dummy | 2,5–3 mgg | ✅ Selesai 2026-11-09 |
 | M2 | Inventory | Stock ledger, batch/ED, transfer DC→toko, opname, moving average | 3 mgg | ⬜ |
 | M3 | Purchasing | PR → PO (approval) → GR parsial → supplier invoice → retur | 2–3 mgg | ⬜ |
 | M4 | Accounting | COA, outbox + jurnal otomatis dari M2/M3, AP, kas/bank, neraca saldo, L/R, neraca | 3 mgg | ⬜ |
@@ -106,3 +106,4 @@ Detail task setiap milestone ditulis **saat milestone sebelumnya hampir selesai*
 | 2026-11-09 | M0 selesai; Postgres native menggantikan Docker | Docker belum terpasang |
 | 2026-11-09 | M1 dipecah menjadi M1a (admin) & M1b (master data + Data Hub) | Ide pemilik: halaman Administrasi & impor/ekspor |
 | 2026-11-09 | M1a selesai (v0.1.0) | Semua kriteria terima lulus |
+| 2026-11-09 | M1b selesai (v0.2.0) | Data dummy master masuk lewat Data Hub |

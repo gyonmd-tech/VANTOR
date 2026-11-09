@@ -65,3 +65,20 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
   }
   return data as T;
 }
+
+/** multipart/form-data upload (Data Hub). Same error handling and CSRF header as `api`. */
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const csrf = readCookie('csrf');
+  if (csrf) headers['x-csrf-token'] = decodeURIComponent(csrf);
+  const res = await fetch(`/api/v1${path}`, { method: 'POST', headers, credentials: 'same-origin', body: form });
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const problem =
+      data && typeof data === 'object' && 'code' in data
+        ? (data as ProblemDetails)
+        : { type: 'about:blank', title: 'Error', status: res.status, code: `HTTP_${res.status}`, detail: res.status === 413 ? 'File terlalu besar (maks. 5 MB).' : undefined };
+    throw new ApiError(res.status, problem);
+  }
+  return data as T;
+}
