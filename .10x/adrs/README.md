@@ -14,6 +14,8 @@ ADR mencatat **keputusan struktural yang sulit diubah**, beserta alasan dan alte
 | [008](008-rename-to-vantor.md) | Nama produk menjadi Vantor | Accepted |
 | [009](009-admin-area-settings-system.md) | Area Administrasi, pengaturan, analitik sistem | Accepted |
 | [010](010-approval-engine-document-numbering.md) | Mesin approval generik & penomoran tanpa celah | Accepted |
+| [011](011-data-hub-import-export.md) | Data Hub: impor pratinjau → simpan, importer per modul | Accepted |
+| [012](012-effective-dated-price-lists.md) | Daftar harga bertanggal berlaku & resolusi harga | Accepted |
 
 ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename lama "Sinergi", lihat ADR-008).
 

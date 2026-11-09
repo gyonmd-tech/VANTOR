@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M1a selesai (Phase 4–5); berikutnya Phase 0–3 untuk M1b
+**Fase saat ini:** M1b — Phase 4 Implementation (spec, ADR-011/012, rencana selesai)
 **Terakhir diupdate:** 2026-11-09
 
 ## Lingkungan
@@ -26,3 +26,10 @@
 - [x] API + web + seed
 - [x] Verifikasi: 69 unit · 27 integration · 4 E2E · review `.10x/reviews/2026-11-09-m1a-review.md`
 - [x] Merge ke main + tag v0.1.0; CI hijau (run 42580546124)
+
+## M1b Master Data & Data Hub — Phase 0 Brainstorming (mulai 2026-11-09)
+- Diketahui dari pemilik: harga beda per saluran & cabang; banyak alamat per pelanggan; data harga asli masuk lewat impor.
+- [x] Q1 (2026-11-09): harga punya **tanggal berlaku** (harga terjadwal + riwayat harga)
+- [x] Q2 (2026-11-09): Excel (.xlsx) + CSV untuk impor & ekspor
+- [x] Q3 (2026-11-09): impor **semua-atau-tidak** (simpan terkunci selama ada error); cocokkan per kode (baru/ubah)
+- [x] Desain M1b disetujui 2026-11-09 → spec `.10x/specs/2026-11-09-m1b-master-data-hub-design.md`
