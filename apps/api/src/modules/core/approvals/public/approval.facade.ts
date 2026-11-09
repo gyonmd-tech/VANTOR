@@ -1,0 +1,102 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError, uuidv7 } from '@vantor/domain-kit';
+import { Prisma } from '../../../../generated/prisma/client.js';
+import type { Tx } from '../../../../platform/prisma/prisma.service.js';
+import { OutboxService } from '../../../../platform/outbox/outbox.service.js';
+import { makeEvent } from '../../../../platform/outbox/domain-event.js';
+import type { Actor } from '../../../../platform/auth/actor.js';
+import { planSteps, type Rule } from '../domain/approval.js';
+import { ApprovalEvents, type ApprovalEventPayload } from './events.js';
+
+export type SubmitApprovalInput = {
+  docType: string;
+  docId: string;
+  docNo: string;
+  amount: string | null;
+  branchId: string | null;
+  summary: { title: string; lines?: { label: string; value: string }[] };
+};
+
+export type SubmitApprovalResult = { requestId: string; status: 'PENDING' | 'AUTO_APPROVED'; levels: number };
+
+/**
+ * Called by document-owning modules INSIDE their own transaction (ADR-010):
+ * `const r = await approvals.submit(tx, actor, {...}); if (r.status === 'AUTO_APPROVED') ...`.
+ * The final decision arrives later as an outbox event (ApprovalEvents.Approved / Rejected).
+ */
+@Injectable()
+export class ApprovalFacade {
+  constructor(private readonly outbox: OutboxService) {}
+
+  async submit(tx: Tx, actor: Actor, input: SubmitApprovalInput): Promise<SubmitApprovalResult> {
+    const open = await tx.approvalRequest.count({
+      where: { companyId: actor.companyId, docType: input.docType, docId: input.docId, status: 'PENDING' },
+    });
+    if (open > 0) throw new DomainError('CORE_APPROVAL_ALREADY_PENDING_CONFLICT', 'Dokumen ini sudah menunggu approval.');
+
+    const rules = await tx.approvalRule.findMany({ where: { companyId: actor.companyId, docType: input.docType, isActive: true } });
+    const plan = planSteps(rules.map(toRule), input);
+    const id = uuidv7();
+    const status = plan.length === 0 ? 'AUTO_APPROVED' : 'PENDING';
+
+    await tx.approvalRequest.create({
+      data: {
+        id,
+        companyId: actor.companyId,
+        docType: input.docType,
+        docId: input.docId,
+        docNo: input.docNo,
+        amount: input.amount === null ? null : new Prisma.Decimal(input.amount),
+        branchId: input.branchId,
+        requesterId: actor.userId,
+        status,
+        currentLevel: plan[0]?.level ?? null,
+        summary: input.summary as Prisma.InputJsonValue,
+        decidedAt: status === 'AUTO_APPROVED' ? new Date() : null,
+        steps: {
+          create: plan.map((s, i) => ({
+            id: uuidv7(),
+            level: s.level,
+            approverRoleId: s.approverRoleId,
+            status: i === 0 ? 'PENDING' : 'WAITING',
+          })),
+        },
+      },
+    });
+
+    if (status === 'PENDING') {
+      await this.outbox.add(
+        tx,
+        makeEvent<ApprovalEventPayload>(actor, {
+          type: ApprovalEvents.Requested,
+          branchId: input.branchId,
+          aggregate: { type: 'ApprovalRequest', id, documentNo: input.docNo },
+          summary: { docType: input.docType, amount: input.amount, levels: plan.length },
+          payload: { requestId: id, docType: input.docType, docId: input.docId, docNo: input.docNo },
+        }),
+      );
+    }
+    return { requestId: id, status, levels: plan.length };
+  }
+
+  /** The owning module withdraws a pending request (e.g. its document was cancelled). */
+  async cancel(tx: Tx, actor: Actor, docType: string, docId: string): Promise<boolean> {
+    const r = await tx.approvalRequest.updateMany({
+      where: { companyId: actor.companyId, docType, docId, status: 'PENDING' },
+      data: { status: 'CANCELLED', currentLevel: null, decidedAt: new Date() },
+    });
+    return r.count > 0;
+  }
+}
+
+export function toRule(r: {
+  id: string;
+  docType: string;
+  level: number;
+  approverRoleId: string;
+  minAmount: Prisma.Decimal | null;
+  branchId: string | null;
+  isActive: boolean;
+}): Rule {
+  return { ...r, minAmount: r.minAmount === null ? null : r.minAmount.toFixed(2) };
+}

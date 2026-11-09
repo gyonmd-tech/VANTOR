@@ -1,6 +1,12 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { loginSchema, type LoginInput, type MeResponse } from '@vantor/contracts';
+import {
+  changeOwnPasswordSchema,
+  loginSchema,
+  type ChangeOwnPasswordInput,
+  type LoginInput,
+  type MeResponse,
+} from '@vantor/contracts';
 import { AuthService } from '../application/auth.service.js';
 import { CurrentActor, Public, type Actor, type RequestWithActor } from '../../../../platform/auth/actor.js';
 import {
@@ -42,6 +48,15 @@ export class AuthController {
     if (typeof token === 'string') await this.auth.logout(token);
     res.clearCookie(SESSION_COOKIE, this.sessions.cookieOptions());
     res.clearCookie(CSRF_COOKIE, { ...this.sessions.cookieOptions(), httpOnly: false });
+  }
+
+  @Post('change-password')
+  @HttpCode(200)
+  changePassword(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: changeOwnPasswordSchema }) body: ChangeOwnPasswordInput,
+  ): Promise<{ revokedSessions: number }> {
+    return this.auth.changePassword(actor, body);
   }
 
   @Get('me')

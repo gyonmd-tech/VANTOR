@@ -4,6 +4,12 @@ import { LoggerModule } from 'nestjs-pino';
 import { PlatformModule } from './platform/platform.module.js';
 import { IdentityModule } from './modules/core/identity/identity.module.js';
 import { ProductsModule } from './modules/core/products/products.module.js';
+import { OrganizationModule } from './modules/core/organization/organization.module.js';
+import { UsersModule } from './modules/core/users/users.module.js';
+import { SettingsModule } from './modules/core/settings/settings.module.js';
+import { NumberingModule } from './modules/core/numbering/numbering.module.js';
+import { ApprovalsModule } from './modules/core/approvals/approvals.module.js';
+import { SystemModule } from './modules/core/system/system.module.js';
 import { HealthController } from './health.controller.js';
 
 const isDev = (process.env.NODE_ENV ?? 'development') === 'development';
@@ -25,6 +31,12 @@ const isDev = (process.env.NODE_ENV ?? 'development') === 'development';
     PlatformModule,
     IdentityModule,
     ProductsModule,
+    OrganizationModule,
+    UsersModule,
+    SettingsModule,
+    NumberingModule,
+    ApprovalsModule,
+    SystemModule,
   ],
   controllers: [HealthController],
 })
