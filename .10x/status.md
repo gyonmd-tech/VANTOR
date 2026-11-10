@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M2 dirilis (v0.3.0) — berikutnya M3 Purchasing (brainstorm)
+**Fase saat ini:** M3 Purchasing — Phase 0 Brainstorming
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -52,3 +52,11 @@
 - [x] API (schema `inventory`, mesin stok, transfer, opname, penyesuaian, laporan, importer) + web + data dummy stok
 - [x] Verifikasi: 142 unit · 53 integration · 6 E2E · 7 pytest · review `.10x/reviews/2026-11-10-m2-review.md`
 - [x] Merge ke main + tag v0.3.0; CI hijau (run 42743748545)
+
+## Desain v1 + revisi 1 (2026-11-10)
+- [x] Design system v1, dashboard per peran — merge ke main (CI hijau, run 42752277568)
+- [x] Revisi 1 (tema terang, dropdown, tanggal, sidebar bertingkat, scrollbar) di `feat/design-polish` — belum di-merge; M3 dibangun di atasnya
+
+## M3 Purchasing — Phase 0 Brainstorming (mulai 2026-11-10)
+- Dasar: docs/modules/purchasing.md, alur procure-to-pay (foundation/04 §1), facade `InventoryFacade.receive`, approval PO di seed.
+- [ ] Q1: diskon bertingkat / bonus barang dari pabrik
