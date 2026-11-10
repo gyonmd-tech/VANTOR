@@ -1,7 +1,7 @@
 # ROADMAP — Vantor ERP
 
 **Dokumen hidup.** Diupdate setiap task atau milestone selesai, dan saat review mingguan.
-**Terakhir diupdate:** 2026-11-10 · **Milestone aktif:** M2 selesai (menunggu merge & tag v0.3.0) → M3 Purchasing berikutnya
+**Terakhir diupdate:** 2026-11-10 · **Milestone aktif:** M3 Purchasing (berikutnya) — M2 dirilis v0.3.0
 
 > Estimasi memakai **minggu efektif** dengan asumsi ± 15–20 jam kerja per minggu. Setiap milestone diakhiri dengan **demo yang bisa dijalankan**, bukan sekadar "kode selesai".
 

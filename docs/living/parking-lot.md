@@ -20,3 +20,4 @@ Ide ditinjau saat review milestone: dijadwalkan ke milestone tertentu, tetap di 
 | 2026-11-10 | Reservasi stok untuk SO (`qty_reserved`, `reserve/release`) | inventory | 3 | 2 | M5 (Sales Grosir) |
 | 2026-11-10 | Saran PR otomatis dari daftar "perlu dipesan" | purchasing | 2 | 1 | M3 |
 | 2026-11-10 | Kamera HP sebagai scanner barcode (BarcodeDetector) | inventory | 2 | 2 | Saat dipakai lapangan |
+| 2026-11-10 | Naikkan actions CI ke versi Node 24 (checkout/setup-node/pnpm action v4 masih Node 20, ada peringatan deprecation) | devops | 1 | 1 | Awal M3 |

@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M2 selesai — menunggu persetujuan merge & tag v0.3.0
+**Fase saat ini:** M2 dirilis (v0.3.0) — berikutnya M3 Purchasing (brainstorm)
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -51,4 +51,4 @@
 - [x] Brainstorm (Q1 minus per jenis gudang, Q2 transfer minta/kirim, Q3 kunci per rak), spec, ADR-013/014, rencana
 - [x] API (schema `inventory`, mesin stok, transfer, opname, penyesuaian, laporan, importer) + web + data dummy stok
 - [x] Verifikasi: 142 unit · 53 integration · 6 E2E · 7 pytest · review `.10x/reviews/2026-11-10-m2-review.md`
-- [ ] Merge ke main + tag v0.3.0 (menunggu persetujuan pemilik)
+- [x] Merge ke main + tag v0.3.0; CI hijau (run 42743748545)
