@@ -27,7 +27,17 @@ export const P = {
   goodsReceipt: { create: 'purchasing.receipt.create' },
   purchaseReturn: { manage: 'purchasing.return.manage' },
   supplierInvoice: { manage: 'purchasing.invoice.manage' },
+  accReport: { view: 'accounting.report.view' },
+  coa: { manage: 'accounting.coa.manage' },
+  journal: { manage: 'accounting.journal.manage' },
+  ap: { view: 'accounting.ap.view' },
+  payment: { manage: 'accounting.payment.manage' },
+  cash: { manage: 'accounting.cash.manage' },
+  period: { manage: 'accounting.period.manage' },
 } as const;
+
+/** Permissions that grant entry to the Finance area (any one of them). */
+export const ACCOUNTING_AREA_PERMISSIONS = [P.accReport.view, P.coa.manage, P.journal.manage, P.ap.view, P.payment.manage, P.cash.manage, P.period.manage] as const;
 
 /** Permissions that grant entry to the Purchasing area (any one of them). */
 export const PURCHASING_AREA_PERMISSIONS = [
@@ -93,4 +103,11 @@ export const PERMISSION_GROUPS: { module: string; label: string }[] = [
   { module: 'purchasing.receipt', label: 'Penerimaan barang' },
   { module: 'purchasing.return', label: 'Retur pembelian' },
   { module: 'purchasing.invoice', label: 'Tagihan supplier' },
+  { module: 'accounting.report', label: 'Laporan keuangan' },
+  { module: 'accounting.coa', label: 'Daftar akun' },
+  { module: 'accounting.journal', label: 'Jurnal manual' },
+  { module: 'accounting.ap', label: 'Utang supplier' },
+  { module: 'accounting.payment', label: 'Pembayaran supplier' },
+  { module: 'accounting.cash', label: 'Kas & bank' },
+  { module: 'accounting.period', label: 'Periode akuntansi' },
 ];

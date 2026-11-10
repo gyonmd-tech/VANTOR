@@ -12,6 +12,7 @@ import { ApprovalFacade } from '../../core/approvals/public/approval.facade.js';
 import { assertInvoicePending } from '../domain/documents.js';
 import { documentTotals, dueDate, invoiceable, lineAmount, matchLine } from '../domain/pricing.js';
 import { PurchasingEvents, type PurchasingEventPayload } from '../public/events.js';
+import { AccountingFacade } from '../../accounting/public/accounting.facade.js';
 import { PurchasingScope, dateOnly, productRef, supplierRef, toDate } from './support.js';
 
 /**
@@ -27,12 +28,14 @@ export class InvoicesService {
     private readonly numbering: NumberingFacade,
     private readonly approvals: ApprovalFacade,
     private readonly scope: PurchasingScope,
+    private readonly periods: AccountingFacade,
   ) {}
 
   create(actor: Actor, dto: InvoiceInputDto): Promise<InvoiceDto> {
     return this.prisma.tx(
       async (tx) => {
         const supplier = await this.scope.supplier(tx, actor, dto.supplierId);
+        await this.periods.assertPeriodOpen(tx, actor.companyId, dto.invoiceDate);
         const dup = await tx.supplierInvoice.findUnique({ where: { supplierId_supplierInvoiceNo: { supplierId: supplier.id, supplierInvoiceNo: dto.supplierInvoiceNo } } });
         if (dup) throw new DomainError('PUR_DUPLICATE_INVOICE_NO', `Tagihan ${dto.supplierInvoiceNo} dari ${supplier.code} sudah dicatat (${dup.docNo})`);
         const ids = [...new Set(dto.lines.map((l) => l.receiptLineId))];

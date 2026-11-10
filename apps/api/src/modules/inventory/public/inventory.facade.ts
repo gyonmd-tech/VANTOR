@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError, Quantity } from '@vantor/domain-kit';
 import type { MovementType } from '@vantor/contracts';
-import type { Tx } from '../../../platform/prisma/prisma.service.js';
+import type { PrismaService, Tx } from '../../../platform/prisma/prisma.service.js';
 import type { Actor } from '../../../platform/auth/actor.js';
 import { OrganizationFacade } from '../../core/organization/public/organization.facade.js';
 import { StockEngine, type PostLine, type PostResult } from '../application/stock-engine.js';
@@ -76,6 +76,27 @@ export class InventoryFacade {
       ...input,
       lines: input.lines.map((l) => ({ productId: l.productId, locationId: l.locationId, batchId: l.batchId, qtyBase: Quantity.of(l.qtyBase).negate().toString() })),
     });
+  }
+
+  /**
+   * Stock-ledger value (Σ qty × unit cost) per warehouse up to a moment — the "nilai buku stok"
+   * Accounting reconciles its Inventory account against (spec m4 C9).
+   */
+  async ledgerValueByWarehouse(db: Tx | PrismaService, companyId: string, upTo?: Date): Promise<Map<string, string>> {
+    const rows = await db.$queryRaw<{ warehouse_id: string; value: string }[]>`
+      SELECT warehouse_id, ROUND(SUM(qty_base * unit_cost), 2)::text AS value
+      FROM inventory.stock_movements
+      WHERE company_id = ${companyId}::uuid AND occurred_at <= ${upTo ?? new Date()}
+      GROUP BY warehouse_id`;
+    return new Map(rows.map((r) => [r.warehouse_id, r.value]));
+  }
+
+  /** Signed value a document posted to the stock ledger (e.g. a purchase return, for its journal). */
+  async sourceValue(db: Tx | PrismaService, companyId: string, sourceType: string, sourceId: string): Promise<string> {
+    const rows = await db.$queryRaw<{ value: string | null }[]>`
+      SELECT ROUND(SUM(qty_base * unit_cost), 2)::text AS value FROM inventory.stock_movements
+      WHERE company_id = ${companyId}::uuid AND source_type = ${sourceType} AND source_id = ${sourceId}::uuid`;
+    return rows[0]?.value ?? '0.00';
   }
 
   private async defaultLocation(tx: Tx, actor: Actor, warehouseId: string, prefer: string[]): Promise<string> {

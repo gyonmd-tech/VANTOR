@@ -10,7 +10,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["core", "inventory", "purchasing"]
+  schemas  = ["core", "inventory", "purchasing", "accounting"]
 }
 
 model Company {
@@ -933,19 +933,21 @@ model PurchaseReturn {
 }
 
 model PurchaseReturnLine {
-  id            String         @id @db.Uuid
-  returnId      String         @map("return_id") @db.Uuid
-  lineNo        Int            @map("line_no")
-  receiptLineId String         @map("receipt_line_id") @db.Uuid
-  productId     String         @map("product_id") @db.Uuid
-  locationId    String         @map("location_id") @db.Uuid
-  batchId       String?        @map("batch_id") @db.Uuid
-  uomCode       String         @map("uom_code") @db.VarChar(8)
-  factor        Decimal        @db.Decimal(18, 4)
-  qty           Decimal        @db.Decimal(18, 4) // in uom
-  netPrice      Decimal        @map("net_price") @db.Decimal(18, 4)
-  amount        Decimal        @db.Decimal(18, 2)
-  ret           PurchaseReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  id              String         @id @db.Uuid
+  returnId        String         @map("return_id") @db.Uuid
+  lineNo          Int            @map("line_no")
+  receiptLineId   String         @map("receipt_line_id") @db.Uuid
+  productId       String         @map("product_id") @db.Uuid
+  locationId      String         @map("location_id") @db.Uuid
+  batchId         String?        @map("batch_id") @db.Uuid
+  uomCode         String         @map("uom_code") @db.VarChar(8)
+  factor          Decimal        @db.Decimal(18, 4)
+  qty             Decimal        @db.Decimal(18, 4) // in uom
+  netPrice        Decimal        @map("net_price") @db.Decimal(18, 4)
+  amount          Decimal        @db.Decimal(18, 2)
+  /// Part of qty already invoiced when the return was posted -> debit note (ADR-017)
+  qtyInvoicedPart Decimal        @default(0) @map("qty_invoiced_part") @db.Decimal(18, 4)
+  ret             PurchaseReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
 
   @@unique([returnId, lineNo])
   @@index([receiptLineId])
@@ -999,4 +1001,257 @@ model SupplierInvoiceLine {
   @@index([receiptLineId])
   @@map("supplier_invoice_lines")
   @@schema("purchasing")
+}
+
+// ───────────────────────────── accounting (M4, ADR-017/018) ─────────────────────────────
+
+/// Chart of accounts (SAK EP). Only leaf accounts (is_postable) receive journal lines.
+model Account {
+  id          String   @id @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  code        String   @db.VarChar(16)
+  name        String   @db.VarChar(120)
+  type        String   @db.VarChar(12) // ASSET | LIABILITY | EQUITY | REVENUE | EXPENSE
+  /// CURRENT_ASSET | FIXED_ASSET | CURRENT_LIABILITY | LONG_LIABILITY | EQUITY | REVENUE | COGS | OPEX | OTHER_INCOME | OTHER_EXPENSE
+  reportGroup String   @map("report_group") @db.VarChar(20)
+  parentId    String?  @map("parent_id") @db.Uuid
+  isPostable  Boolean  @default(true) @map("is_postable")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("accounts")
+  @@schema("accounting")
+}
+
+/// Default account per posting key (INVENTORY, GRNI, AP, VAT_IN, ...).
+model AccountMapping {
+  companyId String @map("company_id") @db.Uuid
+  key       String @db.VarChar(32)
+  accountId String @map("account_id") @db.Uuid
+
+  @@id([companyId, key])
+  @@map("account_mappings")
+  @@schema("accounting")
+}
+
+model FiscalPeriod {
+  id        String    @id @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  year      Int
+  month     Int
+  status    String    @default("OPEN") @db.VarChar(8) // OPEN | CLOSED
+  closedAt  DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedBy  String?   @map("closed_by") @db.Uuid
+
+  @@unique([companyId, year, month])
+  @@map("fiscal_periods")
+  @@schema("accounting")
+}
+
+model JournalEntry {
+  id             String        @id @db.Uuid
+  companyId      String        @map("company_id") @db.Uuid
+  entryNo        String        @map("entry_no") @db.VarChar(48)
+  entryDate      DateTime      @map("entry_date") @db.Date
+  periodId       String        @map("period_id") @db.Uuid
+  kind           String        @db.VarChar(8) // AUTO | MANUAL
+  sourceType     String        @map("source_type") @db.VarChar(32)
+  sourceId       String?       @map("source_id") @db.Uuid
+  sourceNo       String?       @map("source_no") @db.VarChar(48)
+  sourceEventId  String?       @unique @map("source_event_id") @db.Uuid
+  description    String        @db.VarChar(300)
+  total          Decimal       @db.Decimal(18, 2)
+  status         String        @default("POSTED") @db.VarChar(10) // POSTED | REVERSED
+  reversalOfId   String?       @map("reversal_of_id") @db.Uuid
+  redirectedFrom String?       @map("redirected_from") @db.VarChar(7) // YYYY-MM (ADR-018)
+  createdBy      String?       @map("created_by") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines          JournalLine[]
+
+  @@unique([companyId, entryNo])
+  @@index([companyId, entryDate])
+  @@index([sourceType, sourceId])
+  @@map("journal_entries")
+  @@schema("accounting")
+}
+
+model JournalLine {
+  id        String       @id @db.Uuid
+  entryId   String       @map("entry_id") @db.Uuid
+  companyId String       @map("company_id") @db.Uuid
+  entryDate DateTime     @map("entry_date") @db.Date
+  lineNo    Int          @map("line_no")
+  accountId String       @map("account_id") @db.Uuid
+  branchId  String?      @map("branch_id") @db.Uuid
+  partnerId String?      @map("partner_id") @db.Uuid
+  debit     Decimal      @default(0) @db.Decimal(18, 2)
+  credit    Decimal      @default(0) @db.Decimal(18, 2)
+  memo      String?      @db.VarChar(200)
+  entry     JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@unique([entryId, lineNo])
+  @@index([companyId, accountId, entryDate])
+  @@index([companyId, entryDate, branchId])
+  @@map("journal_lines")
+  @@schema("accounting")
+}
+
+model CashAccount {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  code      String   @db.VarChar(16)
+  name      String   @db.VarChar(100)
+  kind      String   @db.VarChar(8) // CASH | BANK
+  accountId String   @unique @map("account_id") @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  bankName  String?  @map("bank_name") @db.VarChar(60)
+  accountNo String?  @map("account_no") @db.VarChar(40)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("cash_accounts")
+  @@schema("accounting")
+}
+
+/// AP sub-ledger: one row per supplier invoice (positive) or debit note from a return (negative).
+model ApItem {
+  id                String   @id @db.Uuid
+  companyId         String   @map("company_id") @db.Uuid
+  supplierId        String   @map("supplier_id") @db.Uuid
+  kind              String   @db.VarChar(12) // INVOICE | DEBIT_NOTE
+  sourceId          String   @map("source_id") @db.Uuid
+  docNo             String   @map("doc_no") @db.VarChar(48)
+  supplierInvoiceNo String?  @map("supplier_invoice_no") @db.VarChar(60)
+  docDate           DateTime @map("doc_date") @db.Date
+  dueDate           DateTime @map("due_date") @db.Date
+  amount            Decimal  @db.Decimal(18, 2) // signed
+  paid              Decimal  @default(0) @db.Decimal(18, 2) // signed, same sign as amount
+  status            String   @default("OPEN") @db.VarChar(8) // OPEN | PAID
+  branchId          String?  @map("branch_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([kind, sourceId])
+  @@index([companyId, status, dueDate])
+  @@index([supplierId, status])
+  @@map("ap_items")
+  @@schema("accounting")
+}
+
+model SupplierPayment {
+  id            String              @id @db.Uuid
+  companyId     String              @map("company_id") @db.Uuid
+  docNo         String              @map("doc_no") @db.VarChar(48)
+  supplierId    String              @map("supplier_id") @db.Uuid
+  cashAccountId String              @map("cash_account_id") @db.Uuid
+  paymentDate   DateTime            @map("payment_date") @db.Date
+  reference     String?             @db.VarChar(60)
+  status        String              @db.VarChar(20) // PENDING_APPROVAL | POSTED | REJECTED
+  allocated     Decimal             @db.Decimal(18, 2)
+  bankFee       Decimal             @default(0) @map("bank_fee") @db.Decimal(18, 2)
+  discount      Decimal             @default(0) @db.Decimal(18, 2)
+  amount        Decimal             @db.Decimal(18, 2) // cash out = allocated + fee - discount
+  notes         String?             @db.VarChar(500)
+  journalId     String?             @map("journal_id") @db.Uuid
+  createdBy     String              @map("created_by") @db.Uuid
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt     DateTime?           @map("decided_at") @db.Timestamptz(6)
+  allocations   PaymentAllocation[]
+
+  @@unique([companyId, docNo])
+  @@index([companyId, status, paymentDate(sort: Desc)])
+  @@map("supplier_payments")
+  @@schema("accounting")
+}
+
+model PaymentAllocation {
+  id        String          @id @db.Uuid
+  paymentId String          @map("payment_id") @db.Uuid
+  apItemId  String          @map("ap_item_id") @db.Uuid
+  amount    Decimal         @db.Decimal(18, 2) // signed like the AP item
+  payment   SupplierPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([paymentId, apItemId])
+  @@index([apItemId])
+  @@map("payment_allocations")
+  @@schema("accounting")
+}
+
+model CashVoucher {
+  id              String            @id @db.Uuid
+  companyId       String            @map("company_id") @db.Uuid
+  docNo           String            @map("doc_no") @db.VarChar(48)
+  kind            String            @db.VarChar(8) // OUT | IN | TRANSFER
+  cashAccountId   String            @map("cash_account_id") @db.Uuid
+  toCashAccountId String?           @map("to_cash_account_id") @db.Uuid
+  voucherDate     DateTime          @map("voucher_date") @db.Date
+  amount          Decimal           @db.Decimal(18, 2)
+  partyName       String?           @map("party_name") @db.VarChar(100)
+  reference       String?           @db.VarChar(60)
+  description     String            @db.VarChar(300)
+  status          String            @db.VarChar(20) // PENDING_APPROVAL | POSTED | REJECTED
+  journalId       String?           @map("journal_id") @db.Uuid
+  createdBy       String            @map("created_by") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt       DateTime?         @map("decided_at") @db.Timestamptz(6)
+  lines           CashVoucherLine[]
+
+  @@unique([companyId, docNo])
+  @@index([companyId, voucherDate(sort: Desc)])
+  @@index([cashAccountId])
+  @@map("cash_vouchers")
+  @@schema("accounting")
+}
+
+model CashVoucherLine {
+  id        String      @id @db.Uuid
+  voucherId String      @map("voucher_id") @db.Uuid
+  lineNo    Int         @map("line_no")
+  accountId String      @map("account_id") @db.Uuid
+  branchId  String      @map("branch_id") @db.Uuid
+  amount    Decimal     @db.Decimal(18, 2)
+  memo      String?     @db.VarChar(200)
+  voucher   CashVoucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+
+  @@unique([voucherId, lineNo])
+  @@map("cash_voucher_lines")
+  @@schema("accounting")
+}
+
+model ManualJournal {
+  id           String              @id @db.Uuid
+  companyId    String              @map("company_id") @db.Uuid
+  docNo        String              @map("doc_no") @db.VarChar(48)
+  entryDate    DateTime            @map("entry_date") @db.Date
+  description  String              @db.VarChar(300)
+  status       String              @db.VarChar(20) // PENDING_APPROVAL | POSTED | REJECTED
+  total        Decimal             @db.Decimal(18, 2)
+  reversalOfId String?             @map("reversal_of_id") @db.Uuid // journal entry being reversed
+  journalId    String?             @map("journal_id") @db.Uuid
+  createdBy    String              @map("created_by") @db.Uuid
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt    DateTime?           @map("decided_at") @db.Timestamptz(6)
+  lines        ManualJournalLine[]
+
+  @@unique([companyId, docNo])
+  @@index([companyId, status, entryDate(sort: Desc)])
+  @@map("manual_journals")
+  @@schema("accounting")
+}
+
+model ManualJournalLine {
+  id        String        @id @db.Uuid
+  journalId String        @map("journal_id") @db.Uuid
+  lineNo    Int           @map("line_no")
+  accountId String        @map("account_id") @db.Uuid
+  branchId  String?       @map("branch_id") @db.Uuid
+  debit     Decimal       @default(0) @db.Decimal(18, 2)
+  credit    Decimal       @default(0) @db.Decimal(18, 2)
+  memo      String?       @db.VarChar(200)
+  journal   ManualJournal @relation(fields: [journalId], references: [id], onDelete: Cascade)
+
+  @@unique([journalId, lineNo])
+  @@map("manual_journal_lines")
+  @@schema("accounting")
 }

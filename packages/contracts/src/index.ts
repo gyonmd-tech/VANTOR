@@ -13,3 +13,4 @@ export * from './pricing';
 export * from './datahub';
 export * from './inventory';
 export * from './purchasing';
+export * from './accounting';
