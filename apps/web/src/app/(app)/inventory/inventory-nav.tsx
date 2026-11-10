@@ -23,13 +23,13 @@ export function InventoryNav() {
   const perms = new Set(me?.permissions ?? []);
   const isActive = (href: string) => (href === '/inventory' ? pathname === '/inventory' : pathname.startsWith(href));
   return (
-    <nav aria-label="Inventory" className="flex gap-1 overflow-x-auto border-b border-border pb-1">
+    <nav aria-label="Inventory" className="flex max-w-full gap-0.5 self-start overflow-x-auto rounded-full bg-surface p-1">
       {INVENTORY_SECTIONS.filter((s) => perms.has(s.perm)).map((s) => (
         <Link
           key={s.href}
           href={s.href}
           aria-current={isActive(s.href) ? 'page' : undefined}
-          className={clsx('whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium', isActive(s.href) ? 'bg-primary/10 text-primary' : 'hover:bg-surface')}
+          className={clsx('inline-flex h-9 items-center whitespace-nowrap rounded-full px-4 text-[13px] font-medium', isActive(s.href) ? 'bg-primary text-primary-foreground' : 'hover:bg-surface-2')}
         >
           {s.label}
         </Link>

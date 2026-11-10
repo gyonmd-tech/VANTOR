@@ -24,7 +24,7 @@ export function LoginForm() {
       await api('/auth/login', { method: 'POST', body: values });
       const next = params.get('next');
       // Only allow same-site relative paths (prevents open redirect).
-      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/products');
+      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard');
       router.refresh();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Tidak dapat terhubung ke server.');

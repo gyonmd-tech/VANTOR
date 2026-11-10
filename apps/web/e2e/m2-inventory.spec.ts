@@ -9,7 +9,7 @@ async function login(page: Page) {
   await page.getByLabel('Username').fill(admin.username);
   await page.getByLabel('Password').fill(admin.password);
   await page.getByRole('button', { name: 'Masuk' }).click();
-  await expect(page).toHaveURL(/\/products/);
+  await expect(page).toHaveURL(/\/dashboard/);
 }
 
 /** API call with the browser's session cookie and CSRF token (test data setup only). */
@@ -59,7 +59,8 @@ test('Inventory: stok awal → kirim transfer → terima dengan selisih → kart
   await dialog.getByRole('button', { name: new RegExp(code) }).click();
   await dialog.getByLabel(`Qty ${code}`).fill('5');
   await dialog.getByRole('button', { name: 'Buat transfer' }).click();
-  await expect(page).toHaveURL(/\/inventory\/transfers\/[0-9a-f-]{36}/);
+  // First visit of a dynamic route compiles it in the dev server (can exceed 30 s when cold).
+  await expect(page).toHaveURL(/\/inventory\/transfers\/[0-9a-f-]{36}/, { timeout: 90_000 });
 
   await page.getByRole('button', { name: 'Kirim (ambil stok FEFO)' }).click();
   await expect(page.getByText('Barang dikirim')).toBeVisible();
@@ -87,7 +88,7 @@ test('Inventory: stok awal → kirim transfer → terima dengan selisih → kart
   await countDialog.getByLabel('Gudang').selectOption(dc.id);
   await countDialog.getByRole('checkbox', { name: rack }).check();
   await countDialog.getByRole('button', { name: 'Kunci rak & mulai hitung' }).click();
-  await expect(page).toHaveURL(/\/inventory\/counts\/[0-9a-f-]{36}/);
+  await expect(page).toHaveURL(/\/inventory\/counts\/[0-9a-f-]{36}/, { timeout: 90_000 });
   const counted = page.getByLabel(`Hitungan ${code}`);
   await counted.fill('45');
   await counted.press('Enter');
@@ -100,4 +101,13 @@ test('Inventory: stok awal → kirim transfer → terima dengan selisih → kart
   // ── Exceptions page renders ──────────────────────────────────────────────────────────────
   await page.goto('/inventory/exceptions');
   await expect(page.getByRole('heading', { name: 'Pengecualian & kedaluwarsa' })).toBeVisible();
+
+  // ── Role dashboard (design system v1): warehouse view with flow and open work ────────────
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Alur transfer' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Transfer terbuka' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Nilai persediaan/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('dashboard-desktop.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: info.outputPath('dashboard-mobile.png'), fullPage: true });
 });

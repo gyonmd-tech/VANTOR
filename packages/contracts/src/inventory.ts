@@ -356,3 +356,31 @@ export type ReorderRowDto = {
   /** max − (on hand + in transit), when on hand + in transit < min; else '0'. */
   suggestedQty: string;
 };
+
+// ── Dashboard summary (design system v1: role dashboards) ─────────────────
+export const summaryQuerySchema = z.object({
+  warehouseId: optionalUuid,
+  days: z.coerce.number().int().min(1).max(365).default(30),
+});
+export type SummaryQuery = z.output<typeof summaryQuerySchema>;
+
+export type InventorySummaryDto = {
+  warehouses: WarehouseBrief[];
+  /** Only with inventory.stock.view_cost. */
+  value?: string;
+  valueByWarehouse?: { warehouse: WarehouseBrief; value: string }[];
+  skuInStock: number;
+  reorderNeeded: number;
+  nearExpiry30: number;
+  expired: number;
+  negative: number;
+  /** Transfers created in the period touching the warehouses, by stage reached. */
+  flow: { requested: number; approved: number; shipped: number; received: number; variance: number; days: number };
+  inTransit: number;
+  /** Open transfers (requested/approved/shipped), oldest first. */
+  openTransfers: (Pick<TransferSummaryDto, 'id' | 'docNo' | 'status' | 'from' | 'to' | 'createdAt' | 'lineCount'> & { incoming: boolean })[];
+  openCounts: { id: string; docNo: string; warehouse: WarehouseBrief; locations: string[]; counted: number; total: number }[];
+  topNearExpiry: { product: ProductBrief; warehouseCode: string; locationCode: string; daysLeft: number; qtyOnHand: string }[];
+  topReorder: { product: ProductBrief; warehouseCode: string; onHand: string; minQty: string }[];
+  topNegative: { product: ProductBrief; warehouseCode: string; locationCode: string; qtyOnHand: string }[];
+};

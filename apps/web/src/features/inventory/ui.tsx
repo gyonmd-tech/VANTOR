@@ -1,16 +1,18 @@
 'use client';
 
 import { ADJUSTMENT_STATUSES, COUNT_STATUSES, TRANSFER_STATUSES } from '@vantor/contracts';
-import { Badge, Select } from '@/components/ui';
+import { Badge, Select, type Tone } from '@/components/ui';
 import { useWarehouses } from './api';
 
-const TONE: Record<string, 'neutral' | 'success' | 'warning'> = {
-  REQUESTED: 'warning',
-  APPROVED: 'warning',
-  SHIPPED: 'warning',
+const TONE: Record<string, Tone> = {
+  REQUESTED: 'neutral',
+  APPROVED: 'accent',
+  SHIPPED: 'info',
   RECEIVED: 'success',
   RECEIVED_WITH_VARIANCE: 'warning',
-  COUNTING: 'warning',
+  REJECTED: 'danger',
+  CANCELLED: 'neutral',
+  COUNTING: 'info',
   PENDING_APPROVAL: 'warning',
   POSTED: 'success',
 };

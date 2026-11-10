@@ -55,7 +55,7 @@ test('validasi form tampil per field', async ({ page }) => {
   test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
   await page.goto('/login');
   await login(page);
-  await expect(page).toHaveURL(/\/products/); // session cookie is set before navigating on
+  await expect(page).toHaveURL(/\/dashboard/); // session cookie is set before navigating on
   await page.goto('/products/new');
   await page.getByRole('button', { name: 'Simpan produk' }).click();
   await expect(page.getByText('Minimal 2 karakter').first()).toBeVisible();

@@ -1,0 +1,14 @@
+/** Display names of the seeded roles (docs/foundation/02 §5). Unknown codes show as-is. */
+export const ROLE_LABELS: Record<string, string> = {
+  ADMIN: 'Admin IT',
+  DIRECTOR: 'Direktur',
+  OPS_MANAGER: 'Manajer Operasional',
+  SALES_MANAGER: 'Manajer Penjualan',
+  FINANCE_MANAGER: 'Manajer Keuangan',
+  PURCHASING_STAFF: 'Staff Purchasing',
+  WAREHOUSE_HEAD: 'Kepala Gudang',
+  STORE_HEAD: 'Kepala Toko',
+  CASHIER: 'Kasir',
+};
+
+export const roleLabel = (codes: string[]) => codes.map((c) => ROLE_LABELS[c] ?? c).join(', ');

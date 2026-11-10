@@ -7,6 +7,7 @@ import { AdjustmentApprovalHandler } from './application/approval.handler.js';
 import { TransfersService } from './application/transfers.service.js';
 import { CountsService } from './application/counts.service.js';
 import { StockQueriesService } from './application/stock-queries.service.js';
+import { SummaryService } from './application/summary.service.js';
 import { StocksImporter } from './application/stocks.importer.js';
 import { ReorderImporter } from './application/reorder.importer.js';
 import { InventoryFacade } from './public/inventory.facade.js';
@@ -23,6 +24,7 @@ import { InventoryFacade } from './public/inventory.facade.js';
     TransfersService,
     CountsService,
     StockQueriesService,
+    SummaryService,
     StocksImporter,
     ReorderImporter,
     InventoryFacade,

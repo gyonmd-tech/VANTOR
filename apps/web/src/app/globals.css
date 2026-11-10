@@ -1,47 +1,95 @@
 @import "tailwindcss";
 
-/* Design tokens — Vantor ERP back-office. Dense, calm, high-contrast (AA). */
+/*
+ * Vantor Design System v1 — tokens (canvas "Vantor Design System", .10x/decisions/designer).
+ * Three layers, no shadows: canvas (page) → surface (panels) → surface-2 (cards inside panels).
+ * Ink is the primary action colour; the lime accent is reserved for what needs attention.
+ * Status colours always come as a soft background + dark text (+ a dot), never hue alone.
+ */
 :root {
-  --background: #f6f7f9;
+  --background: #e9e7e2; /* canvas */
   --surface: #ffffff;
-  --foreground: #14181f;
-  --muted: #5b6472;
-  --border: #dfe3e8;
-  --primary: #0f6e5a;
+  --surface-2: #f4f3ef;
+  --foreground: #16181a; /* ink */
+  --muted: #5e5d59;
+  --border: #e4e2dc;
+  --primary: #16181a;
   --primary-foreground: #ffffff;
-  --danger: #b42318;
-  --warning: #b54708;
-  --success: #067647;
+  --accent: #e6f15f;
+  --accent-foreground: #16181a;
+  --success: #155c39;
+  --success-soft: #e3f1e8;
+  --success-dot: #1f7a4d;
+  --warning: #7a4a06;
+  --warning-soft: #fcefd6;
+  --warning-dot: #c77a0a;
+  --danger: #8e2414;
+  --danger-soft: #fbe4e1;
+  --danger-dot: #c2331f;
+  --info: #1e3e99;
+  --info-soft: #e4ecfb;
+  --info-dot: #2f5bd3;
+  --neutral-dot: #8c8a84;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0d1117;
-    --surface: #151b23;
-    --foreground: #e6e9ee;
-    --muted: #9aa4b2;
-    --border: #2a323d;
-    --primary: #3fb68e;
-    --primary-foreground: #0d1117;
-    --danger: #f97066;
-    --warning: #fdb022;
-    --success: #47cd89;
+    --background: #0f1011;
+    --surface: #1a1b1d;
+    --surface-2: #232427;
+    --foreground: #edede9;
+    --muted: #a6a59f;
+    --border: #2f3033;
+    --primary: #edede9;
+    --primary-foreground: #16181a;
+    --accent: #e6f15f;
+    --accent-foreground: #16181a;
+    --success: #7fd3a5;
+    --success-soft: #16301f;
+    --success-dot: #3fae74;
+    --warning: #f2c46d;
+    --warning-soft: #33260c;
+    --warning-dot: #d79a2b;
+    --danger: #f5a196;
+    --danger-soft: #3a1914;
+    --danger-dot: #e0604c;
+    --info: #9fb8f5;
+    --info-soft: #18213a;
+    --info-dot: #6a8ff0;
+    --neutral-dot: #7c7b76;
   }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-danger: var(--danger);
-  --color-warning: var(--warning);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-dot: var(--success-dot);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-dot: var(--warning-dot);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-dot: var(--danger-dot);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-dot: var(--info-dot);
+  --color-neutral-dot: var(--neutral-dot);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --radius-panel: 24px;
+  --radius-tile: 20px;
+  --radius-card: 16px;
+  --radius-field: 10px;
 }
 
 body {
@@ -51,4 +99,14 @@ body {
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Funnel volume (hatched), e.g. transfer flow stages. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, var(--neutral-dot) 0 1px, transparent 1px 7px);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
