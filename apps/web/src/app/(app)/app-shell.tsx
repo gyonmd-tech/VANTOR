@@ -79,7 +79,7 @@ function DesktopSidebar({ onLogout }: { onLogout: () => void }) {
       <div
         className={clsx(
           'sticky top-4 flex h-[calc(100vh-2rem)] flex-col gap-3 rounded-panel bg-surface',
-          rail ? 'items-center px-2.5 py-3' : 'scrollbar-hover overflow-y-auto p-3.5',
+          rail ? 'items-center px-2.5 py-3' : 'scrollbar-none overflow-y-auto p-3.5',
         )}
       >
         <div className={clsx('flex items-center', rail ? 'flex-col gap-2' : 'justify-between px-0.5')}>
@@ -137,7 +137,7 @@ function MobileHeader({ onLogout }: { onLogout: () => void }) {
         className="fixed inset-y-0 left-0 m-0 h-full max-h-none w-[300px] max-w-[85vw] rounded-r-panel bg-surface p-0 text-foreground backdrop:bg-black/35"
       >
         {open ? (
-          <div className="scrollbar-hover flex h-full flex-col gap-3 overflow-y-auto p-3.5">
+          <div className="scrollbar-none flex h-full flex-col gap-3 overflow-y-auto p-3.5">
             <div className="flex items-center justify-between">
               <Brand />
               <button type="button" onClick={() => setOpen(false)} aria-label="Tutup menu" className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-2">
