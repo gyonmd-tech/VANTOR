@@ -7,3 +7,4 @@ Persona & kebijakan ada di docs/foundation/02. Spek modul ada di docs/modules/ (
 - [m1b-master-data-hub](m1b-master-data-hub.md) — master data & Data Hub
 - [m2-inventory](m2-inventory.md) — inventory
 - [m3-purchasing](m3-purchasing.md) — purchasing: PR → PO → GR → retur → tagihan
+- [m4-accounting](m4-accounting.md) — M4 Accounting (2026-11-10)
