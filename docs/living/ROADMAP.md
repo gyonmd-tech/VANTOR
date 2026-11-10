@@ -1,7 +1,7 @@
 # ROADMAP — Vantor ERP
 
 **Dokumen hidup.** Diupdate setiap task atau milestone selesai, dan saat review mingguan.
-**Terakhir diupdate:** 2026-11-10 · **Milestone aktif:** M3 Purchasing (berikutnya) — M2 dirilis v0.3.0
+**Terakhir diupdate:** 2026-11-10 · **Milestone aktif:** M3 Purchasing 🟦 (desain menunggu persetujuan)
 
 > Estimasi memakai **minggu efektif** dengan asumsi ± 15–20 jam kerja per minggu. Setiap milestone diakhiri dengan **demo yang bisa dijalankan**, bukan sekadar "kode selesai".
 
@@ -15,7 +15,7 @@
 | M1a | Fondasi Administrasi | Area `/admin`: organisasi, user & peran, pengaturan, penomoran, mesin approval + inbox HP, analitik sistem | 2,5 mgg | ✅ Selesai 2026-11-09 |
 | M1b | Master Data & Data Hub | Master lengkap, harga per saluran & cabang (bertanggal berlaku), banyak alamat pelanggan, impor/ekspor Excel+CSV, data dummy | 2,5–3 mgg | ✅ Selesai 2026-11-09 |
 | M2 | Inventory | Stock ledger, batch/ED, transfer DC→toko, opname, moving average | 3 mgg | ✅ v0.3.0 |
-| M3 | Purchasing | PR → PO (approval) → GR parsial → supplier invoice → retur | 2–3 mgg | ⬜ |
+| M3 | Purchasing | PR → PO (approval) → GR parsial → supplier invoice → retur | 2–3 mgg | 🟦 Desain |
 | M4 | Accounting | COA, outbox + jurnal otomatis dari M2/M3, AP, kas/bank, neraca saldo, L/R, neraca | 3 mgg | ⬜ |
 | M5 | Sales Grosir + AR | SO, limit kredit, faktur, pelunasan, retur, umur piutang | 3 mgg | ⬜ |
 | M6 | Distribusi | Pick list, trip, surat jalan, halaman sopir, bukti terima | 2 mgg | ⬜ |

@@ -41,3 +41,5 @@ ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename l
 ### Risks
 ## Dependencies
 ```
+| [015](015-purchase-pricing-discounts-bonus-vat.md) | Harga beli: diskon bertingkat, bonus, PPN terhadap harga pokok | Proposed |
+| [016](016-goods-receipt-tolerance-and-three-way-match.md) | Penerimaan dengan toleransi & karantina; 3-way match tagihan | Proposed |

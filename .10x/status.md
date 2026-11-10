@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M3 Purchasing — Phase 0 Brainstorming
+**Fase saat ini:** M3 Purchasing — Phase 3 desain (spec, ADR-015/016, rencana) menunggu persetujuan
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -62,4 +62,5 @@
 - [x] Q1 (2026-11-10): **diskon bertingkat per baris + bonus barang** (bonus masuk stok dengan harga 0 → HPP rata-rata turun); diskon dokumen ditunda ke M4
 - [x] Q2 (2026-11-10): **PR opsional** — normal: saran "perlu dipesan" → PR (Kepala Gudang) → digabung jadi PO per supplier; Purchasing boleh PO langsung (asal baris tercatat)
 - [x] Q3 (2026-11-10): **GR ≤ sisa PO + toleransi lebih-kirim per supplier (default 0%)**; barang rusak ditolak di tempat **atau** masuk rak karantina → retur pembelian / penyesuaian
-- [ ] Q4: tagihan supplier & pencocokan
+- [x] Q4 (2026-11-10): **3-way match per baris** (selisih harga > 1% atau qty → approval Manajer Keuangan); satu tagihan boleh banyak GR/PO supplier yang sama; no. faktur pajak + PPN masukan terpisah (PKP → tidak masuk HPP); jatuh tempo dari termin supplier
+- [ ] Persetujuan desain M3

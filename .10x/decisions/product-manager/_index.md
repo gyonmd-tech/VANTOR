@@ -6,3 +6,4 @@ Persona & kebijakan ada di docs/foundation/02. Spek modul ada di docs/modules/ (
 - [m1a-admin-foundation](m1a-admin-foundation.md) — fondasi administrasi
 - [m1b-master-data-hub](m1b-master-data-hub.md) — master data & Data Hub
 - [m2-inventory](m2-inventory.md) — inventory
+- [m3-purchasing](m3-purchasing.md) — purchasing: PR → PO → GR → retur → tagihan

@@ -6,3 +6,4 @@ Roadmap M0–M9 di docs/living/ROADMAP.md (± 26–29 minggu efektif). Ritual: b
 - [m1a-admin-foundation](m1a-admin-foundation.md) — 14 task M1a
 - [m1b-master-data-hub](m1b-master-data-hub.md) — 11 task M1b
 - [m2-inventory](m2-inventory.md) — 11 task M2
+- [m3-purchasing](m3-purchasing.md) — 10 task M3

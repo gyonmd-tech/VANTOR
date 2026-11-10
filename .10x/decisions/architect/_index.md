@@ -6,3 +6,4 @@ Modular monolith, schema per modul, facade sinkron untuk stok, outbox untuk efek
 - [m1a-admin-foundation](m1a-admin-foundation.md) — 6 modul core baru, ADR-009/010
 - [m1b-master-data-hub](m1b-master-data-hub.md) — 4 modul + platform/datahub, ADR-011/012
 - [m2-inventory](m2-inventory.md) — modul inventory + schema inventory, ADR-013/014
+- [m3-purchasing](m3-purchasing.md) — modul purchasing + schema purchasing, ADR-015/016
