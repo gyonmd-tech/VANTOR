@@ -11,6 +11,7 @@ export const APPROVAL_DOC_TYPES = {
   ADJ: 'Penyesuaian stok',
   JV: 'Jurnal manual',
   PRT: 'Retur pembelian',
+  PI: 'Tagihan supplier (tidak cocok)',
   SRT: 'Retur penjualan',
   TEST: 'Uji aturan (simulasi)',
 } as const;

@@ -75,7 +75,9 @@ export class PartnersService {
     const customer = dto.isCustomer && dto.customer
       ? { customerClass: dto.customer.customerClass, priceListId: dto.customer.priceListId, creditLimit: new Prisma.Decimal(dto.customer.creditLimit), paymentTermDays: dto.customer.paymentTermDays }
       : null;
-    const supplier = dto.isSupplier && dto.supplier ? { paymentTermDays: dto.supplier.paymentTermDays, leadTimeDays: dto.supplier.leadTimeDays } : null;
+    const supplier = dto.isSupplier && dto.supplier
+      ? { paymentTermDays: dto.supplier.paymentTermDays, leadTimeDays: dto.supplier.leadTimeDays, overReceiptPct: new Prisma.Decimal(dto.supplier.overReceiptPct) }
+      : null;
     try {
       if (!id) {
         id = uuidv7();
@@ -184,7 +186,7 @@ export function toDto(r: PartnerRow): PartnerDto {
           paymentTermDays: r.customer.paymentTermDays,
         }
       : null,
-    supplier: r.supplier ? { paymentTermDays: r.supplier.paymentTermDays, leadTimeDays: r.supplier.leadTimeDays } : null,
+    supplier: r.supplier ? { paymentTermDays: r.supplier.paymentTermDays, leadTimeDays: r.supplier.leadTimeDays, overReceiptPct: r.supplier.overReceiptPct.toString() } : null,
     addresses: r.addresses.map(toAddress),
   };
 }

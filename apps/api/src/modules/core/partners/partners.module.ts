@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Global, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import {
   addressInputSchema,
@@ -12,6 +12,7 @@ import {
 import { CurrentActor, RequirePermission, type Actor } from '../../../platform/auth/actor.js';
 import { PartnersService } from './application/partners.service.js';
 import { AddressesImporter, PartnersImporter } from './application/partners.importers.js';
+import { PartnersFacade } from './public/partners.facade.js';
 
 const id = { schema: z.uuid('ID tidak valid') };
 const versionQuery = { schema: z.object({ version: z.coerce.number().int().min(1).optional() }) };
@@ -57,8 +58,10 @@ class PartnersController {
   }
 }
 
+@Global()
 @Module({
   controllers: [PartnersController],
-  providers: [PartnersService, PartnersImporter, AddressesImporter],
+  providers: [PartnersService, PartnersImporter, AddressesImporter, PartnersFacade],
+  exports: [PartnersFacade],
 })
 export class PartnersModule {}

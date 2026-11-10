@@ -37,19 +37,25 @@ const DECIDE = 'core.approval.decide';
 // M2 inventory (spec m2-inventory, decisions/staff-engineer/m2-inventory).
 const STOCK = 'inventory.stock.view';
 const COST = 'inventory.stock.view_cost';
+// M3 purchasing (spec m3-purchasing, decisions/staff-engineer/m3-purchasing).
+const PO_VIEW = 'purchasing.order.view';
 const INV_MANAGE = [STOCK, COST, 'inventory.transfer.request', 'inventory.transfer.manage', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'inventory.reorder.manage'];
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
     code: 'DIRECTOR',
     name: 'Direktur',
-    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST],
+    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST, PO_VIEW],
   },
-  { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE] },
+  { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, PO_VIEW, 'purchasing.request.create'] },
   { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.partner.manage', 'core.price.manage', 'core.datahub.import', 'core.datahub.export', STOCK] },
-  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST] },
-  { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, ...MASTER_VIEW, 'core.product.create', 'core.product.update', 'core.category.manage', 'core.partner.manage', 'core.datahub.import', 'core.datahub.export', STOCK, COST, 'inventory.reorder.manage'] },
-  { code: 'WAREHOUSE_HEAD', name: 'Kepala Gudang', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, 'core.datahub.import', 'core.datahub.export'] },
+  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST, PO_VIEW, 'purchasing.invoice.manage'] },
+  { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, ...MASTER_VIEW, 'core.product.create', 'core.product.update', 'core.category.manage', 'core.partner.manage', 'core.datahub.import', 'core.datahub.export', STOCK, COST, 'inventory.reorder.manage', PO_VIEW, 'purchasing.order.manage', 'purchasing.return.manage', 'purchasing.invoice.manage'] },
+  {
+    code: 'WAREHOUSE_HEAD',
+    name: 'Kepala Gudang',
+    permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, 'core.datahub.import', 'core.datahub.export', PO_VIEW, 'purchasing.request.create', 'purchasing.receipt.create', 'purchasing.return.manage'],
+  },
   {
     code: 'STORE_HEAD',
     name: 'Kepala Toko',
@@ -97,6 +103,7 @@ const FORMATS: [docType: string, name: string, pattern: string, reset: 'MONTHLY'
   ['TRF', 'Transfer Stok', STD, 'MONTHLY'],
   ['ADJ', 'Penyesuaian Stok', STD, 'MONTHLY'],
   ['CNT', 'Stock Opname', STD, 'MONTHLY'],
+  ['PRT', 'Retur Pembelian', STD, 'MONTHLY'],
   ['POS', 'Transaksi Kasir', '{BRANCH}{YY}{MM}{SEQ:6}', 'MONTHLY'],
   ['JV', 'Jurnal Manual', '{TYPE}/{YYYY}/{MM}/{SEQ:5}', 'MONTHLY'],
   ['TEST', 'Uji Aturan Approval', 'UJI/{BRANCH}/{YYYY}/{SEQ:4}', 'YEARLY'],
@@ -224,6 +231,12 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     });
   }
 
+  // ─── M3: supplier invoices that do not match need the finance manager (ADR-016). Added to
+  // existing databases too, once, without touching rules an admin already changed.
+  if ((await db.approvalRule.count({ where: { companyId: company.id, docType: 'PI' } })) === 0) {
+    await db.approvalRule.create({ data: { id: uuidv7(), companyId: company.id, docType: 'PI', level: 1, approverRoleId: roleIds.FINANCE_MANAGER!, minAmount: null } });
+  }
+
   // ─── Demo approvers, only when SEED_DEMO_PASSWORD is set ────────────────
   const demoPassword = process.env.SEED_DEMO_PASSWORD;
   if (demoPassword && demoPassword !== 'change-me') {
@@ -234,6 +247,8 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       // The DC head oversees store stock too (approves store adjustments, L1 of ADJ).
       ['kepala.gudang', 'Siti Rahma', 'WAREHOUSE_HEAD', ['DC-CKR', 'TK-BKS', 'TK-CBT', 'TK-TMB'].map((c) => branchByCode[c]!)],
       ['kepala.toko', 'Dewi Lestari', 'STORE_HEAD', [branchByCode['TK-BKS']!]],
+      ['staf.purchasing', 'Rina Wulandari', 'PURCHASING_STAFF', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
+      ['manajer.keuangan', 'Agus Setiawan', 'FINANCE_MANAGER', branchIds],
     ];
     for (const [username, fullName, role, branches] of demo) {
       const u = await db.user.upsert({

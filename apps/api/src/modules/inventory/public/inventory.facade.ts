@@ -13,7 +13,12 @@ export type ReceiveInput = Source & {
   warehouseId: string;
   /** Rack to put the goods; default staging → storage → display. */
   locationId?: string;
-  lines: { productId: string; qtyBase: string; unitCost: string | null; batchNo?: string | null; expiryDate?: string | null }[];
+  /** `locationId` per line overrides the document rack (e.g. damaged goods to quarantine). */
+  lines: { productId: string; qtyBase: string; unitCost: string | null; batchNo?: string | null; expiryDate?: string | null; locationId?: string }[];
+};
+export type IssueExactInput = Source & {
+  /** Out of exactly this rack & batch (e.g. a purchase return from quarantine). */
+  lines: { productId: string; locationId: string; batchId: string | null; qtyBase: string }[];
 };
 export type IssueInput = Source & {
   warehouseId: string;
@@ -40,7 +45,7 @@ export class InventoryFacade {
     const lines: PostLine[] = [];
     for (const l of input.lines) {
       const batchId = l.batchNo ? await this.engine.ensureBatch(tx, actor.companyId, l.productId, l.batchNo, l.expiryDate ?? null) : null;
-      lines.push({ productId: l.productId, locationId, batchId, qtyBase: Quantity.of(l.qtyBase).toString(), unitCost: l.unitCost });
+      lines.push({ productId: l.productId, locationId: l.locationId ?? locationId, batchId, qtyBase: Quantity.of(l.qtyBase).toString(), unitCost: l.unitCost });
     }
     return this.engine.post(tx, actor, { ...input, lines });
   }
@@ -63,6 +68,14 @@ export class InventoryFacade {
       );
     }
     return this.engine.post(tx, actor, { ...input, lines });
+  }
+
+  /** Goods out of a given rack & batch; the warehouse rules (never negative) still apply. */
+  async issueExact(tx: Tx, actor: Actor, input: IssueExactInput): Promise<PostResult> {
+    return this.engine.post(tx, actor, {
+      ...input,
+      lines: input.lines.map((l) => ({ productId: l.productId, locationId: l.locationId, batchId: l.batchId, qtyBase: Quantity.of(l.qtyBase).negate().toString() })),
+    });
   }
 
   private async defaultLocation(tx: Tx, actor: Actor, warehouseId: string, prefer: string[]): Promise<string> {

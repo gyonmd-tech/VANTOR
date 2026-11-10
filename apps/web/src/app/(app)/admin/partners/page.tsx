@@ -184,7 +184,7 @@ function PartnerForm({ partner, readOnly, onSaved }: { partner: PartnerDto | nul
             label="Supplier"
             {...form.register('isSupplier', {
               onChange: (ev: React.ChangeEvent<HTMLInputElement>) => {
-                if (ev.target.checked && !form.getValues('supplier')) form.setValue('supplier', { paymentTermDays: 30, leadTimeDays: 3 });
+                if (ev.target.checked && !form.getValues('supplier')) form.setValue('supplier', { paymentTermDays: 30, leadTimeDays: 3, overReceiptPct: '0' });
               },
             })}
           />
@@ -221,6 +221,9 @@ function PartnerForm({ partner, readOnly, onSaved }: { partner: PartnerDto | nul
             </Field>
             <Field label="Lead time kirim (hari)" htmlFor={`${uid}-lead`}>
               <Input id={`${uid}-lead`} type="number" min={0} {...form.register('supplier.leadTimeDays')} />
+            </Field>
+            <Field label="Toleransi lebih-kirim (%)" htmlFor={`${uid}-tol`} hint="Kelebihan kirim yang masih diterima saat GR (0–10)">
+              <Input id={`${uid}-tol`} inputMode="decimal" {...form.register('supplier.overReceiptPct')} />
             </Field>
           </div>
         ) : null}
