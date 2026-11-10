@@ -113,6 +113,12 @@ Isi data dummy (800 produk, 300 pelanggan, harga) lewat Data Hub — API harus s
 cd services/data && uv run seed-master
 ```
 
+Lalu stok awal (gudang pusat dengan batch & ED, 3 toko) dan min/max — jalankan sekali:
+
+```bash
+cd services/data && uv run seed-stock
+```
+
 ### Pemeriksaan
 
 | Perintah | Isi |

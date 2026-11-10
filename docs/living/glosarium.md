@@ -32,6 +32,11 @@
 | Batch / Lot | `Batch` | – | Kelompok barang dengan tanggal kedaluwarsa sama |
 | Kedaluwarsa | `expiryDate` | ED | Tanggal kedaluwarsa |
 | FEFO | `FEFO` | – | First Expired, First Out |
+| Dalam Perjalanan | `TRANSIT` (lokasi) | – | Rak sistem di gudang tujuan berisi barang transfer yang sudah dikirim tapi belum diterima |
+| Stok Awal | `OPENING` (movement) | – | Saldo pembuka per produk × rak × batch, diimpor lewat Data Hub |
+| Kartu Stok | `stock card` | – | Daftar pergerakan satu produk dengan saldo berjalan |
+| Pengecualian Stok | `exceptions` | – | Stok toko minus dan batch lewat ED yang masih ada |
+| Kunci Rak | `LocationLock` | – | Rak yang sedang di-opname; menolak pergerakan stok |
 | Satuan | `Uom` (Unit of Measure) | – | PCS, PAK, DUS |
 | Satuan Dasar | `baseUom` | – | Satuan terkecil, tempat stok disimpan |
 | Harga Pokok Rata-rata | `avgCost` (moving average) | – | HPP per unit metode rata-rata bergerak |

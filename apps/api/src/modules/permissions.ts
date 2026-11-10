@@ -10,6 +10,7 @@ import { SYSTEM_PERMISSIONS } from './core/system/public/permissions.js';
 import { PRICING_PERMISSIONS } from './core/pricing/public/permissions.js';
 import { PARTNER_PERMISSIONS } from './core/partners/public/permissions.js';
 import { DATAHUB_PERMISSIONS } from './core/datahub/public/permissions.js';
+import { INVENTORY_PERMISSIONS } from './inventory/public/permissions.js';
 
 /** Every permission in the system. Add each new module's list here. */
 export const ALL_PERMISSIONS = collectPermissions(
@@ -24,4 +25,5 @@ export const ALL_PERMISSIONS = collectPermissions(
   PRICING_PERMISSIONS,
   PARTNER_PERMISSIONS,
   DATAHUB_PERMISSIONS,
+  INVENTORY_PERMISSIONS,
 );

@@ -17,7 +17,23 @@ export const P = {
   approval: { decide: 'core.approval.decide' },
   system: { view: 'core.system.view', manage: 'core.system.manage' },
   audit: { view: 'core.audit.view' },
+  stock: { view: 'inventory.stock.view', viewCost: 'inventory.stock.view_cost' },
+  transfer: { request: 'inventory.transfer.request', manage: 'inventory.transfer.manage', receive: 'inventory.transfer.receive' },
+  count: { manage: 'inventory.count.manage' },
+  adjustment: { create: 'inventory.adjustment.create' },
+  reorder: { manage: 'inventory.reorder.manage' },
 } as const;
+
+/** Permissions that grant entry to the Inventory area (any one of them). */
+export const INVENTORY_AREA_PERMISSIONS = [
+  P.stock.view,
+  P.transfer.request,
+  P.transfer.manage,
+  P.transfer.receive,
+  P.count.manage,
+  P.adjustment.create,
+  P.reorder.manage,
+] as const;
 
 /** Permissions that grant entry to the /admin area (any one of them). */
 export const ADMIN_AREA_PERMISSIONS = [
@@ -52,4 +68,9 @@ export const PERMISSION_GROUPS: { module: string; label: string }[] = [
   { module: 'core.approval', label: 'Approval' },
   { module: 'core.system', label: 'Analitik sistem' },
   { module: 'core.audit', label: 'Audit log' },
+  { module: 'inventory.stock', label: 'Stok' },
+  { module: 'inventory.transfer', label: 'Transfer stok' },
+  { module: 'inventory.count', label: 'Stock opname' },
+  { module: 'inventory.adjustment', label: 'Penyesuaian stok' },
+  { module: 'inventory.reorder', label: 'Titik pesan ulang' },
 ];

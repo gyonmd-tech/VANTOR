@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from 'react';
 
 /** Minimal design-system primitives for M0. Replaced/extended by packages/ui (shadcn) in M1. */
 
@@ -23,7 +23,8 @@ export function Button({ variant = 'primary', className, ...props }: ButtonProps
 const fieldBase =
   'h-9 w-full rounded-md border border-border bg-surface px-3 text-sm outline-none transition-colors placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 aria-invalid:border-danger';
 
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+/** React 19: `ref` is a plain prop (used by pickers that refocus after a scan). */
+export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input {...props} className={clsx(fieldBase, className)} />;
 }
 

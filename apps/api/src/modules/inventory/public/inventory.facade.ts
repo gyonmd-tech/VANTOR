@@ -1,0 +1,74 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError, Quantity } from '@vantor/domain-kit';
+import type { MovementType } from '@vantor/contracts';
+import type { Tx } from '../../../platform/prisma/prisma.service.js';
+import type { Actor } from '../../../platform/auth/actor.js';
+import { OrganizationFacade } from '../../core/organization/public/organization.facade.js';
+import { StockEngine, type PostLine, type PostResult } from '../application/stock-engine.js';
+import { jakartaToday, pickDefaultLocation, warehouseKind } from '../domain/stock.js';
+
+type Source = { movementType: MovementType; sourceType: string; sourceId: string; sourceNo: string };
+
+export type ReceiveInput = Source & {
+  warehouseId: string;
+  /** Rack to put the goods; default staging → storage → display. */
+  locationId?: string;
+  lines: { productId: string; qtyBase: string; unitCost: string | null; batchNo?: string | null; expiryDate?: string | null }[];
+};
+export type IssueInput = Source & {
+  warehouseId: string;
+  /** Store: rack to take from (default display → storage). Warehouse: ignored, FEFO decides. */
+  locationId?: string;
+  lines: { productId: string; qtyBase: string }[];
+};
+
+/**
+ * What other modules (Purchasing M3, Sales/Distribution M6, POS M7) may ask the inventory module.
+ * Every method runs INSIDE the caller's transaction (ADR-004: synchronous facade) so the document
+ * and its stock movements commit together.
+ */
+@Injectable()
+export class InventoryFacade {
+  constructor(
+    private readonly engine: StockEngine,
+    private readonly org: OrganizationFacade,
+  ) {}
+
+  /** Goods in (purchase receipt, sales return). Costed lines update the moving average. */
+  async receive(tx: Tx, actor: Actor, input: ReceiveInput): Promise<PostResult> {
+    const locationId = input.locationId ?? (await this.defaultLocation(tx, actor, input.warehouseId, ['STAGING', 'STORAGE', 'DISPLAY']));
+    const lines: PostLine[] = [];
+    for (const l of input.lines) {
+      const batchId = l.batchNo ? await this.engine.ensureBatch(tx, actor.companyId, l.productId, l.batchNo, l.expiryDate ?? null) : null;
+      lines.push({ productId: l.productId, locationId, batchId, qtyBase: Quantity.of(l.qtyBase).toString(), unitCost: l.unitCost });
+    }
+    return this.engine.post(tx, actor, { ...input, lines });
+  }
+
+  /**
+   * Goods out (delivery, cashier sale). Warehouse: FEFO across racks, never negative (INV-R01).
+   * Store: from one rack, may go negative (shown in Exceptions, ADR-013).
+   */
+  async issue(tx: Tx, actor: Actor, input: IssueInput): Promise<PostResult> {
+    const wh = (await this.org.warehouses(tx, actor.companyId, [input.warehouseId])).get(input.warehouseId);
+    if (!wh) throw new DomainError('INV_WAREHOUSE_NOT_FOUND', 'Gudang tidak ditemukan');
+    let lines: PostLine[];
+    if (warehouseKind(wh.branchKind) === 'STORE') {
+      const locationId = input.locationId ?? (await this.defaultLocation(tx, actor, wh.id, ['DISPLAY', 'STORAGE']));
+      lines = input.lines.map((l) => ({ productId: l.productId, locationId, batchId: null, qtyBase: Quantity.of(l.qtyBase).negate().toString() }));
+    } else {
+      const picks = await this.engine.allocate(tx, actor, { warehouseId: wh.id, items: input.lines, today: jakartaToday() });
+      lines = [...picks].flatMap(([productId, ps]) =>
+        ps.map((p) => ({ productId, locationId: p.locationId, batchId: p.batchId, qtyBase: Quantity.of(p.qty).negate().toString() })),
+      );
+    }
+    return this.engine.post(tx, actor, { ...input, lines });
+  }
+
+  private async defaultLocation(tx: Tx, actor: Actor, warehouseId: string, prefer: string[]): Promise<string> {
+    const locs = await this.org.locationsOf(tx, actor.companyId, [warehouseId]);
+    const loc = pickDefaultLocation(locs, prefer);
+    if (!loc) throw new DomainError('INV_LOCATION_NOT_FOUND', 'Gudang belum punya rak yang bisa dipakai');
+    return loc.id;
+  }
+}

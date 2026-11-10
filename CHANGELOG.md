@@ -4,6 +4,23 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-11-10 — M2 Inventory
+
+### Ditambahkan
+- Menu **Inventory**: Stok (per produk atau per rak & batch, nilai bagi yang berizin), **Kartu stok** dengan saldo berjalan, Transfer, Stock opname, Penyesuaian, Pengecualian & kedaluwarsa, Titik pesan ulang.
+- **Buku stok** (pergerakan tidak pernah diubah) + saldo per produk × rak × batch + **harga pokok rata-rata bergerak**.
+- Aturan gudang: **gudang pusat tidak boleh minus**, batch wajib untuk produk "lacak batch", keluar **FEFO** (batch lewat ED dilewati). **Toko boleh minus sementara** (muncul di Pengecualian), tanpa batch.
+- **Transfer**: toko meminta atau gudang pusat mengirim langsung → setujui (ubah qty) → kirim (stok ke "dalam perjalanan") → terima di HP (sebagian → selisih jadi penyesuaian).
+- **Stock opname** per rak: rak dikunci, hitung dengan scan barcode di HP, selisih diajukan sebagai penyesuaian; ditolak → hitung ulang.
+- **Penyesuaian** (rusak, hilang, kedaluwarsa, selisih) lewat approval ADJ: Kepala Gudang, + Manajer Operasional bila ≥ Rp 1 juta; stok berubah otomatis setelah disetujui.
+- **Titik pesan ulang** min/max per produk per gudang dan daftar "perlu dipesan".
+- Data Hub: impor **Stok awal** dan **Titik pesan ulang**. Data dummy `uv run seed-stock`: 3.446 baris stok awal & 1.569 min/max.
+- Seed: izin inventory per peran, format nomor CNT, user demo `kepala.toko` (Toko Bekasi); `kepala.gudang` kini juga mengawasi toko.
+
+### Diperbaiki
+- Badge jumlah di kotak masuk Approval menyebabkan hydration mismatch.
+- E2E dijalankan berurutan (satu worker) agar stabil terhadap dev server.
+
 ## [0.2.0] — 2026-11-09 — M1b Master Data & Data Hub
 
 ### Ditambahkan

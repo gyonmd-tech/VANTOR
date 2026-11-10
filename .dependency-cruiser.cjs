@@ -10,10 +10,11 @@ module.exports = {
       comment:
         'A module may use another module only through its public/ folder (facade, events, permissions).',
       severity: 'error',
-      from: { path: '^apps/api/src/modules/([^/]+/[^/]+)/' },
+      // A module is core/<name> (core sub-modules) or a top-level business module (inventory, ...).
+      from: { path: '^apps/api/src/modules/(core/[^/]+|[^/]+)/' },
       to: {
-        path: '^apps/api/src/modules/([^/]+/[^/]+)/',
-        pathNot: ['^apps/api/src/modules/$1/', '^apps/api/src/modules/[^/]+/[^/]+/public/'],
+        path: '^apps/api/src/modules/(core/[^/]+|[^/]+)/',
+        pathNot: ['^apps/api/src/modules/$1/', '^apps/api/src/modules/(core/[^/]+|[^/]+)/public/'],
       },
     },
     {

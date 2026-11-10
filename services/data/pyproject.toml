@@ -13,6 +13,7 @@ dependencies = [
 [project.scripts]
 check-db = "vantor_data.check_db:main"
 seed-master = "vantor_data.master.load:main"
+seed-stock = "vantor_data.inventory.load:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]

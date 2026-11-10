@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ADMIN_AREA_PERMISSIONS } from '@vantor/contracts';
+import { ADMIN_AREA_PERMISSIONS, INVENTORY_AREA_PERMISSIONS } from '@vantor/contracts';
 import { Button } from '@/components/ui';
 import { useHydrated, useMe } from '@/features/auth/use-me';
 import { useApprovalCount } from '@/features/admin/api';
@@ -16,7 +16,7 @@ type NavItem = { href: string; label: string; milestone?: string; badge?: number
 /** Module navigation mirrors docs/foundation/03 (milestone shown for modules not built yet). */
 const MODULES: NavItem[] = [
   { href: '/products', label: 'Produk' },
-  { href: '#inventory', label: 'Inventory', milestone: 'M2' },
+  { href: '/inventory', label: 'Inventory' },
   { href: '#purchasing', label: 'Purchasing', milestone: 'M3' },
   { href: '#accounting', label: 'Accounting', milestone: 'M4' },
   { href: '#sales', label: 'Sales Grosir', milestone: 'M5' },
@@ -30,9 +30,10 @@ function useNav() {
   const count = useApprovalCount();
   const perms = me.data?.permissions ?? [];
   const isAdmin = ADMIN_AREA_PERMISSIONS.some((p) => perms.includes(p));
+  const hasInventory = INVENTORY_AREA_PERMISSIONS.some((p) => perms.includes(p));
   const work: NavItem[] = [
     { href: '/approvals', label: 'Approval', badge: hydrated ? (count.data?.pending ?? 0) : 0 },
-    ...MODULES,
+    ...MODULES.filter((m) => m.href !== '/inventory' || hasInventory),
   ];
   const system: NavItem[] = [...(isAdmin ? [{ href: '/admin', label: 'Administrasi' }] : []), { href: '/account', label: 'Akun saya' }];
   return { work, system };

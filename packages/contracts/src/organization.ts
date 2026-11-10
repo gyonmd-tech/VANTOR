@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
 export const BRANCH_KINDS = ['OFFICE', 'WAREHOUSE', 'STORE'] as const;
-export const LOCATION_TYPES = ['STORAGE', 'DISPLAY', 'STAGING', 'QUARANTINE'] as const;
+export const LOCATION_TYPES = ['STORAGE', 'DISPLAY', 'STAGING', 'QUARANTINE', 'TRANSIT'] as const;
+/** TRANSIT is managed by the system (one per warehouse, INV-R09); users pick from these. */
+export const USER_LOCATION_TYPES = ['STORAGE', 'DISPLAY', 'STAGING', 'QUARANTINE'] as const;
 
 export const orgCodeSchema = z
   .string()
@@ -46,7 +48,7 @@ export const locationInputSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9][A-Z0-9-]{0,31}$/, 'Contoh: A-01-03'),
   name: z.string().trim().min(1).max(120),
-  type: z.enum(LOCATION_TYPES),
+  type: z.enum(USER_LOCATION_TYPES),
   isActive: z.boolean().default(true),
 });
 export type LocationInput = z.input<typeof locationInputSchema>;

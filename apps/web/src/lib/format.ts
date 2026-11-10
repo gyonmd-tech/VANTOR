@@ -44,3 +44,9 @@ export function formatBytes(n: number): string {
 }
 
 export const formatNumber = (n: number) => new Intl.NumberFormat('id-ID').format(n);
+
+/** Quantity from the API's 4-decimal string: "24.0000" → "24", "2.5000" → "2,5". */
+export function formatQty(value: string | null | undefined): string {
+  if (value === null || value === undefined) return '—';
+  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 }).format(Number(value));
+}
