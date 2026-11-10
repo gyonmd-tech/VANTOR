@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useId, useState } from 'react';
 import { Alert, Badge, Button, Card } from '@/components/ui';
 import { Notice, PageHeader, Pager, Tabs, Textarea } from '@/components/kit';
-import { useCan, useMe } from '@/features/auth/use-me';
+import { useCan, useHydrated, useMe } from '@/features/auth/use-me';
 import { useAction, useApprovals, useApprovalCount } from '@/features/admin/api';
 import { api, ApiError } from '@/lib/api';
 import { formatDateTime, formatRupiah, timeAgo } from '@/lib/format';
@@ -32,6 +32,8 @@ export function Inbox() {
   const [page, setPage] = useState(1);
   const canSeeAll = useCan(P.approvalRule.manage);
   const count = useApprovalCount();
+  // The count comes from the client cache: render it only after hydration (server has none).
+  const hydrated = useHydrated();
   const { data, isLoading, error } = useApprovals({ box, page, pageSize: 20 });
   // Shown above the list: after a decision the card leaves "Menunggu saya", so the confirmation
   // must not live inside the card.
@@ -49,7 +51,7 @@ export function Inbox() {
         value={box}
         onChange={setBox}
         tabs={[
-          { key: 'mine', label: 'Menunggu saya', count: count.data?.pending },
+          { key: 'mine', label: 'Menunggu saya', count: hydrated ? count.data?.pending : undefined },
           { key: 'requested', label: 'Pengajuan saya' },
           ...(canSeeAll ? [{ key: 'all' as const, label: 'Semua' }] : []),
         ]}

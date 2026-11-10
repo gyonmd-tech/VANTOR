@@ -34,14 +34,19 @@ export class StockQueriesService {
     private readonly scope: InventoryScope,
   ) {}
 
-  /** Warehouses the actor can work with, with their racks (for filters and forms). */
-  async warehouses(actor: Actor): Promise<(WarehouseBrief & { locations: { id: string; code: string; type: string }[] })[]> {
-    const whs = await this.scope.accessible(this.prisma, actor);
-    const locs = await this.scope.org.locationsOf(this.prisma, actor.companyId, [...whs.keys()]);
-    return [...whs.values()]
+  /**
+   * All active warehouses (a store must pick the DC it requests from) with `accessible` = in the
+   * actor's branches; racks are listed only for accessible ones.
+   */
+  async warehouses(actor: Actor): Promise<(WarehouseBrief & { accessible: boolean; locations: { id: string; code: string; type: string }[] })[]> {
+    const all = await this.scope.org.warehouses(this.prisma, actor.companyId);
+    const mine = [...all.values()].filter((w) => this.scope.canView(actor, w)).map((w) => w.id);
+    const locs = await this.scope.org.locationsOf(this.prisma, actor.companyId, mine);
+    return [...all.values()]
       .filter((w) => w.isActive)
       .map((w) => ({
         ...toWarehouseBrief(w),
+        accessible: mine.includes(w.id),
         locations: locs.filter((l) => l.warehouseId === w.id && l.isActive).map((l) => ({ id: l.id, code: l.code, type: l.type })),
       }));
   }

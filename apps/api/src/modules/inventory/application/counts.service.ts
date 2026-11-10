@@ -200,10 +200,9 @@ export class CountsService {
   /** Racks of each count: from its locks while open, else from its lines. */
   private async locationsByCount(db: Tx | PrismaService, actor: Actor, rows: { id: string }[]): Promise<Map<string, string[]>> {
     const ids = rows.map((r) => r.id);
-    const [locks, lines] = await Promise.all([
-      db.locationLock.findMany({ where: { countId: { in: ids } } }),
-      db.stockCountLine.findMany({ where: { countId: { in: ids } }, select: { countId: true, locationId: true }, distinct: ['countId', 'locationId'] }),
-    ]);
+    // Sequential: `db` may be a transaction (one connection) — parallel queries on it are not allowed.
+    const locks = await db.locationLock.findMany({ where: { countId: { in: ids } } });
+    const lines = await db.stockCountLine.findMany({ where: { countId: { in: ids } }, select: { countId: true, locationId: true }, distinct: ['countId', 'locationId'] });
     const m = new Map<string, Set<string>>();
     for (const r of [...locks.map((l) => ({ countId: l.countId, locationId: l.locationId })), ...lines]) {
       const s = m.get(r.countId) ?? new Set<string>();

@@ -16,6 +16,9 @@ export default defineConfig({
   timeout: 180_000,
   // The dev server compiles a route on first visit (can take >10 s), so allow generous waits.
   expect: { timeout: 30_000 },
+  // One worker: every test shares the same Next dev server, which compiles routes on first visit;
+  // parallel workers made it slow enough to time out navigations (found when M2 added a 4th file).
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure', locale: 'id-ID' },
