@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M3 Purchasing selesai — menunggu merge (`feat/design-polish`, `feat/m3-purchasing`) & tag v0.4.0
+**Fase saat ini:** M3 Purchasing selesai (v0.4.0) — berikutnya M4 Accounting (brainstorm)
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -69,4 +69,4 @@
 - [x] Brainstorm Q1 B · Q2 C · Q3 C · Q4 C, spec, ADR-015/016 (Accepted), rencana
 - [x] API + web + seed + data dummy `seed-purchasing`
 - [x] Verifikasi: 158 unit · 63 integration · 7 E2E · 9 pytest · boundaries bersih — review `.10x/reviews/2026-11-10-m3-review.md`
-- [ ] Merge ke main + tag v0.4.0 (menunggu pemilik)
+- [x] Merge ke main (+ `feat/design-polish`) + tag v0.4.0; CI hijau (run 42786071701)
