@@ -61,4 +61,5 @@
 - Dasar: docs/modules/purchasing.md, alur procure-to-pay (foundation/04 §1), facade `InventoryFacade.receive`, approval PO di seed.
 - [x] Q1 (2026-11-10): **diskon bertingkat per baris + bonus barang** (bonus masuk stok dengan harga 0 → HPP rata-rata turun); diskon dokumen ditunda ke M4
 - [x] Q2 (2026-11-10): **PR opsional** — normal: saran "perlu dipesan" → PR (Kepala Gudang) → digabung jadi PO per supplier; Purchasing boleh PO langsung (asal baris tercatat)
-- [ ] Q3: penerimaan barang (lebih kirim & barang rusak)
+- [x] Q3 (2026-11-10): **GR ≤ sisa PO + toleransi lebih-kirim per supplier (default 0%)**; barang rusak ditolak di tempat **atau** masuk rak karantina → retur pembelian / penyesuaian
+- [ ] Q4: tagihan supplier & pencocokan
