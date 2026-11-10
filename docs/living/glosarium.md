@@ -10,6 +10,11 @@
 | Tagihan Supplier | `SupplierInvoice` | PI | Invoice dari supplier yang harus dibayar |
 | Pembayaran Supplier | `SupplierPayment` | PAY | Pembayaran utang ke supplier |
 | Retur Pembelian | `PurchaseReturn` | PRT | Pengembalian barang ke supplier |
+| Diskon Bertingkat | `disc1..disc3` | – | Diskon berurutan per baris PO (10 + 5 = 14,5%) |
+| Barang Bonus | `bonusQty` | – | Barang gratis dari pabrik; masuk stok dengan harga 0 |
+| Toleransi Lebih-kirim | `overReceiptPct` | – | Persen kelebihan kirim yang boleh diterima per supplier |
+| Rak Karantina | `QUARANTINE` | – | Rak untuk barang rusak yang menunggu retur/penyesuaian |
+| Pencocokan 3 Arah | 3-way match | – | Tagihan dicocokkan dengan PO dan GR per baris |
 | Pesanan Penjualan | `SalesOrder` | SO | Pesanan dari pelanggan grosir |
 | Daftar Ambil | `PickList` | PCK | Instruksi gudang untuk mengambil barang dari rak |
 | Surat Jalan | `DeliveryOrder` | DO | Dokumen pengiriman barang ke pelanggan |

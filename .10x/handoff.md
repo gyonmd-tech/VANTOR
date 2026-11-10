@@ -1,17 +1,18 @@
-# Handoff → M3 Purchasing
+# Handoff → M4 Accounting
 
-M2 selesai (branch `feat/m2-inventory`, menunggu merge & tag v0.3.0). Stok dummy sudah ada: gudang pusat GD-CKR dengan batch & ED, 3 toko, min/max 1.569 aturan. M3 dimulai dengan brainstorm: PR → PO (approval PO sudah ada di seed) → GR → tagihan supplier.
+M3 selesai (branch `feat/m3-purchasing` di atas `feat/design-polish`, menunggu merge & tag v0.4.0). Data dummy pembelian sudah ada: `uv run seed-purchasing` membuat 18 PO di semua status, GR, dan tagihan.
 
-Titik sambung dari M2:
-- GR memanggil `InventoryFacade.receive(tx, actor, { warehouseId, movementType: 'GR', sourceType: 'GOODS_RECEIPT', sourceId, sourceNo, lines: [{ productId, qtyBase, unitCost, batchNo?, expiryDate? }] })` **di dalam transaksi GR** — rata-rata bergerak otomatis.
-- Daftar "perlu dipesan" (`GET /inventory/reorder?onlyNeeded=true`) bisa menjadi sumber saran PR.
-- Event `inventory.StockPosted` (nilai per dokumen) dipakai jurnal persediaan di M4.
+Titik sambung dari M3 untuk jurnal otomatis:
+- `purchasing.GoodsReceived` (per GR: nilai diterima tanpa PPN) → Persediaan / Utang Belum Ditagih (GRNI). Bonus bernilai 0.
+- `purchasing.SupplierInvoiceReady` (tagihan READY: subtotal, PPN masukan, total, jatuh tempo) → GRNI + PPN Masukan / Utang Usaha (AP). Selisih harga yang disetujui → selisih harga pokok.
+- Retur pembelian (`RET` di buku stok) → kebalikan GRNI atau nota debit bila sudah ditagih.
+- `inventory.StockPosted` tetap sumber nilai pergerakan stok.
 
-Pola wajib (M0–M2):
-- Modul: `core/<nama>` atau `<modul>` (mis. `purchasing`) dengan schema PostgreSQL sendiri; lintas modul hanya lewat `public/`; aturan boundary sudah mendukung modul tingkat atas.
-- Dokumen yang butuh approval: `ApprovalFacade.submit` di transaksi dokumen + `OutboxHandler` untuk `core.ApprovalApproved/Rejected` yang memfilter docType (contoh: `inventory/application/approval.handler.ts`).
-- Kode error: `_NOT_FOUND`→404, `_CONFLICT`→409, `_FORBIDDEN`→403; validasi isian → nama lain (422).
-- Jangan `Promise.all` di dalam `prisma.tx` (satu koneksi).
-- Web: tutup modal sebelum `router.push`; nilai dari cache klien dirender setelah `useHydrated`; `useParams`/`useSearchParams` di dalam `<Suspense>` (page server + komponen klien).
-- E2E berjalan dengan `workers: 1`; test menyiapkan datanya sendiri (unik per run).
-- Data dummy: `uv run seed-master` lalu `uv run seed-stock` (sekali).
+Pola wajib (M0–M3):
+- Modul `core/<nama>` atau `<modul>` dengan schema PostgreSQL sendiri; lintas modul hanya lewat `public/` (contoh baru: `PartnersFacade`, `InventoryFacade.issueExact`).
+- Dokumen dengan approval: `ApprovalFacade.submit` di transaksi dokumen + `OutboxHandler` yang memfilter docType dan idempoten berdasarkan status.
+- Kode error: `_NOT_FOUND`→404, `_CONFLICT`/`_DUPLICATE_`→409, `_FORBIDDEN`→403, lainnya 422.
+- Jangan `Promise.all` di dalam `prisma.tx`. Migrasi: `prisma migrate diff` → folder → `migrate deploy` (jangan reset).
+- Web: tutup modal sebelum `router.push`; nilai cache klien setelah `useHydrated`; hook URL dan `new Date()` di komponen klien dibungkus `<Suspense>` dari page server; pakai komponen design system (`Dropdown`, `DateInput`, kit).
+- E2E `workers: 1`; data dibuat per run.
+- Data dummy berurutan: `seed-master` → `seed-stock` → `seed-purchasing`.

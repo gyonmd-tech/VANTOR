@@ -75,7 +75,7 @@ function DesktopSidebar({ onLogout }: { onLogout: () => void }) {
   const { prefs, setRail, toggleGroup } = useNavPrefs();
   const rail = prefs.rail;
   return (
-    <aside className={clsx('hidden shrink-0 md:block', rail ? 'w-[76px]' : 'w-[284px]')}>
+    <aside className={clsx('hidden shrink-0 md:block print:!hidden', rail ? 'w-[76px]' : 'w-[284px]')}>
       <div
         className={clsx(
           'sticky top-4 flex h-[calc(100vh-2rem)] flex-col gap-3 rounded-panel bg-surface',
@@ -118,7 +118,7 @@ function MobileHeader({ onLogout }: { onLogout: () => void }) {
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <header className="flex h-16 items-center justify-between gap-2 px-4 md:hidden">
+    <header className="flex h-16 items-center justify-between gap-2 px-4 md:hidden print:hidden">
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => setOpen(true)} aria-label="Buka menu" className="relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface">
           <IconMenu size={18} />
@@ -190,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen md:flex md:gap-4 md:p-4">
+    <div className="min-h-screen md:flex md:gap-4 md:p-4 print:block print:p-0">
       <Suspense fallback={<aside className="hidden w-[284px] shrink-0 md:block" />}>
         <DesktopSidebar onLogout={logout} />
       </Suspense>

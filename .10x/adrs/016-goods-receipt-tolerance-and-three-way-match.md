@@ -1,6 +1,6 @@
 # ADR-016: Penerimaan dengan toleransi & karantina, dan 3-way match tagihan
 
-**Status:** Proposed (2026-11-10)
+**Status:** Accepted (2026-11-10)
 **Date:** 2026-11-10
 **Feature:** m3-purchasing
 **Author:** 10x-Team (Architect + Staff Engineer)

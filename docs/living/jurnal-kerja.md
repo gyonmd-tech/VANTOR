@@ -16,6 +16,11 @@ Gunanya: saat kembali setelah jeda (seminggu atau sebulan), kamu langsung tahu h
 
 ---
 
+### 2026-11-10 — M3 Purchasing selesai (sesi 8)
+- **Selesai:** brainstorm Q1–Q4 (diskon bertingkat+bonus, PR opsional, toleransi+karantina, 3-way match), ADR-015/016, modul `purchasing` (PR, PO, GR, retur, tagihan, outstanding), halaman web + dashboard, `seed-purchasing`. 158 unit, 63 integration, 7 E2E, 9 pytest lulus.
+- **Macet / pertanyaan:** –
+- **Berikutnya:** merge `feat/design-polish` + `feat/m3-purchasing`, tag v0.4.0, lalu M4 Accounting (jurnal dari event GR/tagihan).
+
 ### 2026-11-10 — Design system v1 & dashboard per peran (sesi 7)
 - **Selesai:** analisis referensi, mockup (kanvas: fondasi, komponen, dashboard gudang & toko), token + komponen ui/kit baru, sidebar baru, `/dashboard` per peran + API ringkasan. 142 unit, 54 integration, 6 E2E lulus.
 - **Macet / pertanyaan:** sisa 2 opname dari E2E yang gagal mengunci rak E2E di dev DB (aman; bisa dibatalkan di Stock opname).

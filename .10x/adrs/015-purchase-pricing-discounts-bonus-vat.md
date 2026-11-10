@@ -1,6 +1,6 @@
 # ADR-015: Harga beli — diskon bertingkat, bonus barang, dan PPN terhadap harga pokok
 
-**Status:** Proposed (2026-11-10)
+**Status:** Accepted (2026-11-10)
 **Date:** 2026-11-10
 **Feature:** m3-purchasing
 **Author:** 10x-Team (Architect + Staff Engineer)

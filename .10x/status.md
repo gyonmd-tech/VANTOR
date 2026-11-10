@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M3 Purchasing — Phase 3 desain (spec, ADR-015/016, rencana) menunggu persetujuan
+**Fase saat ini:** M3 Purchasing selesai — menunggu merge (`feat/design-polish`, `feat/m3-purchasing`) & tag v0.4.0
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -64,3 +64,9 @@
 - [x] Q3 (2026-11-10): **GR ≤ sisa PO + toleransi lebih-kirim per supplier (default 0%)**; barang rusak ditolak di tempat **atau** masuk rak karantina → retur pembelian / penyesuaian
 - [x] Q4 (2026-11-10): **3-way match per baris** (selisih harga > 1% atau qty → approval Manajer Keuangan); satu tagihan boleh banyak GR/PO supplier yang sama; no. faktur pajak + PPN masukan terpisah (PKP → tidak masuk HPP); jatuh tempo dari termin supplier
 - [ ] Persetujuan desain M3
+
+## M3 Purchasing (2026-11-10)
+- [x] Brainstorm Q1 B · Q2 C · Q3 C · Q4 C, spec, ADR-015/016 (Accepted), rencana
+- [x] API + web + seed + data dummy `seed-purchasing`
+- [x] Verifikasi: 158 unit · 63 integration · 7 E2E · 9 pytest · boundaries bersih — review `.10x/reviews/2026-11-10-m3-review.md`
+- [ ] Merge ke main + tag v0.4.0 (menunggu pemilik)
