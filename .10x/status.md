@@ -59,4 +59,5 @@
 
 ## M3 Purchasing — Phase 0 Brainstorming (mulai 2026-11-10)
 - Dasar: docs/modules/purchasing.md, alur procure-to-pay (foundation/04 §1), facade `InventoryFacade.receive`, approval PO di seed.
-- [ ] Q1: diskon bertingkat / bonus barang dari pabrik
+- [x] Q1 (2026-11-10): **diskon bertingkat per baris + bonus barang** (bonus masuk stok dengan harga 0 → HPP rata-rata turun); diskon dokumen ditunda ke M4
+- [ ] Q2: alur permintaan → PO
