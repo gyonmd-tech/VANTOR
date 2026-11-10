@@ -5,6 +5,8 @@ export const ROLE_LABELS: Record<string, string> = {
   OPS_MANAGER: 'Manajer Operasional',
   SALES_MANAGER: 'Manajer Penjualan',
   FINANCE_MANAGER: 'Manajer Keuangan',
+  ACCOUNTANT: 'Akuntan',
+  FINANCE_STAFF: 'Staf Keuangan',
   PURCHASING_STAFF: 'Staff Purchasing',
   WAREHOUSE_HEAD: 'Kepala Gudang',
   STORE_HEAD: 'Kepala Toko',

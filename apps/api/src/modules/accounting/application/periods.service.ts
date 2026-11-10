@@ -71,7 +71,7 @@ export class PeriodsService {
     const stock = Money.sum([...(await this.inventory.ledgerValueByWarehouse(db, companyId, endTs)).values()].map((v) => Money.of(v)));
     const inv = await this.keyBalance(db, companyId, 'INVENTORY', end);
     const invDiff = inv.minus(stock);
-    items.push({ key: 'inventory', label: 'Persediaan buku besar = nilai buku stok', ok: Math.abs(Number(invDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${inv.round().toString()} · buku stok ${stock.round().toString()} · selisih ${invDiff.round().toString()}` });
+    items.push({ key: 'inventory', label: 'Persediaan buku besar = nilai buku stok', ok: Math.abs(Number(invDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${inv.format()} · buku stok ${stock.format()} · selisih ${invDiff.format()}` });
 
     const apGl = Money.zero().minus(await this.keyBalance(db, companyId, 'AP', end));
     const sub = await db.$queryRaw<{ v: string | null }[]>`
@@ -80,10 +80,10 @@ export class PeriodsService {
                         WHERE p.company_id = ${companyId}::uuid AND p.status = 'POSTED' AND p.payment_date <= ${toDate(end)}), 0))::text AS v`;
     const apSub = Money.of(sub[0]?.v ?? '0');
     const apDiff = apGl.minus(apSub);
-    items.push({ key: 'ap', label: 'Utang usaha = total sisa tagihan', ok: Math.abs(Number(apDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${apGl.round().toString()} · sub-ledger ${apSub.round().toString()} · selisih ${apDiff.round().toString()}` });
+    items.push({ key: 'ap', label: 'Utang usaha = total sisa tagihan', ok: Math.abs(Number(apDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${apGl.format()} · sub-ledger ${apSub.format()} · selisih ${apDiff.format()}` });
 
     const grni = Money.zero().minus(await this.keyBalance(db, companyId, 'GRNI', end));
-    items.push({ key: 'grni', label: 'Barang diterima belum ditagih (GRNI)', ok: true, blocking: false, detail: `Saldo ${grni.round().toString()} — informasi` });
+    items.push({ key: 'grni', label: 'Barang diterima belum ditagih (GRNI)', ok: true, blocking: false, detail: `Saldo ${grni.format()}` });
 
     const from = toDate(`${end.slice(0, 8)}01`);
     const to = toDate(end);

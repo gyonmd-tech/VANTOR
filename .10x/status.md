@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M4 Accounting — Phase 4 implementasi (branch `feat/m4-accounting`)
+**Fase saat ini:** M4 Accounting selesai — menunggu merge `feat/m4-accounting` & tag v0.5.0
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -80,4 +80,6 @@
 - [x] Q4 (2026-11-10): **B** — dokumen baru di periode tertutup ditolak (cek lewat facade accounting); event terlambat dialihkan ke tgl 1 periode terbuka berikutnya + daftar periksa Akuntan (tanpa approval); buka ulang periode oleh Manajer Keuangan dengan alasan (audit) — ACC-R04 diperbarui
 - [x] Q5 (2026-11-10): **B** — bukti kas masuk/keluar/transfer antar rekening dengan akun dari dropdown + cabang, approval Manajer Keuangan ≥ Rp 5 jt (bisa diubah), buku kas/bank per rekening; jurnal manual tetap untuk koreksi; rekonsiliasi bank → parking lot
 - [x] Desain disetujui ("Setuju, kerjakan") → spec `.10x/specs/2026-11-10-m4-accounting-design.md`, ADR-017/018 Accepted, keputusan PM/architect/staff/EM/senior
-- [ ] Implementasi tugas 1–11 (lihat decisions/engineering-manager/m4-accounting.md)
+- [x] Implementasi tugas 1–11 (API, web, seed, data dummy, replay dev: 98 event → 68 jurnal, selisih 0)
+- [x] Verifikasi: 173 unit · 72 integration · 8 E2E · 12 pytest · boundaries bersih — review `.10x/reviews/2026-11-10-m4-review.md`
+- [ ] Merge ke main + tag v0.5.0 (menunggu pemilik)

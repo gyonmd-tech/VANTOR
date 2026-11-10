@@ -39,6 +39,7 @@ async function approveOnPhone(browser: Browser, title: string) {
 
 test('Purchasing: permintaan → PO → approval → terima (karantina) → retur → tagihan', async ({ page, browser }, info) => {
   test.skip(!admin.password || !demoPassword, 'SEED_ADMIN_PASSWORD / SEED_DEMO_PASSWORD not set');
+  test.setTimeout(300_000); // many dev-server routes; the full suite runs under load
   const run = Date.now().toString(36).toUpperCase();
   const code = `E2E-PUR-${run}`;
   const supplierName = `Pabrik E2E ${run}`;

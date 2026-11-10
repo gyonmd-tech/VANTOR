@@ -16,6 +16,11 @@ Gunanya: saat kembali setelah jeda (seminggu atau sebulan), kamu langsung tahu h
 
 ---
 
+### 2026-11-10 — M4 Accounting selesai (sesi 9)
+- **Selesai:** brainstorm Q1–Q5 (replay, bayar banyak tagihan, per cabang, kunci periode + pengalihan, bukti kas), ADR-017/018, modul `accounting` + menu Keuangan, replay data dev (selisih 0), `seed-accounting`. 173 unit, 72 integration, 8 E2E, 12 pytest lulus.
+- **Macet / pertanyaan:** –
+- **Berikutnya:** merge `feat/m4-accounting`, tag v0.5.0, lalu M5 Sales Grosir + AR (jurnal penjualan & piutang ke mesin posting yang sama).
+
 ### 2026-11-10 — M3 Purchasing selesai (sesi 8)
 - **Selesai:** brainstorm Q1–Q4 (diskon bertingkat+bonus, PR opsional, toleransi+karantina, 3-way match), ADR-015/016, modul `purchasing` (PR, PO, GR, retur, tagihan, outstanding), halaman web + dashboard, `seed-purchasing`. 158 unit, 63 integration, 7 E2E, 9 pytest lulus.
 - **Macet / pertanyaan:** –

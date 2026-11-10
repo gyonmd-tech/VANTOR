@@ -10,6 +10,7 @@ import { useApprovalCount, useApprovals } from '@/features/admin/api';
 import { useHydrated, useMe } from '@/features/auth/use-me';
 import { useInventorySummary } from '@/features/dashboard/api';
 import { usePurchasingSummary } from '@/features/purchasing/api';
+import { useAccountingSummary } from '@/features/accounting/api';
 import { roleLabel } from '@/features/dashboard/roles';
 import { StatusBadge, WarehouseSelect } from '@/features/inventory/ui';
 import { formatQty, formatRupiah, formatRupiahShort, timeAgo } from '@/lib/format';
@@ -72,6 +73,7 @@ export function Dashboard() {
         <p className="px-1 text-sm text-muted">Memuat ringkasan…</p>
       ) : null}
 
+      {perms.has(P.ap.view) ? <FinanceStrip /> : null}
       {perms.has(P.purchaseOrder.view) ? <PurchasingStrip /> : null}
 
       <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
@@ -390,7 +392,23 @@ function PurchasingStrip() {
   );
 }
 
-function MiniStat({ label, value, hint, href, warn, danger }: { label: string; value: number; hint?: string; href: string; warn?: boolean; danger?: boolean }) {
+function FinanceStrip() {
+  const { data: s } = useAccountingSummary(true);
+  if (!s) return null;
+  return (
+    <Panel title="Keuangan" subtitle="Utang supplier, kas & bank, dan laba bulan berjalan" href="/accounting/payables" hrefLabel="Utang">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
+        <MiniStat label="Utang lewat tempo" value={formatRupiahShort(s.ap.overdue)} href="/accounting/payables" danger={Number(s.ap.overdue) > 0} />
+        <MiniStat label="Jatuh tempo ≤ 7 hari" value={formatRupiahShort(s.ap.week)} href="/accounting/payables" warn={Number(s.ap.week) > 0} />
+        <MiniStat label="Saldo kas & bank" value={formatRupiahShort(s.cashBalance)} href="/accounting/cash" />
+        <MiniStat label="Laba bulan ini" value={formatRupiahShort(s.netIncomeMonth)} href="/accounting/reports" danger={Number(s.netIncomeMonth) < 0} />
+        <MiniStat label="Menunggu approval" value={s.pendingApprovals} hint={s.failedEvents ? `${s.failedEvents} event gagal` : undefined} href="/approvals" warn={s.pendingApprovals > 0} />
+      </div>
+    </Panel>
+  );
+}
+
+function MiniStat({ label, value, hint, href, warn, danger }: { label: string; value: number | string; hint?: string; href: string; warn?: boolean; danger?: boolean }) {
   return (
     <Link href={href} className="flex flex-col justify-between gap-3 rounded-card bg-surface-2 p-3.5 hover:brightness-[0.98]">
       <span className="text-[13px] text-muted">{label}</span>

@@ -63,3 +63,10 @@
 | Lokasi Rak | `Location` | – | Posisi di dalam gudang |
 | Armada | `Vehicle` | – | Kendaraan pengiriman |
 | Kotak Keluar Event | `OutboxEvent` | – | Event yang menunggu diproses (pola transactional outbox) |
+| Pemetaan Akun | `AccountMapping` | – | Akun default per kunci posting (Persediaan, GRNI, Utang, PPN masukan, …) |
+| Pemutar Ulang | replay | – | Membangun buku besar dari semua kejadian lama, tanggal asli, idempoten |
+| Jurnal Dialihkan | `redirectedFrom` | – | Jurnal kejadian terlambat untuk periode tertutup, dicatat di periode terbuka berikutnya |
+| Nota Debit | `DEBIT_NOTE` | – | Pengurang utang ke supplier dari retur barang yang sudah ditagih |
+| Bukti Kas/Bank | `CashVoucher` | CB | Kas keluar, kas masuk, atau transfer antar rekening |
+| Pembayaran Supplier | `SupplierPayment` | PAY | Pelunasan satu/beberapa tagihan supplier |
+| Jurnal Otomatis | `JournalEntry` (AUTO) | JU | Jurnal yang dibuat mesin posting dari kejadian |

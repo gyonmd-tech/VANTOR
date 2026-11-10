@@ -21,3 +21,7 @@ Ide ditinjau saat review milestone: dijadwalkan ke milestone tertentu, tetap di 
 | 2026-11-10 | Saran PR otomatis dari daftar "perlu dipesan" | purchasing | 2 | 1 | M3 |
 | 2026-11-10 | Kamera HP sebagai scanner barcode (BarcodeDetector) | inventory | 2 | 2 | Saat dipakai lapangan |
 | 2026-11-10 | Naikkan actions CI ke versi Node 24 (checkout/setup-node/pnpm action v4 masih Node 20, ada peringatan deprecation) | devops | 1 | 1 | Awal M3 |
+| 2026-11-10 | Pembayaran massal banyak supplier & giro mundur | accounting | 2 | 2 | Setelah M5 |
+| 2026-11-10 | Rekonsiliasi bank (centang mutasi rekening koran) | accounting | 2 | 2 | Setelah M5 |
+| 2026-11-10 | Alokasi biaya kantor pusat ke toko (laba bersih per toko) | accounting | 2 | 2 | M8 |
+| 2026-11-10 | Jurnal penutup akhir tahun (L/R → laba ditahan) | accounting | 2 | 1 | Sebelum demo tahunan |
