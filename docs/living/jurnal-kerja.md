@@ -16,6 +16,11 @@ Gunanya: saat kembali setelah jeda (seminggu atau sebulan), kamu langsung tahu h
 
 ---
 
+### 2026-11-10 — M2 Inventory selesai (sesi 6)
+- **Selesai:** schema `inventory`, mesin stok (FEFO, rata-rata bergerak, aturan minus per jenis gudang), transfer dengan stok dalam perjalanan, opname kunci per rak dengan scan, penyesuaian lewat approval ADJ (event), laporan & min/max, importer stok awal/min-max, web Inventory, data dummy stok. 142 unit, 53 integration, 6 E2E, 7 pytest lulus.
+- **Macet / pertanyaan:** TD-15 peringatan pg "client.query saat masih query" (dari pola M1, bukan blocker). Merge & tag v0.3.0 menunggu persetujuan pemilik.
+- **Berikutnya:** M3 Purchasing — PR → PO (approval) → GR memakai `InventoryFacade.receive` (rata-rata bergerak dari harga beli).
+
 ### 2026-11-09 — M1b Master Data & Data Hub selesai (sesi 5)
 - **Selesai:** kategori/merek, satuan & barcode, mitra & alamat, daftar harga bertanggal berlaku, Data Hub (xlsx/csv, pratinjau, semua-atau-tidak, ekspor), data dummy lewat Data Hub. 110 unit, 38 integration, 5 E2E lulus.
 - **Macet / pertanyaan:** TD-14 (CSV injection pada ekspor) sebelum produksi.

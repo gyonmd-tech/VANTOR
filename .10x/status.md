@@ -1,7 +1,7 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M2 — Phase 4 Implementation (spec, ADR-013/014, rencana selesai)
-**Terakhir diupdate:** 2026-11-09
+**Fase saat ini:** M2 selesai — menunggu persetujuan merge & tag v0.3.0
+**Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
 - Node 26.13 LTS (CI juga 26), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
@@ -46,3 +46,9 @@
 - [x] Q2 (2026-11-09): transfer bisa **diminta toko** atau **dikirim langsung gudang pusat** (satu dokumen, dua titik awal)
 - [x] Q3 (2026-11-09): opname **mengunci per rak** (rak lain jalan normal; mendukung cycle count)
 - [x] Desain M2 disetujui 2026-11-09 → spec `.10x/specs/2026-11-09-m2-inventory-design.md`
+
+## M2 Inventory (2026-11-10)
+- [x] Brainstorm (Q1 minus per jenis gudang, Q2 transfer minta/kirim, Q3 kunci per rak), spec, ADR-013/014, rencana
+- [x] API (schema `inventory`, mesin stok, transfer, opname, penyesuaian, laporan, importer) + web + data dummy stok
+- [x] Verifikasi: 142 unit · 53 integration · 6 E2E · 7 pytest · review `.10x/reviews/2026-11-10-m2-review.md`
+- [ ] Merge ke main + tag v0.3.0 (menunggu persetujuan pemilik)

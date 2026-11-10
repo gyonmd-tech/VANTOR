@@ -5,3 +5,4 @@ Pola acuan: modul `core/products`. Build API memakai `tsc` (lihat deviasi M0).
 - [vantor-erp-foundation](vantor-erp-foundation.md) — M0 walking skeleton (selesai 2026-11-09)
 - [m1a-admin-foundation](m1a-admin-foundation.md) — API + web M1a selesai 2026-11-09
 - [m1b-master-data-hub](m1b-master-data-hub.md) — M1b selesai 2026-11-09
+- [m2-inventory](m2-inventory.md) — implementasi & TD-15..18

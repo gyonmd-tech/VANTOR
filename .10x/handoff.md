@@ -1,11 +1,17 @@
-# Handoff → M2 Inventory
+# Handoff → M3 Purchasing
 
-M1b selesai (v0.2.0). Data master realistis sudah ada (800 produk dengan satuan & barcode, 12 supplier, 300 pelanggan, harga 3 daftar). M2 dimulai dengan brainstorm (riset kasus gudang): stock ledger, batch & kedaluwarsa (FEFO), transfer DC → toko, stock opname, moving average (ADR-004), **stok awal lewat Data Hub** (importer baru `stocks`).
+M2 selesai (branch `feat/m2-inventory`, menunggu merge & tag v0.3.0). Stok dummy sudah ada: gudang pusat GD-CKR dengan batch & ED, 3 toko, min/max 1.569 aturan. M3 dimulai dengan brainstorm: PR → PO (approval PO sudah ada di seed) → GR → tagihan supplier.
 
-Pola wajib (M0–M1b):
-- Modul di `core/<nama>` atau `<modul>` dengan `public/` (facade, permissions, events); izin di `src/modules/permissions.ts`.
-- Data Hub: importer baru = implementasi `DataImporter` + `registry.register(this)` di `onModuleInit` + entry di `DATAHUB_ENTITIES`.
-- Operasi massal: `prisma.tx(fn, { timeoutMs })` dan insert batch.
-- Kontrak: skema form menerima output-nya sendiri (`roundtrip.test.ts`); update parsial membedakan "tidak dikirim" vs "dikosongkan".
-- Web: `components/kit.tsx`; `useForm<Input, unknown, Output>` + `useId()`; input ber-`datalist` = role combobox di E2E.
-- Data dummy: `cd services/data && uv run seed-master` (idempoten).
+Titik sambung dari M2:
+- GR memanggil `InventoryFacade.receive(tx, actor, { warehouseId, movementType: 'GR', sourceType: 'GOODS_RECEIPT', sourceId, sourceNo, lines: [{ productId, qtyBase, unitCost, batchNo?, expiryDate? }] })` **di dalam transaksi GR** — rata-rata bergerak otomatis.
+- Daftar "perlu dipesan" (`GET /inventory/reorder?onlyNeeded=true`) bisa menjadi sumber saran PR.
+- Event `inventory.StockPosted` (nilai per dokumen) dipakai jurnal persediaan di M4.
+
+Pola wajib (M0–M2):
+- Modul: `core/<nama>` atau `<modul>` (mis. `purchasing`) dengan schema PostgreSQL sendiri; lintas modul hanya lewat `public/`; aturan boundary sudah mendukung modul tingkat atas.
+- Dokumen yang butuh approval: `ApprovalFacade.submit` di transaksi dokumen + `OutboxHandler` untuk `core.ApprovalApproved/Rejected` yang memfilter docType (contoh: `inventory/application/approval.handler.ts`).
+- Kode error: `_NOT_FOUND`→404, `_CONFLICT`→409, `_FORBIDDEN`→403; validasi isian → nama lain (422).
+- Jangan `Promise.all` di dalam `prisma.tx` (satu koneksi).
+- Web: tutup modal sebelum `router.push`; nilai dari cache klien dirender setelah `useHydrated`; `useParams`/`useSearchParams` di dalam `<Suspense>` (page server + komponen klien).
+- E2E berjalan dengan `workers: 1`; test menyiapkan datanya sendiri (unik per run).
+- Data dummy: `uv run seed-master` lalu `uv run seed-stock` (sekali).
