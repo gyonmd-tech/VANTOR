@@ -14,8 +14,9 @@ import {
 } from '@vantor/contracts';
 import { useId, useState } from 'react';
 import { Controller, useForm, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
-import { Alert, Badge, Button, Field, Input, Select } from '@/components/ui';
-import { Checkbox, DataTable, Modal, Notice, PageHeader, Pager } from '@/components/kit';
+import { Alert, Badge, Button, Field, Input } from '@/components/ui';
+import { Dropdown } from '@/components/dropdown';
+import { Checkbox, DataTable, Modal, Notice, PageHeader, Pager, SearchInput } from '@/components/kit';
 import { useCan, useMe } from '@/features/auth/use-me';
 import { useAction, useBranches, useRoles, useUsers } from '@/features/admin/api';
 import { api } from '@/lib/api';
@@ -40,12 +41,22 @@ export function Users() {
         actions={canManage ? <Button onClick={() => setEditing('new')}>+ Tambah pengguna</Button> : undefined}
       />
       <div className="flex flex-wrap gap-2">
-        <Input aria-label="Cari pengguna" placeholder="Cari nama atau username…" className="max-w-xs" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-        <Select aria-label="Status pengguna" className="w-40" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="">Semua status</option>
-          <option value="true">Aktif</option>
-          <option value="false">Nonaktif</option>
-        </Select>
+        <SearchInput label="Cari pengguna" placeholder="Cari nama atau username…" className="max-w-sm flex-1 basis-60" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+        <Dropdown
+          label="Status pengguna"
+          variant="filter"
+          prefix="Status"
+          value={status}
+          onChange={(v) => {
+            setStatus(v);
+            setPage(1);
+          }}
+          options={[
+            { value: '', label: 'Semua' },
+            { value: 'true', label: 'Aktif' },
+            { value: 'false', label: 'Nonaktif' },
+          ]}
+        />
       </div>
       {error ? <Alert>{error.message}</Alert> : null}
       <DataTable
@@ -99,7 +110,7 @@ function CheckList<T extends FieldValues>({ control, name, options, label, error
         render={({ field }) => {
           const value = (field.value as string[] | undefined) ?? [];
           return (
-            <div className="grid max-h-48 gap-1.5 overflow-y-auto rounded-md border border-border p-2 sm:grid-cols-2">
+            <div className="grid max-h-48 gap-1.5 overflow-y-auto rounded-card border border-border p-2 sm:grid-cols-2">
               {options.map((o) => (
                 <Checkbox
                   key={o.id}

@@ -4,7 +4,8 @@ import { P, type TransferDto } from '@vantor/contracts';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useId, useState } from 'react';
-import { Alert, Button, Card, Field, Input, Select } from '@/components/ui';
+import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Dropdown } from '@/components/dropdown';
 import { Notice, PageHeader, Textarea } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { useAction } from '@/features/admin/api';
@@ -13,6 +14,7 @@ import { StatusBadge } from '@/features/inventory/ui';
 import { api, ApiError } from '@/lib/api';
 import { formatDate, formatDateTime, formatQty } from '@/lib/format';
 
+const LOC_TYPE: Record<string, string> = { STAGING: 'Staging', STORAGE: 'Penyimpanan', DISPLAY: 'Display' };
 const num = (v: string | null) => (v === null ? '' : String(Number(v)));
 
 /** One transfer: approve (edit qty), ship, receive (partial → variance), cancel (spec C5). Phone-friendly. */
@@ -229,14 +231,12 @@ function ReceivePanel({ t, busy, onReceive }: { t: TransferDto; busy: boolean; o
       </ul>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Simpan ke rak" htmlFor={`${uid}-rack`} hint="Kosong = rak penerimaan default">
-          <Select id={`${uid}-rack`} value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-            <option value="">Otomatis</option>
-            {racks.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.code}
-              </option>
-            ))}
-          </Select>
+          <Dropdown
+            id={`${uid}-rack`}
+            value={locationId}
+            onChange={setLocationId}
+            options={[{ value: '', label: 'Otomatis', description: 'Staging, lalu penyimpanan, lalu display' }, ...racks.map((r) => ({ value: r.id, label: r.code, description: LOC_TYPE[r.type] ?? r.type }))]}
+          />
         </Field>
         <Field label={short ? 'Catatan selisih (wajib)' : 'Catatan'} htmlFor={`${uid}-notes`}>
           <Textarea id={`${uid}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />

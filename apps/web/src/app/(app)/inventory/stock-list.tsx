@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { StockRowDto } from '@vantor/contracts';
-import { Alert, Badge, Input } from '@/components/ui';
-import { DataTable, PageHeader, Pager, Tabs } from '@/components/kit';
+import { Alert, Badge } from '@/components/ui';
+import { DataTable, PageHeader, Pager, Tabs, SearchInput } from '@/components/kit';
 import { useStock } from '@/features/inventory/api';
 import { WarehouseSelect } from '@/features/inventory/ui';
 import { formatDate, formatQty, formatRupiah } from '@/lib/format';
@@ -43,7 +43,7 @@ export function StockList() {
         ]}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Input aria-label="Cari produk" placeholder="Cari kode atau nama produk…" className="max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <SearchInput label="Cari produk" placeholder="Cari kode atau nama produk…" className="max-w-sm flex-1 basis-60" value={search} onChange={(e) => setSearch(e.target.value)} />
         <WarehouseSelect
           value={warehouseId}
           onChange={(v) => {

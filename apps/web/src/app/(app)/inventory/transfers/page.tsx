@@ -4,7 +4,8 @@ import { P, TRANSFER_STATUSES, createTransferSchema, type TransferStatus, type T
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
-import { Alert, Button, Field, Input, Select } from '@/components/ui';
+import { Alert, Button, Field, Input } from '@/components/ui';
+import { Dropdown } from '@/components/dropdown';
 import { DataTable, Modal, PageHeader, Pager, Textarea } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { useAction } from '@/features/admin/api';
@@ -41,22 +42,17 @@ export default function TransfersPage() {
         }
       />
       <div className="flex flex-wrap gap-2">
-        <Select
-          aria-label="Status"
-          className="w-56"
+        <Dropdown
+          label="Status"
+          variant="filter"
+          prefix="Status"
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
+          onChange={(v) => {
+            setStatus(v);
             setPage(1);
           }}
-        >
-          <option value="">Semua status</option>
-          {(Object.keys(TRANSFER_STATUSES) as TransferStatus[]).map((s) => (
-            <option key={s} value={s}>
-              {TRANSFER_STATUSES[s]}
-            </option>
-          ))}
-        </Select>
+          options={[{ value: '', label: 'Semua' }, ...(Object.keys(TRANSFER_STATUSES) as TransferStatus[]).map((s) => ({ value: s, label: TRANSFER_STATUSES[s] }))]}
+        />
         <WarehouseSelect
           value={warehouseId}
           onChange={(v) => {
@@ -173,13 +169,13 @@ function TransferForm({ origin, onCreated }: { origin: 'REQUEST' | 'PUSH'; onCre
                 value={l.qty}
                 onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, qty: e.target.value } : x)))}
               />
-              <Select aria-label={`Satuan ${l.product.code}`} className="w-24" value={l.uomCode} onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, uomCode: e.target.value } : x)))}>
-                {l.product.uoms.map((u) => (
-                  <option key={u.uomCode} value={u.uomCode}>
-                    {u.uomCode}
-                  </option>
-                ))}
-              </Select>
+              <Dropdown
+                label={`Satuan ${l.product.code}`}
+                className="w-28"
+                value={l.uomCode}
+                onChange={(v) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, uomCode: v } : x)))}
+                options={l.product.uoms.map((u) => ({ value: u.uomCode, label: u.uomCode, description: `${Number(u.factor)} ${l.product.baseUom}` }))}
+              />
               <Button type="button" variant="ghost" className="text-danger" aria-label={`Hapus ${l.product.code}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
                 ✕
               </Button>

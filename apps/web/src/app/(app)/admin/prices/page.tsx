@@ -5,8 +5,10 @@ import { P, priceItemInputSchema, type Paginated, type PriceItemInput, type Pric
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { Alert, Badge, Button, Field, Input, Select } from '@/components/ui';
-import { DataTable, Modal, Notice, PageHeader, Pager, Tabs } from '@/components/kit';
+import { Alert, Badge, Button, Field, Input } from '@/components/ui';
+import { Dropdown, FormDropdown } from '@/components/dropdown';
+import { DateInput } from '@/components/date-picker';
+import { DataTable, Modal, Notice, PageHeader, Pager, Tabs, SearchInput } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { useAction, useBranches } from '@/features/admin/api';
 import { jakartaToday, usePriceLists, usePrices } from '@/features/master/api';
@@ -56,15 +58,18 @@ export default function PricesPage() {
         />
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Input aria-label="Cari produk" placeholder="Cari kode atau nama produk…" className="max-w-xs" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-        <Select aria-label="Cabang" className="w-56" value={branchId} onChange={(e) => { setBranchId(e.target.value); setPage(1); }}>
-          <option value="">Semua cabang (umum + khusus)</option>
-          {branches.data?.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.code} — umum + khusus cabang
-            </option>
-          ))}
-        </Select>
+        <SearchInput label="Cari produk" placeholder="Cari kode atau nama produk…" className="max-w-sm flex-1 basis-60" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+        <Dropdown
+          label="Cabang"
+          variant="filter"
+          prefix="Cabang"
+          value={branchId}
+          onChange={(v) => {
+            setBranchId(v);
+            setPage(1);
+          }}
+          options={[{ value: '', label: 'Semua', description: 'Harga umum + khusus cabang' }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.code, description: `${b.name} · umum + khusus cabang` }))]}
+        />
       </div>
       {message ? <Notice>{message}</Notice> : null}
       {error ? <Alert>{error.message}</Alert> : null}
@@ -196,13 +201,7 @@ function ScheduleForm({ defaultListId, onDone }: { defaultListId: string; onDone
     >
       {formError ? <Alert>{formError}</Alert> : null}
       <Field label="Daftar harga" htmlFor={`${uid}-list`}>
-        <Select id={`${uid}-list`} {...form.register('priceListId')}>
-          {lists.data?.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.code} — {l.name}
-            </option>
-          ))}
-        </Select>
+        <FormDropdown id={`${uid}-list`} control={form.control} name="priceListId" options={(lists.data ?? []).map((l) => ({ value: l.id, label: l.code, description: l.name }))} />
       </Field>
       <Field label="Produk" htmlFor={`${uid}-product`} error={e.productId?.message}>
         {product ? (
@@ -218,12 +217,12 @@ function ScheduleForm({ defaultListId, onDone }: { defaultListId: string; onDone
           <>
             <Input id={`${uid}-product`} placeholder="Ketik kode atau nama…" value={search} onChange={(ev) => setSearch(ev.target.value)} autoComplete="off" />
             {searching && found.length ? (
-              <ul className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border">
+              <ul className="mt-1 max-h-48 overflow-y-auto rounded-card border border-border p-1">
                 {found.map((p) => (
                   <li key={p.id}>
                     <button
                       type="button"
-                      className="w-full px-3 py-1.5 text-left text-sm hover:bg-background"
+                      className="w-full rounded-[10px] px-3 py-2 text-left text-sm hover:bg-surface-2"
                       onClick={() => {
                         setProduct(p);
                         form.setValue('productId', p.id);
@@ -241,23 +240,22 @@ function ScheduleForm({ defaultListId, onDone }: { defaultListId: string; onDone
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Satuan" htmlFor={`${uid}-uom`} error={e.uomCode?.message}>
-          <Select id={`${uid}-uom`} disabled={!product} {...form.register('uomCode')}>
-            {product?.uoms.map((u) => (
-              <option key={u.id} value={u.uomCode}>
-                {u.uomCode} {u.isBase ? '(dasar)' : `(${Number(u.factorToBase)} ${product.baseUom})`}
-              </option>
-            ))}
-          </Select>
+          <FormDropdown
+            id={`${uid}-uom`}
+            control={form.control}
+            name="uomCode"
+            disabled={!product}
+            placeholder="Pilih produk dulu"
+            options={(product?.uoms ?? []).map((u) => ({ value: u.uomCode, label: u.uomCode, description: u.isBase ? 'Satuan dasar' : `${Number(u.factorToBase)} ${product!.baseUom}` }))}
+          />
         </Field>
         <Field label="Cabang" htmlFor={`${uid}-branch`} hint="Harga cabang mengalahkan harga umum">
-          <Select id={`${uid}-branch`} {...form.register('branchId')}>
-            <option value="">Semua cabang</option>
-            {branches.data?.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.code} — {b.name}
-              </option>
-            ))}
-          </Select>
+          <FormDropdown
+            id={`${uid}-branch`}
+            control={form.control}
+            name="branchId"
+            options={[{ value: '', label: 'Semua cabang' }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.code, description: b.name }))]}
+          />
         </Field>
         <Field label="Jumlah minimum" htmlFor={`${uid}-min`} error={e.minQty?.message} hint="1 = harga normal; 10 = harga mulai 10 satuan">
           <Input id={`${uid}-min`} inputMode="decimal" {...form.register('minQty')} />
@@ -266,7 +264,13 @@ function ScheduleForm({ defaultListId, onDone }: { defaultListId: string; onDone
           <Input id={`${uid}-price`} inputMode="decimal" className="tabular text-right" {...form.register('price')} />
         </Field>
         <Field label="Berlaku mulai" htmlFor={`${uid}-from`} error={e.validFrom?.message} hint={validFrom === jakartaToday() ? 'Langsung berlaku hari ini' : undefined}>
-          <Input id={`${uid}-from`} type="date" min={jakartaToday()} {...form.register('validFrom')} />
+          <DateInput
+            id={`${uid}-from`}
+            min={jakartaToday()}
+            value={validFrom ?? ''}
+            invalid={!!e.validFrom}
+            onChange={(v) => form.setValue('validFrom', v, { shouldValidate: true, shouldDirty: true })}
+          />
         </Field>
       </div>
       <Button type="submit" disabled={form.formState.isSubmitting || !product}>

@@ -23,7 +23,9 @@ async function phone(browser: Browser) {
 async function decideOnPhone(browser: Browser, username: string, title: string, expectAfter: RegExp) {
   const { ctx, page } = await phone(browser);
   await login(page, username, demoPassword);
-  await page.getByRole('link', { name: /Approval/ }).first().click();
+  // Phone: the menu is a drawer behind the menu button (design system v1 revisi 1).
+  await page.getByRole('button', { name: 'Buka menu' }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: /Approval/ }).click();
   await expect(page).toHaveURL(/\/approvals/);
   const card = page.getByRole('listitem').filter({ hasText: title });
   await expect(card).toBeVisible();
@@ -40,8 +42,9 @@ test('uji aturan: PO Rp 60 jt disetujui 2 level dari HP', async ({ page, browser
   const title = `E2E PO besar ${Date.now().toString(36)}`;
 
   await login(page, admin.username, admin.password);
-  await page.getByRole('link', { name: 'Administrasi' }).first().click();
-  await page.getByRole('link', { name: 'Aturan approval' }).click();
+  // Administrasi is a sidebar group: expand it, then open the page.
+  await page.getByRole('button', { name: 'Administrasi' }).click();
+  await page.getByRole('group', { name: 'Administrasi' }).getByRole('link', { name: 'Aturan approval' }).click();
   await page.getByRole('button', { name: 'Uji aturan' }).click();
   const dialog = page.getByRole('dialog', { name: 'Uji aturan approval' });
   await dialog.getByRole('textbox', { name: 'Keterangan' }).fill(title);
@@ -74,7 +77,8 @@ test('admin membuat cabang lewat UI; kepala gudang hanya melihat seksi Organisas
   const { ctx, page: p2 } = await phone(browser);
   await login(p2, 'kepala.gudang', demoPassword);
   await p2.goto('/admin/organization');
-  const nav = p2.getByRole('navigation', { name: 'Administrasi' });
+  await p2.getByRole('button', { name: 'Buka menu' }).click();
+  const nav = p2.getByRole('dialog', { name: 'Menu' }).getByRole('group', { name: 'Administrasi' });
   await expect(nav.getByRole('link', { name: 'Organisasi' })).toBeVisible();
   for (const hidden of ['Pengguna', 'Peran & izin', 'Pengaturan', 'Aturan approval', 'Analitik sistem']) {
     await expect(nav.getByRole('link', { name: hidden })).toHaveCount(0);

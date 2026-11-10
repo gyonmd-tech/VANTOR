@@ -22,7 +22,8 @@ test('Data Hub: file dengan error terkunci → diperbaiki → tersimpan → prod
 
   await login(page);
   await page.goto('/admin/data-hub');
-  await page.getByRole('combobox', { name: 'Jenis data' }).selectOption('products');
+  await page.getByRole('combobox', { name: 'Jenis data' }).click();
+  await page.getByRole('option', { name: /^Produk/ }).click();
 
   // 1) a file with one bad row (unit factor 1) cannot be saved
   await page.getByLabel('File impor').setInputFiles({ name: 'produk.csv', mimeType: 'text/csv', buffer: csv([HEADER, good(1), [...good(2).slice(0, 6), '1', '']]) });

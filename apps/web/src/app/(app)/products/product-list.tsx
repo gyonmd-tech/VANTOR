@@ -4,7 +4,9 @@ import { PRODUCT_PERMISSIONS } from '@vantor/contracts';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Input, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card } from '@/components/ui';
+import { SearchInput } from '@/components/kit';
+import { Dropdown } from '@/components/dropdown';
 import { useCan } from '@/features/auth/use-me';
 import { useProducts } from '@/features/products/api';
 import { formatRupiah } from '@/lib/format';
@@ -75,18 +77,25 @@ export function ProductList() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Input
-          aria-label="Cari produk"
+        <SearchInput
+          label="Cari produk"
           placeholder="Cari kode, nama, atau barcode…"
-          className="max-w-sm"
+          className="max-w-sm flex-1 basis-60"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <Select aria-label="Status" className="w-40" value={status} onChange={(e) => setParams({ status: e.target.value, page: '' })}>
-          <option value="">Semua status</option>
-          <option value="true">Aktif</option>
-          <option value="false">Nonaktif</option>
-        </Select>
+        <Dropdown
+          label="Status"
+          variant="filter"
+          prefix="Status"
+          value={status}
+          onChange={(v) => setParams({ status: v, page: '' })}
+          options={[
+            { value: '', label: 'Semua' },
+            { value: 'true', label: 'Aktif' },
+            { value: 'false', label: 'Nonaktif' },
+          ]}
+        />
       </div>
 
       {error ? <Alert>{error.message}</Alert> : null}

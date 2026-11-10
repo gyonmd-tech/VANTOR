@@ -1,0 +1,93 @@
+'use client';
+
+import { P } from '@vantor/contracts';
+import { useHydrated, useMe } from '@/features/auth/use-me';
+import { useApprovalCount } from '@/features/admin/api';
+
+/** One page in the menu. `exact`: active only on that path (module landing pages). */
+export type NavLeaf = { href: string; label: string; perm?: string; exact?: boolean; caption?: string };
+/** A sidebar entry: a page, a module with sub-pages, or a module not built yet. */
+export type NavNode = {
+  key: string;
+  label: string;
+  icon: IconName;
+  href?: string;
+  badge?: number;
+  children?: NavLeaf[];
+  soon?: string;
+};
+export type NavSection = { title?: string; items: NavNode[] };
+export type IconName = 'dashboard' | 'check' | 'tag' | 'box' | 'cart' | 'calc' | 'store' | 'truck' | 'pos' | 'settings' | 'user';
+
+export const INVENTORY_PAGES: NavLeaf[] = [
+  { href: '/inventory', label: 'Stok', perm: P.stock.view, exact: true },
+  { href: '/inventory/stock-card', label: 'Kartu stok', perm: P.stock.view },
+  { href: '/inventory/transfers', label: 'Transfer', perm: P.stock.view },
+  { href: '/inventory/counts', label: 'Stock opname', perm: P.stock.view },
+  { href: '/inventory/adjustments', label: 'Penyesuaian', perm: P.stock.view },
+  { href: '/inventory/exceptions', label: 'Pengecualian & ED', perm: P.stock.view },
+  { href: '/inventory/reorder', label: 'Titik pesan ulang', perm: P.stock.view },
+];
+
+/** Administrasi pages (spec M1a/M1b), with the caption of their sub-group. */
+export const ADMIN_PAGES: NavLeaf[] = [
+  { href: '/admin', label: 'Ringkasan', perm: P.system.view, exact: true, caption: 'Umum' },
+  { href: '/admin/organization', label: 'Organisasi', perm: P.branch.view, caption: 'Umum' },
+  { href: '/admin/users', label: 'Pengguna', perm: P.user.view, caption: 'Akses' },
+  { href: '/admin/roles', label: 'Peran & izin', perm: P.user.view, caption: 'Akses' },
+  { href: '/admin/settings', label: 'Pengaturan', perm: P.setting.view, caption: 'Konfigurasi' },
+  { href: '/admin/numbering', label: 'Penomoran dokumen', perm: P.numbering.manage, caption: 'Konfigurasi' },
+  { href: '/admin/approval-rules', label: 'Aturan approval', perm: P.approvalRule.manage, caption: 'Konfigurasi' },
+  { href: '/admin/catalog', label: 'Kategori & merek', perm: P.product.view, caption: 'Master data' },
+  { href: '/admin/partners', label: 'Mitra', perm: P.partner.view, caption: 'Master data' },
+  { href: '/admin/prices', label: 'Daftar harga', perm: P.price.view, caption: 'Master data' },
+  { href: '/admin/data-hub', label: 'Data Hub', perm: P.datahub.import, caption: 'Master data' },
+  { href: '/admin/system', label: 'Analitik sistem', perm: P.system.view, caption: 'Sistem' },
+  { href: '/admin/audit', label: 'Audit log', perm: P.audit.view, caption: 'Sistem' },
+];
+
+export const isLeafActive = (pathname: string | null, l: NavLeaf) =>
+  !!pathname && (l.exact ? pathname === l.href : pathname === l.href || pathname.startsWith(`${l.href}/`));
+export const isNodeActive = (pathname: string | null, n: NavNode) =>
+  n.children ? n.children.some((c) => isLeafActive(pathname, c)) : !!n.href && isLeafActive(pathname, { href: n.href, label: n.label });
+
+/** The menu the current user may see (permissions decide; the API checks again). */
+export function useNavTree(): { sections: NavSection[]; pending: number } {
+  const { data: me } = useMe();
+  const hydrated = useHydrated();
+  const count = useApprovalCount();
+  const perms = new Set(me?.permissions ?? []);
+  const can = (l: NavLeaf) => !l.perm || perms.has(l.perm);
+  const pending = hydrated ? (count.data?.pending ?? 0) : 0;
+  const inventory = INVENTORY_PAGES.filter(can);
+  const admin = ADMIN_PAGES.filter(can);
+
+  const sections: NavSection[] = [
+    {
+      items: [
+        { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', href: '/dashboard' },
+        { key: 'approvals', label: 'Approval', icon: 'check', href: '/approvals', badge: pending },
+      ],
+    },
+    {
+      title: 'Operasional',
+      items: [
+        ...(perms.has(P.product.view) ? [{ key: 'products', label: 'Produk', icon: 'tag' as const, href: '/products' }] : []),
+        ...(inventory.length ? [{ key: 'inventory', label: 'Inventory', icon: 'box' as const, children: inventory }] : []),
+        { key: 'purchasing', label: 'Purchasing', icon: 'cart', soon: 'M3' },
+        { key: 'accounting', label: 'Accounting', icon: 'calc', soon: 'M4' },
+        { key: 'sales', label: 'Sales Grosir', icon: 'store', soon: 'M5' },
+        { key: 'distribution', label: 'Distribusi', icon: 'truck', soon: 'M6' },
+        { key: 'pos', label: 'POS Kasir', icon: 'pos', soon: 'M7' },
+      ],
+    },
+    {
+      title: 'Ruang kerja',
+      items: [
+        ...(admin.length ? [{ key: 'admin', label: 'Administrasi', icon: 'settings' as const, children: admin }] : []),
+        { key: 'account', label: 'Akun saya', icon: 'user', href: '/account' },
+      ],
+    },
+  ];
+  return { sections, pending };
+}

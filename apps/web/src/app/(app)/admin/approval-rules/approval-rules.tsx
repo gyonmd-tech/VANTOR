@@ -15,7 +15,8 @@ import {
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
+import { FormDropdown } from '@/components/dropdown';
 import { Checkbox, Modal, Notice, PageHeader } from '@/components/kit';
 import { keys, useAction, useBranches, useRoles, useRules } from '@/features/admin/api';
 import { api, ApiError } from '@/lib/api';
@@ -110,41 +111,26 @@ function RuleForm({ rule, onDone }: { rule: ApprovalRuleDto | null; onDone: () =
       {formError ? <Alert>{formError}</Alert> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Jenis dokumen" htmlFor={`${uid}-type`}>
-          <Select id={`${uid}-type`} {...form.register('docType')}>
-            {Object.entries(APPROVAL_DOC_TYPES).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </Select>
+          <FormDropdown id={`${uid}-type`} control={form.control} name="docType" options={Object.entries(APPROVAL_DOC_TYPES).map(([k, v]) => ({ value: k, label: v, description: k }))} />
         </Field>
         <Field label="Level" htmlFor={`${uid}-level`} error={e.level?.message} hint="1 disetujui pertama">
           <Input id={`${uid}-level`} type="number" min={1} max={5} {...form.register('level')} />
         </Field>
       </div>
       <Field label="Peran penyetuju" htmlFor={`${uid}-role`} error={e.approverRoleId?.message}>
-        <Select id={`${uid}-role`} {...form.register('approverRoleId')}>
-          <option value="">Pilih peran…</option>
-          {roles.data?.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </Select>
+        <FormDropdown id={`${uid}-role`} control={form.control} name="approverRoleId" placeholder="Pilih peran…" options={(roles.data ?? []).map((r) => ({ value: r.id, label: r.name, description: r.code }))} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nilai minimum (Rp)" htmlFor={`${uid}-min`} error={e.minAmount?.message} hint="Kosong = berlaku untuk semua dokumen">
           <Input id={`${uid}-min`} inputMode="decimal" className="tabular text-right" {...form.register('minAmount')} />
         </Field>
         <Field label="Cabang" htmlFor={`${uid}-branch`} hint="Aturan cabang menggantikan aturan umum di level yang sama">
-          <Select id={`${uid}-branch`} {...form.register('branchId')}>
-            <option value="">Semua cabang</option>
-            {branches.data?.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.code} — {b.name}
-              </option>
-            ))}
-          </Select>
+          <FormDropdown
+            id={`${uid}-branch`}
+            control={form.control}
+            name="branchId"
+            options={[{ value: '', label: 'Semua cabang' }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.code, description: b.name }))]}
+          />
         </Field>
       </div>
       <Checkbox label="Aktif" {...form.register('isActive')} />
@@ -222,14 +208,13 @@ function TestForm() {
           <Input id={`${uid}-amount`} inputMode="decimal" className="tabular text-right" {...form.register('amount')} />
         </Field>
         <Field label="Cabang" htmlFor={`${uid}-branch`}>
-          <Select id={`${uid}-branch`} {...form.register('branchId', { setValueAs: (v: string) => v || null })}>
-            <option value="">Tanpa cabang (pusat)</option>
-            {branches.data?.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.code} — {b.name}
-              </option>
-            ))}
-          </Select>
+          <FormDropdown
+            id={`${uid}-branch`}
+            control={form.control}
+            name="branchId"
+            emptyAsNull
+            options={[{ value: '', label: 'Tanpa cabang (pusat)' }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.code, description: b.name }))]}
+          />
         </Field>
       </div>
       <Button type="submit" disabled={form.formState.isSubmitting}>

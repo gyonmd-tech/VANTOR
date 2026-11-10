@@ -31,7 +31,8 @@ test('login → tambah produk (kategori, barcode, harga) → satuan DUS → munc
   await page.getByRole('button', { name: '+ Tambah produk' }).click();
   await page.getByRole('textbox', { name: 'Kode produk' }).fill(code);
   await page.getByRole('textbox', { name: 'Nama produk' }).fill('Produk Uji E2E');
-  await page.getByRole('combobox', { name: 'Kategori' }).selectOption({ label: 'Umum' });
+  await page.getByRole('combobox', { name: 'Kategori' }).click();
+  await page.getByRole('option', { name: /^Umum/ }).click();
   await page.getByRole('textbox', { name: 'Harga retail (Rp)' }).fill('12500');
   await page.getByRole('button', { name: 'Simpan produk' }).click();
 

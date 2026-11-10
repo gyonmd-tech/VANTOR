@@ -87,10 +87,10 @@ export function ProductPicker({ id, onPick, placeholder, autoFocus }: { id: stri
         </p>
       ) : null}
       {searching && found.length ? (
-        <ul className="max-h-56 overflow-y-auto rounded-md border border-border bg-surface" aria-label="Hasil pencarian produk">
+        <ul className="max-h-60 overflow-y-auto rounded-card border border-border bg-surface p-1" aria-label="Hasil pencarian produk">
           {found.map((p) => (
             <li key={p.id}>
-              <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-background" onClick={() => pick(fromProduct(p))}>
+              <button type="button" className="w-full rounded-[10px] px-3 py-2 text-left text-sm hover:bg-surface-2" onClick={() => pick(fromProduct(p))}>
                 <span className="font-mono text-xs text-muted">{p.code}</span> {p.name}
               </button>
             </li>

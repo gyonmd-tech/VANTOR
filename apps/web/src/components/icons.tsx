@@ -120,3 +120,41 @@ export const IconClose = ({ size, ...p }: P) => (
     <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 );
+export const IconCalc = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M8 7h8M8 11h2M12 11h2M16 11v6M8 15h2M12 15h2" />
+  </svg>
+);
+export const IconStore = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M4 9 5.5 4h13L20 9M4 9h16v11H4zM4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M10 20v-5h4v5" />
+  </svg>
+);
+export const IconTruck = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M3 6h11v10H3zM14 9h4l3 3v4h-7M7 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01" />
+  </svg>
+);
+export const IconPos = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <rect x="4" y="3" width="16" height="10" rx="2" />
+    <path d="M6 17h12l1 4H5zM8 7h8" />
+  </svg>
+);
+export const IconChevronDown = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+export const IconSidebar = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="M9 4v16" />
+  </svg>
+);
+export const IconMenu = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);

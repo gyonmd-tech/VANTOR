@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import type { NearExpiryDto, StockExceptionDto } from '@vantor/contracts';
-import { Alert, Badge, Select } from '@/components/ui';
+import { Alert, Badge } from '@/components/ui';
+import { Dropdown } from '@/components/dropdown';
 import { DataTable, PageHeader, StatCard, Tabs } from '@/components/kit';
 import { useExceptions, useNearExpiry } from '@/features/inventory/api';
 import { WarehouseSelect } from '@/features/inventory/ui';
@@ -45,13 +46,14 @@ export default function ExceptionsPage() {
       <div className="flex flex-wrap gap-2">
         <WarehouseSelect value={warehouseId} onChange={setWarehouseId} />
         {tab === 'expiry' ? (
-          <Select aria-label="Rentang hari" className="w-48" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {[30, 60, 90, 180, 365].map((d) => (
-              <option key={d} value={d}>
-                ED dalam {d} hari
-              </option>
-            ))}
-          </Select>
+          <Dropdown
+            label="Rentang hari"
+            variant="filter"
+            prefix="ED dalam"
+            value={String(days)}
+            onChange={(v) => setDays(Number(v))}
+            options={[30, 60, 90, 180, 365].map((d) => ({ value: String(d), label: `${d} hari` }))}
+          />
         ) : null}
       </div>
       {exc.error ? <Alert>{exc.error.message}</Alert> : null}

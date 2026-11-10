@@ -4,7 +4,8 @@ import clsx from 'clsx';
 import { DATAHUB_ENTITIES, IMPORT_LIMITS, P, type DataHubEntity, type ImportPreviewDto, type ImportRowResultDto } from '@vantor/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Field, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field } from '@/components/ui';
+import { Dropdown } from '@/components/dropdown';
 import { DataTable, Notice, PageHeader, StatCard, Tabs } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { masterKeys, useHubEntities, useHubJobs } from '@/features/master/api';
@@ -102,20 +103,15 @@ function ImportTab() {
           <li className="space-y-2">
             <p className="text-sm font-semibold">1. Pilih jenis data</p>
             <Field label="Jenis data" htmlFor={`${uid}-entity`}>
-              <Select
+              <Dropdown
                 id={`${uid}-entity`}
                 value={entity}
-                onChange={(e) => {
-                  setEntity(e.target.value as DataHubEntity);
+                onChange={(v) => {
+                  setEntity(v as DataHubEntity);
                   setPreview(null);
                 }}
-              >
-                {(entities.data ?? []).map((e) => (
-                  <option key={e.key} value={e.key}>
-                    {e.label}
-                  </option>
-                ))}
-              </Select>
+                options={(entities.data ?? []).map((e) => ({ value: e.key, label: e.label, description: `${e.columns.length} kolom` }))}
+              />
             </Field>
           </li>
           <li className="space-y-2">
