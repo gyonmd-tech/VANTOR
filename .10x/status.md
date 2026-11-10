@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M3 Purchasing selesai (v0.4.0) — berikutnya M4 Accounting (brainstorm)
+**Fase saat ini:** M4 Accounting selesai — menunggu merge `feat/m4-accounting` & tag v0.5.0
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -70,3 +70,16 @@
 - [x] API + web + seed + data dummy `seed-purchasing`
 - [x] Verifikasi: 158 unit · 63 integration · 7 E2E · 9 pytest · boundaries bersih — review `.10x/reviews/2026-11-10-m3-review.md`
 - [x] Merge ke main (+ `feat/design-polish`) + tag v0.4.0; CI hijau (run 42786071701)
+
+## M4 Accounting — Phase 0 Brainstorming (mulai 2026-11-10)
+- Scope dari ROADMAP: COA, jurnal otomatis dari M2/M3, AP + pembayaran supplier, kas/bank, jurnal manual, periode, neraca saldo, L/R, neraca. AR menyusul di M5.
+- Fakta: event outbox M2/M3 tersimpan lengkap (payload + occurred_at) → bisa diputar ulang.
+- [x] Q1 (2026-11-10): **B** — stok awal M2 jadi jurnal saldo awal (Persediaan lawan Ekuitas Saldo Awal), lalu semua event lama diputar ulang dengan tanggal aslinya memakai aturan posting yang sama
+- [x] Q2 (2026-11-10): **B** — bukti pembayaran per supplier melunasi banyak tagihan (penuh/sebagian), biaya transfer & potongan, approval Manajer Keuangan, daftar jatuh tempo; pembayaran massal & giro → parking lot
+- [x] Q3 (2026-11-10): **B** — cabang otomatis di setiap baris jurnal dari dokumen; neraca saldo & L/R per cabang / perbandingan; rekening kas/bank bertanda cabang; biaya HO tidak dialokasikan (alokasi → parking lot)
+- [x] Q4 (2026-11-10): **B** — dokumen baru di periode tertutup ditolak (cek lewat facade accounting); event terlambat dialihkan ke tgl 1 periode terbuka berikutnya + daftar periksa Akuntan (tanpa approval); buka ulang periode oleh Manajer Keuangan dengan alasan (audit) — ACC-R04 diperbarui
+- [x] Q5 (2026-11-10): **B** — bukti kas masuk/keluar/transfer antar rekening dengan akun dari dropdown + cabang, approval Manajer Keuangan ≥ Rp 5 jt (bisa diubah), buku kas/bank per rekening; jurnal manual tetap untuk koreksi; rekonsiliasi bank → parking lot
+- [x] Desain disetujui ("Setuju, kerjakan") → spec `.10x/specs/2026-11-10-m4-accounting-design.md`, ADR-017/018 Accepted, keputusan PM/architect/staff/EM/senior
+- [x] Implementasi tugas 1–11 (API, web, seed, data dummy, replay dev: 98 event → 68 jurnal, selisih 0)
+- [x] Verifikasi: 173 unit · 72 integration · 8 E2E · 12 pytest · boundaries bersih — review `.10x/reviews/2026-11-10-m4-review.md`
+- [ ] Merge ke main + tag v0.5.0 (menunggu pemilik)

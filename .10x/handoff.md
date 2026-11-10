@@ -1,18 +1,19 @@
-# Handoff → M4 Accounting
+# Handoff → M5 Sales Grosir + AR
 
-M3 selesai (branch `feat/m3-purchasing` di atas `feat/design-polish`, menunggu merge & tag v0.4.0). Data dummy pembelian sudah ada: `uv run seed-purchasing` membuat 18 PO di semua status, GR, dan tagihan.
+M4 selesai (branch `feat/m4-accounting`, menunggu merge & tag v0.5.0). Buku besar dev sudah dibangun dari semua kejadian (replay) dan berisi biaya operasional 3 bulan (`seed-accounting`).
 
-Titik sambung dari M3 untuk jurnal otomatis:
-- `purchasing.GoodsReceived` (per GR: nilai diterima tanpa PPN) → Persediaan / Utang Belum Ditagih (GRNI). Bonus bernilai 0.
-- `purchasing.SupplierInvoiceReady` (tagihan READY: subtotal, PPN masukan, total, jatuh tempo) → GRNI + PPN Masukan / Utang Usaha (AP). Selisih harga yang disetujui → selisih harga pokok.
-- Retur pembelian (`RET` di buku stok) → kebalikan GRNI atau nota debit bila sudah ditagih.
-- `inventory.StockPosted` tetap sumber nilai pergerakan stok.
+Titik sambung untuk M5:
+- Tambah aturan ke mesin posting (`accounting/domain/posting.ts` + `EventPoster`): DO/pengiriman → HPP / Persediaan (dari `inventory.StockPosted` movement DO), faktur penjualan → Piutang / Penjualan Grosir + PPN Keluaran, pelunasan → Kas/Bank / Piutang.
+- Sub-ledger piutang meniru `ap_items` (tabel `ar_items`, pola pembayaran = `SupplierPayment`).
+- Tanggal dokumen penjualan dicek `AccountingFacade.assertPeriodOpen`.
+- Pemetaan kunci baru: AR, SALES_WHOLESALE, VAT_OUT, COGS (akun sudah ada di COA seed).
 
-Pola wajib (M0–M3):
-- Modul `core/<nama>` atau `<modul>` dengan schema PostgreSQL sendiri; lintas modul hanya lewat `public/` (contoh baru: `PartnersFacade`, `InventoryFacade.issueExact`).
-- Dokumen dengan approval: `ApprovalFacade.submit` di transaksi dokumen + `OutboxHandler` yang memfilter docType dan idempoten berdasarkan status.
+Pola wajib (M0–M4):
+- Modul `core/<nama>` atau `<modul>` dengan schema sendiri; lintas modul lewat `public/` facade.
+- Dokumen dengan approval: `ApprovalFacade.submit` + handler event idempoten per status.
 - Kode error: `_NOT_FOUND`→404, `_CONFLICT`/`_DUPLICATE_`→409, `_FORBIDDEN`→403, lainnya 422.
-- Jangan `Promise.all` di dalam `prisma.tx`. Migrasi: `prisma migrate diff` → folder → `migrate deploy` (jangan reset).
-- Web: tutup modal sebelum `router.push`; nilai cache klien setelah `useHydrated`; hook URL dan `new Date()` di komponen klien dibungkus `<Suspense>` dari page server; pakai komponen design system (`Dropdown`, `DateInput`, kit).
-- E2E `workers: 1`; data dibuat per run.
-- Data dummy berurutan: `seed-master` → `seed-stock` → `seed-purchasing`.
+- Migrasi: `prisma migrate diff` → folder → `migrate deploy` (jangan reset); trigger SQL ditambahkan manual ke migration.sql.
+- API dev (`pnpm --filter @vantor/api start`) tidak me-watch: build `dist` + restart setelah ubah kode.
+- Zod 4: field opsional pakai `.optional()` di luar `union`.
+- Web: Suspense di page server untuk hook URL/`new Date()`, komponen design system, E2E `workers: 1`.
+- Data dummy berurutan: `seed-master` → `seed-stock` → `seed-purchasing` → `accounting:replay` → `seed-accounting`.

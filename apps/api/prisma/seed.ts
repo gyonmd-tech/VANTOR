@@ -11,6 +11,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { uuidv7 } from '@vantor/domain-kit';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { ALL_PERMISSIONS } from '../src/modules/permissions.js';
+import { DEFAULT_CASH_ACCOUNTS, DEFAULT_COA, DEFAULT_MAPPINGS, typeOfGroup } from '../src/modules/accounting/domain/default-coa.js';
 
 try {
   process.loadEnvFile(path.resolve(import.meta.dirname, '../../../.env'));
@@ -39,17 +40,22 @@ const STOCK = 'inventory.stock.view';
 const COST = 'inventory.stock.view_cost';
 // M3 purchasing (spec m3-purchasing, decisions/staff-engineer/m3-purchasing).
 const PO_VIEW = 'purchasing.order.view';
+// M4 accounting (spec m4-accounting).
+const REPORT = 'accounting.report.view';
+const AP_VIEW = 'accounting.ap.view';
 const INV_MANAGE = [STOCK, COST, 'inventory.transfer.request', 'inventory.transfer.manage', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'inventory.reorder.manage'];
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
     code: 'DIRECTOR',
     name: 'Direktur',
-    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST, PO_VIEW],
+    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW],
   },
   { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, PO_VIEW, 'purchasing.request.create'] },
   { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.partner.manage', 'core.price.manage', 'core.datahub.import', 'core.datahub.export', STOCK] },
-  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST, PO_VIEW, 'purchasing.invoice.manage'] },
+  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST, PO_VIEW, 'purchasing.invoice.manage', 'core.branch.view', REPORT, AP_VIEW, 'accounting.payment.manage', 'accounting.period.manage'] },
+  { code: 'ACCOUNTANT', name: 'Akuntan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, 'accounting.coa.manage', 'accounting.journal.manage', 'accounting.cash.manage'] },
+  { code: 'FINANCE_STAFF', name: 'Staf Keuangan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', PO_VIEW, AP_VIEW, 'accounting.payment.manage', 'accounting.cash.manage'] },
   { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, ...MASTER_VIEW, 'core.product.create', 'core.product.update', 'core.category.manage', 'core.partner.manage', 'core.datahub.import', 'core.datahub.export', STOCK, COST, 'inventory.reorder.manage', PO_VIEW, 'purchasing.order.manage', 'purchasing.return.manage', 'purchasing.invoice.manage'] },
   {
     code: 'WAREHOUSE_HEAD',
@@ -106,6 +112,8 @@ const FORMATS: [docType: string, name: string, pattern: string, reset: 'MONTHLY'
   ['PRT', 'Retur Pembelian', STD, 'MONTHLY'],
   ['POS', 'Transaksi Kasir', '{BRANCH}{YY}{MM}{SEQ:6}', 'MONTHLY'],
   ['JV', 'Jurnal Manual', '{TYPE}/{YYYY}/{MM}/{SEQ:5}', 'MONTHLY'],
+  ['JU', 'Jurnal Otomatis', '{TYPE}/{YYYY}/{MM}/{SEQ:6}', 'MONTHLY'],
+  ['CB', 'Bukti Kas/Bank', STD, 'MONTHLY'],
   ['TEST', 'Uji Aturan Approval', 'UJI/{BRANCH}/{YYYY}/{SEQ:4}', 'YEARLY'],
 ];
 
@@ -237,6 +245,37 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     await db.approvalRule.create({ data: { id: uuidv7(), companyId: company.id, docType: 'PI', level: 1, approverRoleId: roleIds.FINANCE_MANAGER!, minAmount: null } });
   }
 
+  // ─── M4: approval rules for payments, cash vouchers (>= Rp 5 jt) and manual journals ─
+  for (const [docType, minAmount] of [['PAY', null], ['CB', '5000000']] as const) {
+    if ((await db.approvalRule.count({ where: { companyId: company.id, docType } })) === 0) {
+      await db.approvalRule.create({ data: { id: uuidv7(), companyId: company.id, docType, level: 1, approverRoleId: roleIds.FINANCE_MANAGER!, minAmount } });
+    }
+  }
+
+  // ─── M4: chart of accounts (SAK EP), posting keys and cash/bank accounts (never overwritten) ─
+  const accountIds: Record<string, string> = {};
+  for (const a of DEFAULT_COA) {
+    const row = await db.account.upsert({
+      where: { companyId_code: { companyId: company.id, code: a.code } },
+      create: { id: uuidv7(), companyId: company.id, code: a.code, name: a.name, type: typeOfGroup(a.group), reportGroup: a.group, parentId: a.parent ? accountIds[a.parent]! : null, isPostable: a.postable },
+      update: {},
+    });
+    accountIds[a.code] = row.id;
+  }
+  for (const [key, code] of Object.entries(DEFAULT_MAPPINGS)) {
+    if (!accountIds[code]) continue;
+    await db.accountMapping.upsert({ where: { companyId_key: { companyId: company.id, key } }, create: { companyId: company.id, key, accountId: accountIds[code] }, update: {} });
+  }
+  for (const [code, name, kind, branch, gl, bankName] of DEFAULT_CASH_ACCOUNTS) {
+    const accountId = accountIds[gl];
+    if (!accountId || (await db.cashAccount.findUnique({ where: { accountId } }))) continue;
+    await db.cashAccount.upsert({
+      where: { companyId_code: { companyId: company.id, code } },
+      create: { id: uuidv7(), companyId: company.id, code, name, kind, accountId, branchId: branchByCode[branch]!, bankName },
+      update: {},
+    });
+  }
+
   // ─── Demo approvers, only when SEED_DEMO_PASSWORD is set ────────────────
   const demoPassword = process.env.SEED_DEMO_PASSWORD;
   if (demoPassword && demoPassword !== 'change-me') {
@@ -249,6 +288,8 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       ['kepala.toko', 'Dewi Lestari', 'STORE_HEAD', [branchByCode['TK-BKS']!]],
       ['staf.purchasing', 'Rina Wulandari', 'PURCHASING_STAFF', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
       ['manajer.keuangan', 'Agus Setiawan', 'FINANCE_MANAGER', branchIds],
+      ['akuntan', 'Maya Puspita', 'ACCOUNTANT', branchIds],
+      ['staf.keuangan', 'Fajar Nugroho', 'FINANCE_STAFF', branchIds],
     ];
     for (const [username, fullName, role, branches] of demo) {
       const u = await db.user.upsert({

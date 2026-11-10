@@ -99,6 +99,14 @@ export class ReturnsService {
       sourceNo: r.docNo,
       lines: r.lines.map((l) => ({ productId: l.productId, locationId: l.locationId, batchId: l.batchId, qtyBase: Quantity.of(l.qty.toString()).toBase(l.factor.toString()).toString() })),
     });
+    // ADR-017: remember which part had already been invoiced (→ debit note) at the moment of posting.
+    for (const l of r.lines) {
+      const g = await tx.goodsReceiptLine.findUniqueOrThrow({ where: { id: l.receiptLineId } });
+      const uninvoicedBefore = Quantity.of(g.qtyAccepted.toString()).plus(g.qtyQuarantine.toString()).minus(g.qtyInvoiced.toString()).minus(Quantity.of(g.qtyReturned.toString()).minus(l.qty.toString()));
+      const free = uninvoicedBefore.isNegative() ? Quantity.of('0') : uninvoicedBefore;
+      const part = Quantity.of(l.qty.toString()).minus(free);
+      if (part.isPositive()) await tx.purchaseReturnLine.update({ where: { id: l.id }, data: { qtyInvoicedPart: part.toString() } });
+    }
     await tx.purchaseReturn.update({ where: { id }, data: { status: 'POSTED', postedAt: new Date() } });
     await this.outbox.add(
       tx,

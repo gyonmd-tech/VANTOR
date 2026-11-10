@@ -12,6 +12,8 @@ export const APPROVAL_DOC_TYPES = {
   JV: 'Jurnal manual',
   PRT: 'Retur pembelian',
   PI: 'Tagihan supplier (tidak cocok)',
+  PAY: 'Pembayaran supplier',
+  CB: 'Bukti kas/bank',
   SRT: 'Retur penjualan',
   TEST: 'Uji aturan (simulasi)',
 } as const;

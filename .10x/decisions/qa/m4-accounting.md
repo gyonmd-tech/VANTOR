@@ -1,0 +1,5 @@
+# QA — M4 Accounting (2026-11-10)
+- Unit: 15 (aturan posting per event, keseimbangan, pengalihan periode, bucket/umur utang, alokasi).
+- Integration `m4.int.ts` (9): GR → jurnal di cabang gudang (tanpa dobel dari event stok), tagihan +3% → selisih harga beli & PPN masukan, retur setelah ditagih → nota debit, pembayaran 2 tagihan (1 sebagian) + biaya transfer + approval + status PAID, alokasi berlebih & dobel ditolak, kas masuk ≥ 5 jt butuh approval / kas keluar < 5 jt langsung, buku kas, jurnal manual seimbang + approval + pembalik, periode tutup/tolak/alih/buka ulang, laporan seimbang, replay idempoten, invarian keseimbangan.
+- E2E `m4-accounting.spec.ts`: bayar dari daftar jatuh tempo → approval Manajer Keuangan di HP → posting → kas keluar → L/R per cabang → neraca seimbang → jurnal pembayaran → checklist → dashboard keuangan di HP.
+- Data dev: replay 98 event → 68 jurnal; checklist November: Persediaan = buku stok (selisih 0), Utang = sub-ledger (selisih 0); neraca & neraca saldo seimbang.

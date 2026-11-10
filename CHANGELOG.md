@@ -4,6 +4,19 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-11-10 — M4 Accounting
+
+### Ditambahkan
+- Menu **Keuangan**: Utang & jatuh tempo, Pembayaran supplier, Kas & bank, Jurnal, Laporan keuangan, Periode & tutup buku, Daftar akun; strip Keuangan di dashboard.
+- **Jurnal otomatis** dari penerimaan barang, tagihan supplier (GRNI, PPN masukan, selisih harga beli), retur (nota debit bila sudah ditagih), stok awal, penyesuaian & transfer stok (per cabang). Satu kejadian = satu jurnal.
+- **Pemutar ulang**: `pnpm --filter @vantor/api accounting:replay` membangun buku besar dari semua kejadian lama dengan tanggal aslinya.
+- **Pembayaran supplier**: satu pembayaran untuk banyak tagihan (penuh/sebagian), biaya transfer & potongan, approval Manajer Keuangan; daftar jatuh tempo & umur utang.
+- **Kas & bank**: rekening per cabang, kas keluar/masuk/transfer (approval ≥ Rp 5 jt), buku kas dengan saldo berjalan.
+- **Jurnal manual** dengan approval & jurnal pembalik.
+- **Periode**: checklist tutup buku (antrean event, Persediaan = buku stok, Utang = sub-ledger), tutup & buka ulang dengan alasan; kejadian terlambat dialihkan ke periode terbuka berikutnya.
+- **Laporan**: laba rugi & neraca (per cabang / perbandingan), neraca saldo, buku besar, arus kas; ekspor CSV.
+- Seed: bagan akun SAK EP, pemetaan akun, 6 rekening kas/bank, peran Akuntan & Staf Keuangan, user demo `akuntan` & `staf.keuangan`, aturan approval PAY/CB. Data dummy `uv run seed-accounting`.
+
 ## [0.4.0] — 2026-11-10 — M3 Purchasing
 
 ### Ditambahkan
