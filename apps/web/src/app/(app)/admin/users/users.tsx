@@ -110,7 +110,7 @@ function CheckList<T extends FieldValues>({ control, name, options, label, error
         render={({ field }) => {
           const value = (field.value as string[] | undefined) ?? [];
           return (
-            <div className="grid max-h-48 gap-1.5 overflow-y-auto rounded-md border border-border p-2 sm:grid-cols-2">
+            <div className="grid max-h-48 gap-1.5 overflow-y-auto rounded-card border border-border p-2 sm:grid-cols-2">
               {options.map((o) => (
                 <Checkbox
                   key={o.id}

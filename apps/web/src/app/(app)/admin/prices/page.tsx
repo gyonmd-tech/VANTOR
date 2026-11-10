@@ -217,12 +217,12 @@ function ScheduleForm({ defaultListId, onDone }: { defaultListId: string; onDone
           <>
             <Input id={`${uid}-product`} placeholder="Ketik kode atau nama…" value={search} onChange={(ev) => setSearch(ev.target.value)} autoComplete="off" />
             {searching && found.length ? (
-              <ul className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border">
+              <ul className="mt-1 max-h-48 overflow-y-auto rounded-card border border-border p-1">
                 {found.map((p) => (
                   <li key={p.id}>
                     <button
                       type="button"
-                      className="w-full px-3 py-1.5 text-left text-sm hover:bg-background"
+                      className="w-full rounded-[10px] px-3 py-2 text-left text-sm hover:bg-surface-2"
                       onClick={() => {
                         setProduct(p);
                         form.setValue('productId', p.id);

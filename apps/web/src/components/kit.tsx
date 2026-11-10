@@ -201,7 +201,7 @@ export function Tabs<K extends string>({
   onChange: (k: K) => void;
 }) {
   return (
-    <div role="tablist" className="flex max-w-full gap-0.5 self-start overflow-x-auto rounded-full bg-surface p-1">
+    <div role="tablist" className="scrollbar-none flex max-w-full gap-0.5 self-start overflow-x-auto rounded-full bg-surface p-1">
       {tabs.map((t) => (
         <button
           key={t.key}

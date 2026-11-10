@@ -114,3 +114,27 @@ body {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/*
+ * Scrollbars (revisi 1b): thin and neutral instead of the thick OS default. Standard properties
+ * (Chromium 121+, Firefox); they win over ::-webkit-scrollbar wherever both exist.
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--neutral-dot) 70%, transparent) transparent;
+}
+/* Shown only while the pointer is over the area (sidebar, long menus). */
+.scrollbar-hover {
+  scrollbar-color: transparent transparent;
+}
+.scrollbar-hover:hover,
+.scrollbar-hover:focus-within {
+  scrollbar-color: color-mix(in srgb, var(--neutral-dot) 70%, transparent) transparent;
+}
+/* Pill strips and tabs: still scroll sideways (touch, shift+wheel), no bar. */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
