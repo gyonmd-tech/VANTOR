@@ -13,6 +13,7 @@ import {
   reorderRuleInputSchema,
   stockCardQuerySchema,
   stockQuerySchema,
+  summaryQuerySchema,
   versionNoteSchema,
   type ApproveTransferDto,
   type CountEntriesDto,
@@ -25,12 +26,14 @@ import {
   type ReorderRuleInputDto,
   type StockCardQuery,
   type StockQuery,
+  type SummaryQuery,
   type VersionNoteDto,
 } from '@vantor/contracts';
 import { CurrentActor, RequirePermission, type Actor } from '../../../platform/auth/actor.js';
 import { AdjustmentsService } from '../application/adjustments.service.js';
 import { CountsService } from '../application/counts.service.js';
 import { StockQueriesService } from '../application/stock-queries.service.js';
+import { SummaryService } from '../application/summary.service.js';
 import { TransfersService } from '../application/transfers.service.js';
 
 const id = { schema: z.uuid('ID tidak valid') };
@@ -51,6 +54,7 @@ export class InventoryController {
     private readonly transfers: TransfersService,
     private readonly counts: CountsService,
     private readonly adjustments: AdjustmentsService,
+    private readonly summaries: SummaryService,
   ) {}
 
   // ── Stock & reports ──────────────────────────────────────────────────────
@@ -58,6 +62,13 @@ export class InventoryController {
   @RequirePermission(P.stock.view)
   warehouses(@CurrentActor() a: Actor) {
     return this.queries.warehouses(a);
+  }
+
+  /** Role dashboards: KPIs, flow, open work, top exceptions. */
+  @Get('summary')
+  @RequirePermission(P.stock.view)
+  summary(@CurrentActor() a: Actor, @Query({ schema: summaryQuerySchema }) q: SummaryQuery) {
+    return this.summaries.summary(a, q);
   }
 
   @Get('stock')

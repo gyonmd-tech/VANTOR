@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   // The browser only talks to the web origin; /api is proxied to NestJS. Same origin means the
   // session cookie stays first-party (SameSite=Lax) and no CORS is needed (docs/foundation/05 §7).
   async redirects() {
-    return [{ source: '/', destination: '/products', permanent: false }];
+    return [{ source: '/', destination: '/dashboard', permanent: false }];
   },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API_ORIGIN}/api/:path*` }];

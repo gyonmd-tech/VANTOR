@@ -16,6 +16,11 @@ Gunanya: saat kembali setelah jeda (seminggu atau sebulan), kamu langsung tahu h
 
 ---
 
+### 2026-11-10 — Design system v1 & dashboard per peran (sesi 7)
+- **Selesai:** analisis referensi, mockup (kanvas: fondasi, komponen, dashboard gudang & toko), token + komponen ui/kit baru, sidebar baru, `/dashboard` per peran + API ringkasan. 142 unit, 54 integration, 6 E2E lulus.
+- **Macet / pertanyaan:** sisa 2 opname dari E2E yang gagal mengunci rak E2E di dev DB (aman; bisa dibatalkan di Stock opname).
+- **Berikutnya:** merge `feat/design-system`, lalu M3 Purchasing memakai komponen baru.
+
 ### 2026-11-10 — M2 Inventory selesai (sesi 6)
 - **Selesai:** schema `inventory`, mesin stok (FEFO, rata-rata bergerak, aturan minus per jenis gudang), transfer dengan stok dalam perjalanan, opname kunci per rak dengan scan, penyesuaian lewat approval ADJ (event), laporan & min/max, importer stok awal/min-max, web Inventory, data dummy stok. 142 unit, 53 integration, 6 E2E, 7 pytest lulus.
 - **Macet / pertanyaan:** TD-15 peringatan pg "client.query saat masih query" (dari pola M1, bukan blocker). Merge & tag v0.3.0 menunggu persetujuan pemilik.

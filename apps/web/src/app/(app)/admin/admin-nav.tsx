@@ -34,18 +34,18 @@ export function AdminNav() {
   const isActive = (href: string) => (href === '/admin' ? pathname === '/admin' : pathname.startsWith(href));
 
   return (
-    <nav aria-label="Administrasi" className="shrink-0 lg:w-52">
-      <p className="mb-2 hidden text-xs font-semibold uppercase tracking-wide text-muted lg:block">Administrasi</p>
+    <nav aria-label="Administrasi" className="shrink-0 lg:w-56 lg:rounded-panel lg:bg-surface lg:p-3">
+      <p className="mb-2 hidden px-3 text-sm font-medium lg:block">Administrasi</p>
       {/* Phone/tablet: one scrollable row. Desktop: grouped vertical list. */}
       <div className="flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-4 lg:overflow-visible">
         {groups.map((g) => (
           <div key={g} className="flex gap-1 lg:block lg:space-y-0.5">
-            <p className="hidden px-3 text-[11px] uppercase tracking-wide text-muted/80 lg:block">{g}</p>
+            <p className="hidden px-3 pt-1 text-xs text-muted lg:block">{g}</p>
             {visible
               .filter((s) => s.group === g)
               .map((s) =>
                 s.soon ? (
-                  <span key={s.href} className="flex items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-sm text-muted/70">
+                  <span key={s.href} className="flex items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm text-muted">
                     {s.label}
                     <span className="text-[10px] uppercase">{s.soon}</span>
                   </span>
@@ -55,8 +55,8 @@ export function AdminNav() {
                     href={s.href}
                     aria-current={isActive(s.href) ? 'page' : undefined}
                     className={clsx(
-                      'block whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium',
-                      isActive(s.href) ? 'bg-primary/10 text-primary' : 'hover:bg-surface',
+                      'block whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-medium lg:rounded-xl lg:text-sm',
+                      isActive(s.href) ? 'bg-primary text-primary-foreground' : 'bg-surface hover:bg-surface-2 lg:bg-transparent',
                     )}
                   >
                     {s.label}

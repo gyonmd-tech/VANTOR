@@ -50,3 +50,15 @@ export function formatQty(value: string | null | undefined): string {
   if (value === null || value === undefined) return '—';
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 }).format(Number(value));
 }
+
+/** Short Rupiah for KPI tiles: 10.540.313.400 → "Rp 10,5 M", 355.451.120 → "Rp 355 jt". */
+export function formatRupiahShort(value: string): string {
+  const n = Number(value);
+  const sign = n < 0 ? '-' : '';
+  const a = Math.abs(n);
+  const fmt = (v: number, d: number) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: d }).format(v);
+  if (a >= 1e12) return `${sign}Rp ${fmt(a / 1e12, 1)} T`;
+  if (a >= 1e9) return `${sign}Rp ${fmt(a / 1e9, 1)} M`;
+  if (a >= 1e6) return `${sign}Rp ${fmt(a / 1e6, a >= 1e8 ? 0 : 1)} jt`;
+  return formatRupiah(value);
+}

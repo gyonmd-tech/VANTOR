@@ -359,3 +359,19 @@ describe('invarian (spec: I2, I3)', () => {
     expect(negDc).toBe(0);
   });
 });
+
+describe('ringkasan dashboard (design system v1)', () => {
+  it('KPI, alur transfer, dan nilai hanya untuk yang berizin', async () => {
+    const res = await gh.agent.get('/api/v1/inventory/summary').query({ warehouseId: ids.st }).expect(200);
+    const s = res.body as { value?: string; flow: { requested: number; received: number; variance: number }; negative: number; reorderNeeded: number; topNegative: unknown[] };
+    expect(s.value).toBeDefined();
+    expect(s.flow.requested).toBeGreaterThanOrEqual(2); // request + cancelled push to the store
+    expect(s.flow.variance).toBe(1);
+    expect(s.negative).toBe(1); // NOB at the display rack
+    expect(s.reorderNeeded).toBe(1);
+    const store = await sh.agent.get('/api/v1/inventory/summary').expect(200);
+    expect(store.body.value).toBeUndefined();
+    expect((store.body.warehouses as { id: string }[]).map((w) => w.id)).toEqual([ids.st]);
+    await sh.agent.get('/api/v1/inventory/summary').query({ warehouseId: ids.dc }).expect(403);
+  });
+});

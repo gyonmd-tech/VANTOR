@@ -4,6 +4,11 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Ditambahkan
+- **Vantor Design System v1**: token warna (latar abu hangat, panel putih, aksi hitam, aksen kuning-limau, warna status lembut), tipografi Geist/Geist Mono, radius & spasi; komponen tombol, badge, pencarian, tabel, tab pil, kartu KPI, panel, avatar, keadaan kosong. Mockup: kanvas "Vantor Design System".
+- **Sidebar baru** (menu aktif hitam, modul "segera hadir", kartu antrean approval, kartu pengguna) dan menu pil di HP.
+- **Dashboard per peran** (`/dashboard`, halaman awal setelah login): tampilan gudang (KPI, alur transfer, transfer terbuka, ED dekat, perlu dipesan, rak terkunci, nilai per gudang), tampilan toko (barang sedang datang → terima), antrean approval. API `GET /inventory/summary`.
+
 ## [0.3.0] — 2026-11-10 — M2 Inventory
 
 ### Ditambahkan

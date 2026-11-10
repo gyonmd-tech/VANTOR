@@ -9,8 +9,8 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="space-y-1 text-center">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-lg font-bold text-primary-foreground">V</div>
-          <h1 className="text-xl font-semibold">Vantor ERP</h1>
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-lg font-semibold text-accent">V</div>
+          <h1 className="text-2xl font-normal tracking-tight">Vantor ERP</h1>
           <p className="text-sm text-muted">PT Sumber Makmur Distribusi</p>
         </div>
         <Suspense>
