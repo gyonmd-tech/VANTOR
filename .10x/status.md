@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M4 Accounting selesai — menunggu merge `feat/m4-accounting` & tag v0.5.0
+**Fase saat ini:** M4 Accounting selesai (v0.5.0) — berikutnya M5 Sales Grosir + AR (brainstorm)
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -82,4 +82,4 @@
 - [x] Desain disetujui ("Setuju, kerjakan") → spec `.10x/specs/2026-11-10-m4-accounting-design.md`, ADR-017/018 Accepted, keputusan PM/architect/staff/EM/senior
 - [x] Implementasi tugas 1–11 (API, web, seed, data dummy, replay dev: 98 event → 68 jurnal, selisih 0)
 - [x] Verifikasi: 173 unit · 72 integration · 8 E2E · 12 pytest · boundaries bersih — review `.10x/reviews/2026-11-10-m4-review.md`
-- [ ] Merge ke main + tag v0.5.0 (menunggu pemilik)
+- [x] Merge ke main + tag v0.5.0; CI hijau (run 42821090646)
