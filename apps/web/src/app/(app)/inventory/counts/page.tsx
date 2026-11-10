@@ -4,7 +4,8 @@ import { COUNT_STATUSES, P, type CountStatus, type CountSummaryDto } from '@vant
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
-import { Alert, Button, Field, Select } from '@/components/ui';
+import { Alert, Button, Field } from '@/components/ui';
+import { Dropdown } from '@/components/dropdown';
 import { Checkbox, DataTable, Modal, PageHeader, Pager, Textarea } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { useAction } from '@/features/admin/api';
@@ -30,14 +31,17 @@ export default function CountsPage() {
         actions={canManage ? <Button onClick={() => setCreating(true)}>+ Mulai opname</Button> : null}
       />
       <div className="flex flex-wrap gap-2">
-        <Select aria-label="Status" className="w-56" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="">Semua status</option>
-          {(Object.keys(COUNT_STATUSES) as CountStatus[]).map((s) => (
-            <option key={s} value={s}>
-              {COUNT_STATUSES[s]}
-            </option>
-          ))}
-        </Select>
+        <Dropdown
+          label="Status"
+          variant="filter"
+          prefix="Status"
+          value={status}
+          onChange={(v) => {
+            setStatus(v);
+            setPage(1);
+          }}
+          options={[{ value: '', label: 'Semua' }, ...(Object.keys(COUNT_STATUSES) as CountStatus[]).map((s) => ({ value: s, label: COUNT_STATUSES[s] }))]}
+        />
         <WarehouseSelect value={warehouseId} onChange={(v) => { setWarehouseId(v); setPage(1); }} />
       </div>
       {error ? <Alert>{error.message}</Alert> : null}

@@ -28,3 +28,12 @@
 | Purchasing | KPI stok + perlu dipesan | PO berjalan, GR (M3) |
 | Penjualan / Keuangan | KPI stok | SO, limit kredit, piutang (M4/M5) |
 | Kasir | Tautan cepat | Langsung ke POS (M7) |
+
+## Revisi 1 (2026-11-10) — dropdown, tanggal, sidebar bertingkat
+Masukan pemilik: dropdown belum didesain & lebarnya tidak konsisten, input tanggal belum didesain, sidebar kurang modern. Mockup artboard 05/06 disetujui ("Setuju, terapkan").
+- **Tema:** terang selalu (tidak ikut mode gelap OS); token gelap hanya lewat `<html data-theme="dark">`.
+- **Dropdown** (`components/dropdown.tsx`): combobox ARIA (tombol + listbox), menu melayang `position: fixed` (tidak terpotong modal), cari otomatis > 7 opsi, grup, deskripsi baris kedua, centang, keyboard. `variant="filter"` = pil yang mengikuti isi (160–280 px) dengan prefiks abu & hitam saat aktif; `variant="field"` = mengisi kolom form. `FormDropdown` untuk react-hook-form. `<select>` bawaan tidak dipakai lagi.
+- **Tanggal** (`components/date-picker.tsx`): `DateInput` (kalender Senin-awal, "10 Nov 2026", hari ini/besok/awal bulan depan) dan `DateRangeInput` (preset + Terapkan). Nilai tetap ISO `YYYY-MM-DD` (Jakarta).
+- **Popover** satu-satunya elemen berbayangan (`components/popover.tsx`).
+- **Sidebar bertingkat** (`features/shell/*`): modul punya sub-menu (Inventory, Administrasi dengan sub-grup), grup halaman aktif terbuka sendiri, sub-menu aktif putih + garis hitam, modul "segera hadir" bertag milestone putus-putus, cari menu Ctrl K, mode ringkas (ikon) dengan flyout, laci HP dengan ubin 2 kolom. Preferensi (ringkas, grup terbuka) per pengguna di localStorage. Tab di atas halaman Inventory/Administrasi dihapus.
+- **Pencarian di bar filter** memakai `SearchInput` pil.

@@ -12,7 +12,9 @@ import {
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useId, useState } from 'react';
-import { Alert, Button, Field, Input, Select } from '@/components/ui';
+import { Alert, Button, Field, Input } from '@/components/ui';
+import { Dropdown } from '@/components/dropdown';
+import { DateInput } from '@/components/date-picker';
 import { DataTable, Modal, Notice, PageHeader, Pager, Textarea } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { useAction } from '@/features/admin/api';
@@ -46,14 +48,17 @@ export function Adjustments() {
         actions={canCreate ? <Button onClick={() => setCreating(true)}>+ Penyesuaian</Button> : null}
       />
       <div className="flex flex-wrap gap-2">
-        <Select aria-label="Status" className="w-56" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="">Semua status</option>
-          {(Object.keys(ADJUSTMENT_STATUSES) as AdjustmentStatus[]).map((s) => (
-            <option key={s} value={s}>
-              {ADJUSTMENT_STATUSES[s]}
-            </option>
-          ))}
-        </Select>
+        <Dropdown
+          label="Status"
+          variant="filter"
+          prefix="Status"
+          value={status}
+          onChange={(v) => {
+            setStatus(v);
+            setPage(1);
+          }}
+          options={[{ value: '', label: 'Semua' }, ...(Object.keys(ADJUSTMENT_STATUSES) as AdjustmentStatus[]).map((s) => ({ value: s, label: ADJUSTMENT_STATUSES[s] }))]}
+        />
         <WarehouseSelect value={warehouseId} onChange={(v) => { setWarehouseId(v); setPage(1); }} />
       </div>
       {message ? <Notice>{message}</Notice> : null}
@@ -238,13 +243,12 @@ function AdjustmentForm({ onDone }: { onDone: (msg: string) => void }) {
           />
         </Field>
         <Field label="Alasan" htmlFor={`${uid}-r`}>
-          <Select id={`${uid}-r`} value={reason} onChange={(e) => setReason(e.target.value as AdjustmentReason)}>
-            {(Object.keys(ADJUSTMENT_REASONS) as AdjustmentReason[]).map((r) => (
-              <option key={r} value={r}>
-                {ADJUSTMENT_REASONS[r]}
-              </option>
-            ))}
-          </Select>
+          <Dropdown
+            id={`${uid}-r`}
+            value={reason}
+            onChange={(v) => setReason(v as AdjustmentReason)}
+            options={(Object.keys(ADJUSTMENT_REASONS) as AdjustmentReason[]).map((r) => ({ value: r, label: ADJUSTMENT_REASONS[r] }))}
+          />
         </Field>
       </div>
       {warehouseId ? (
@@ -265,25 +269,31 @@ function AdjustmentForm({ onDone }: { onDone: (msg: string) => void }) {
             </Button>
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            <Select aria-label={`Arah ${l.product.code}`} className="w-32" value={l.direction} onChange={(e) => update(l.key, { direction: e.target.value as '-' | '+' })}>
-              <option value="-">Kurangi</option>
-              <option value="+">Tambah</option>
-            </Select>
+            <Dropdown
+              label={`Arah ${l.product.code}`}
+              className="w-32"
+              value={l.direction}
+              onChange={(v) => update(l.key, { direction: v as '-' | '+' })}
+              options={[
+                { value: '-', label: 'Kurangi' },
+                { value: '+', label: 'Tambah' },
+              ]}
+            />
             <Input aria-label={`Qty ${l.product.code}`} inputMode="decimal" className="w-20 text-right tabular" value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} />
-            <Select aria-label={`Satuan ${l.product.code}`} className="w-24" value={l.uomCode} onChange={(e) => update(l.key, { uomCode: e.target.value })}>
-              {l.product.uoms.map((u) => (
-                <option key={u.uomCode} value={u.uomCode}>
-                  {u.uomCode}
-                </option>
-              ))}
-            </Select>
-            <Select aria-label={`Rak ${l.product.code}`} className="w-40" value={l.locationId} onChange={(e) => update(l.key, { locationId: e.target.value })}>
-              {racks.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.code}
-                </option>
-              ))}
-            </Select>
+            <Dropdown
+              label={`Satuan ${l.product.code}`}
+              className="w-28"
+              value={l.uomCode}
+              onChange={(v) => update(l.key, { uomCode: v })}
+              options={l.product.uoms.map((u) => ({ value: u.uomCode, label: u.uomCode, description: `${Number(u.factor)} ${l.product.baseUom}` }))}
+            />
+            <Dropdown
+              label={`Rak ${l.product.code}`}
+              className="w-40"
+              value={l.locationId}
+              onChange={(v) => update(l.key, { locationId: v })}
+              options={racks.map((r) => ({ value: r.id, label: r.code }))}
+            />
             {needsBatch(l.product) ? (
               <>
                 <Input aria-label={`Batch ${l.product.code}`} list={`${uid}-${l.key}-b`} placeholder="Batch" className="w-32" value={l.batchNo} onChange={(e) => update(l.key, { batchNo: e.target.value })} />
@@ -293,7 +303,9 @@ function AdjustmentForm({ onDone }: { onDone: (msg: string) => void }) {
                   ))}
                 </datalist>
                 {l.direction === '+' && !l.batches.some((b) => b.batchNo === l.batchNo.toUpperCase()) ? (
-                  <Input aria-label={`ED batch baru ${l.product.code}`} type="date" className="w-40" value={l.expiryDate} onChange={(e) => update(l.key, { expiryDate: e.target.value })} />
+                  <div className="w-44">
+                    <DateInput label={`ED batch baru ${l.product.code}`} placeholder="ED batch baru" value={l.expiryDate} onChange={(v) => update(l.key, { expiryDate: v })} clearable />
+                  </div>
                 ) : null}
               </>
             ) : null}

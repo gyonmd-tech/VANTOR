@@ -4,7 +4,8 @@ import { MOVEMENT_TYPES, type StockMovementDto } from '@vantor/contracts';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useId, useState } from 'react';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button } from '@/components/ui';
+import { DateRangeInput } from '@/components/date-picker';
 import { DataTable, PageHeader, Pager } from '@/components/kit';
 import { useStockCard } from '@/features/inventory/api';
 import { ProductPicker } from '@/features/inventory/product-picker';
@@ -45,20 +46,16 @@ export function StockCard() {
   return (
     <>
       <PageHeader title="Kartu stok" description="Semua pergerakan satu produk dengan saldo berjalan, dalam satuan dasar." />
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Produk" htmlFor={`${uid}-p`} hint={data ? `${data.product.code} — ${data.product.name}` : 'Scan atau cari produk'}>
-          <ProductPicker id={`${uid}-p`} onPick={(p) => setParams({ productId: p.id })} />
-        </Field>
-        <Field label="Gudang" htmlFor={`${uid}-w`}>
-          <WarehouseSelect id={`${uid}-w`} value={warehouseId} onChange={(v) => setParams({ warehouseId: v })} />
-        </Field>
-        <Field label="Dari tanggal" htmlFor={`${uid}-f`}>
-          <Input id={`${uid}-f`} type="date" value={from} onChange={(e) => setParams({ from: e.target.value })} />
-        </Field>
-        <Field label="Sampai tanggal" htmlFor={`${uid}-t`}>
-          <Input id={`${uid}-t`} type="date" value={to} onChange={(e) => setParams({ to: e.target.value })} />
-        </Field>
-      </Card>
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1 basis-72">
+          <label htmlFor={`${uid}-p`} className="sr-only">
+            Produk
+          </label>
+          <ProductPicker id={`${uid}-p`} placeholder="Scan atau cari produk…" onPick={(p) => setParams({ productId: p.id })} />
+        </div>
+        <WarehouseSelect value={warehouseId} onChange={(v) => setParams({ warehouseId: v })} />
+        <DateRangeInput value={{ from, to }} onChange={(r) => setParams({ from: r.from, to: r.to })} />
+      </div>
       {error ? <Alert>{error.message}</Alert> : null}
       {!productId ? (
         <p className="text-sm text-muted">Pilih produk untuk melihat kartu stoknya, atau klik nama produk di halaman Stok.</p>

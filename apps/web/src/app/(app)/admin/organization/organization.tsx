@@ -20,7 +20,8 @@ import {
 } from '@vantor/contracts';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
+import { FormDropdown } from '@/components/dropdown';
 import { Checkbox, DataTable, Modal, PageHeader } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { keys, useAction, useBranches, useLocations } from '@/features/admin/api';
@@ -148,13 +149,7 @@ function BranchForm({ branch, onDone }: { branch?: BranchDto; onDone: () => void
           <Input id={`${uid}-code`} {...form.register('code')} />
         </Field>
         <Field label="Jenis" htmlFor={`${uid}-kind`}>
-          <Select id={`${uid}-kind`} {...form.register('kind')}>
-            {BRANCH_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {KIND_LABEL[k]}
-              </option>
-            ))}
-          </Select>
+          <FormDropdown id={`${uid}-kind`} control={form.control} name="kind" options={BRANCH_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
         </Field>
       </div>
       <Field label="Nama" htmlFor={`${uid}-name`} error={e.name?.message}>
@@ -196,13 +191,7 @@ function WarehouseForm({ branches, branchId, warehouse, onDone }: { branches: Br
     <form onSubmit={submit} className="space-y-4" noValidate>
       {formError ? <Alert>{formError}</Alert> : null}
       <Field label="Cabang" htmlFor={`${uid}-branch`} error={e.branchId?.message}>
-        <Select id={`${uid}-branch`} {...form.register('branchId')}>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.code} — {b.name}
-            </option>
-          ))}
-        </Select>
+        <FormDropdown id={`${uid}-branch`} control={form.control} name="branchId" placeholder="Pilih cabang" options={branches.map((b) => ({ value: b.id, label: b.code, description: b.name }))} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Kode gudang" htmlFor={`${uid}-code`} error={e.code?.message}>
@@ -262,13 +251,7 @@ function Locations({ warehouse, canManage }: { warehouse: WarehouseDto; canManag
               <Input id={`${uid}-lname`} {...form.register('name')} />
             </Field>
             <Field label="Jenis" htmlFor={`${uid}-ltype`}>
-              <Select id={`${uid}-ltype`} {...form.register('type')}>
-                {USER_LOCATION_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {LOC_LABEL[t]}
-                  </option>
-                ))}
-              </Select>
+              <FormDropdown id={`${uid}-ltype`} control={form.control} name="type" options={USER_LOCATION_TYPES.map((t) => ({ value: t, label: LOC_LABEL[t] }))} />
             </Field>
           </div>
           <Button type="submit" disabled={form.formState.isSubmitting}>

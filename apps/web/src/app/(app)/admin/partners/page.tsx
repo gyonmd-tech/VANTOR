@@ -16,8 +16,9 @@ import {
 } from '@vantor/contracts';
 import { useId, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { Alert, Badge, Button, Field, Input, Select } from '@/components/ui';
-import { Checkbox, DataTable, Modal, PageHeader, Pager, Tabs, Textarea } from '@/components/kit';
+import { Alert, Badge, Button, Field, Input } from '@/components/ui';
+import { FormDropdown } from '@/components/dropdown';
+import { Checkbox, DataTable, Modal, PageHeader, Pager, Tabs, Textarea, SearchInput } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { useAction } from '@/features/admin/api';
 import { usePartners, usePriceLists } from '@/features/master/api';
@@ -56,7 +57,7 @@ export default function PartnersPage() {
           { key: 'supplier', label: 'Supplier' },
         ]}
       />
-      <Input aria-label="Cari mitra" placeholder="Cari kode, nama, atau telepon…" className="max-w-sm" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+      <SearchInput label="Cari mitra" placeholder="Cari kode, nama, atau telepon…" className="max-w-sm flex-1 basis-60" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
       {error ? <Alert>{error.message}</Alert> : null}
       <DataTable
         rows={data?.data}
@@ -194,23 +195,15 @@ function PartnerForm({ partner, readOnly, onSaved }: { partner: PartnerDto | nul
           <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2">
             <p className="text-sm font-medium sm:col-span-2">Profil pelanggan</p>
             <Field label="Kelas" htmlFor={`${uid}-class`}>
-              <Select id={`${uid}-class`} {...form.register('customer.customerClass')}>
-                {CUSTOMER_CLASSES.map((c) => (
-                  <option key={c} value={c}>
-                    {CUSTOMER_CLASS_LABELS[c]}
-                  </option>
-                ))}
-              </Select>
+              <FormDropdown id={`${uid}-class`} control={form.control} name="customer.customerClass" options={CUSTOMER_CLASSES.map((c) => ({ value: c, label: CUSTOMER_CLASS_LABELS[c] }))} />
             </Field>
             <Field label="Daftar harga" htmlFor={`${uid}-pl`}>
-              <Select id={`${uid}-pl`} {...form.register('customer.priceListId')}>
-                <option value="">Bawaan sesuai kelas</option>
-                {lists.data?.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.code} — {l.name}
-                  </option>
-                ))}
-              </Select>
+              <FormDropdown
+                id={`${uid}-pl`}
+                control={form.control}
+                name="customer.priceListId"
+                options={[{ value: '', label: 'Bawaan sesuai kelas' }, ...(lists.data ?? []).map((l) => ({ value: l.id, label: l.code, description: l.name }))]}
+              />
             </Field>
             <Field label="Limit kredit (Rp)" htmlFor={`${uid}-cl`} error={e.customer?.creditLimit?.message}>
               <Input id={`${uid}-cl`} inputMode="decimal" className="tabular text-right" {...form.register('customer.creditLimit')} />

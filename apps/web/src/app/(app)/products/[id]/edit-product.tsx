@@ -15,7 +15,8 @@ import {
 import { useParams } from 'next/navigation';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
+import { FormDropdown } from '@/components/dropdown';
 import { Checkbox, DataTable, Notice } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { useAction } from '@/features/admin/api';
@@ -184,13 +185,7 @@ function UnitsAndBarcodes({ product, canUpdate }: { product: ProductDto; canUpda
               <Input id={`${uid}-b`} inputMode="numeric" {...barcodeForm.register('code')} />
             </Field>
             <Field label="Untuk satuan" htmlFor={`${uid}-bu`}>
-              <Select id={`${uid}-bu`} {...barcodeForm.register('uomCode')}>
-                {product.uoms.map((u) => (
-                  <option key={u.id} value={u.uomCode}>
-                    {u.uomCode}
-                  </option>
-                ))}
-              </Select>
+              <FormDropdown id={`${uid}-bu`} control={barcodeForm.control} name="uomCode" options={product.uoms.map((u) => ({ value: u.uomCode, label: u.uomCode, description: u.isBase ? 'Satuan dasar' : `${Number(u.factorToBase)} ${product.baseUom}` }))} />
             </Field>
             <Button type="submit" variant="secondary" disabled={barcodeForm.formState.isSubmitting}>
               Tambah barcode

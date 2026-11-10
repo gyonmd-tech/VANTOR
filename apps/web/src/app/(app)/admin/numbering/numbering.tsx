@@ -10,7 +10,8 @@ import {
 } from '@vantor/contracts';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Alert, Button, Field, Input, Select } from '@/components/ui';
+import { Alert, Button, Field, Input } from '@/components/ui';
+import { FormDropdown } from '@/components/dropdown';
 import { DataTable, Modal, PageHeader } from '@/components/kit';
 import { keys, useAction, useFormats } from '@/features/admin/api';
 import { api } from '@/lib/api';
@@ -76,13 +77,7 @@ function FormatForm({ format, onDone }: { format: DocumentFormatDto; onDone: () 
         <Input id={`${uid}-pattern`} className="font-mono" {...form.register('pattern')} />
       </Field>
       <Field label="Nomor urut mulai lagi" htmlFor={`${uid}-reset`}>
-        <Select id={`${uid}-reset`} {...form.register('resetPeriod')}>
-          {RESET_PERIODS.map((r) => (
-            <option key={r} value={r}>
-              {RESET_LABEL[r]}
-            </option>
-          ))}
-        </Select>
+        <FormDropdown id={`${uid}-reset`} control={form.control} name="resetPeriod" options={RESET_PERIODS.map((r) => ({ value: r, label: RESET_LABEL[r] }))} />
       </Field>
       <Alert>Mengubah format tidak mengubah nomor dokumen yang sudah terbit. Pastikan format baru tetap unik per periode.</Alert>
       <Button type="submit" disabled={form.formState.isSubmitting}>

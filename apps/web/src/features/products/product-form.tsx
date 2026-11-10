@@ -13,54 +13,36 @@ import {
   type UpdateProductInput,
 } from '@vantor/contracts';
 import Link from 'next/link';
-import { useId, useState, type ComponentProps } from 'react';
-import { useForm } from 'react-hook-form';
-import { Alert, Button, Card, Field, Input, Select } from '@/components/ui';
+import { useId, useState } from 'react';
+import { useForm, type Control, type FieldValues, type Path } from 'react-hook-form';
+import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { FormDropdown } from '@/components/dropdown';
 import { Checkbox } from '@/components/kit';
 import { useCatalog } from '@/features/master/api';
 import { applyApiError } from '@/lib/form-errors';
 
-type SelectProps = ComponentProps<typeof Select>;
-
 /** Category & brand pickers shared by the create and edit forms. */
-function CatalogSelects({
-  uid,
-  category,
-  brand,
-  categoryError,
-}: {
-  uid: string;
-  category: SelectProps;
-  brand: SelectProps;
-  categoryError?: string;
-}) {
+function CatalogSelects<T extends FieldValues>({ uid, control, categoryError }: { uid: string; control: Control<T>; categoryError?: string }) {
   const categories = useCatalog('categories');
   const brands = useCatalog('brands');
   return (
     <>
       <Field label="Kategori" htmlFor={`${uid}-category`} error={categoryError}>
-        <Select id={`${uid}-category`} {...category}>
-          <option value="">Pilih kategori…</option>
-          {categories.data
-            ?.filter((c) => c.isActive)
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-        </Select>
+        <FormDropdown
+          id={`${uid}-category`}
+          control={control}
+          name={'categoryId' as Path<T>}
+          placeholder="Pilih kategori…"
+          options={(categories.data ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.name, description: c.code }))}
+        />
       </Field>
       <Field label="Merek (opsional)" htmlFor={`${uid}-brand`}>
-        <Select id={`${uid}-brand`} {...brand}>
-          <option value="">Tanpa merek</option>
-          {brands.data
-            ?.filter((b) => b.isActive)
-            .map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-        </Select>
+        <FormDropdown
+          id={`${uid}-brand`}
+          control={control}
+          name={'brandId' as Path<T>}
+          options={[{ value: '', label: 'Tanpa merek' }, ...(brands.data ?? []).filter((b) => b.isActive).map((b) => ({ value: b.id, label: b.name }))]}
+        />
       </Field>
     </>
   );
@@ -96,7 +78,7 @@ export function ProductCreateForm({ onSubmit }: { onSubmit: (values: CreateProdu
           <Field label="Nama produk" htmlFor={`${uid}-name`} error={e.name?.message}>
             <Input id={`${uid}-name`} {...form.register('name')} />
           </Field>
-          <CatalogSelects uid={uid} category={form.register('categoryId')} brand={form.register('brandId')} categoryError={e.categoryId?.message} />
+          <CatalogSelects uid={uid} control={form.control} categoryError={e.categoryId?.message} />
           <Field label="Satuan dasar" htmlFor={`${uid}-uom`} error={e.baseUom?.message} hint="Satuan terkecil; tidak bisa diubah setelah dibuat">
             <Input id={`${uid}-uom`} list={`${uid}-uoms`} {...form.register('baseUom')} />
             <datalist id={`${uid}-uoms`}>
@@ -163,7 +145,7 @@ export function ProductEditForm({ product, onSubmit }: { product: ProductDto; on
           <Field label="Nama produk" htmlFor={`${uid}-name`} error={e.name?.message}>
             <Input id={`${uid}-name`} {...form.register('name')} />
           </Field>
-          <CatalogSelects uid={uid} category={form.register('categoryId')} brand={form.register('brandId')} categoryError={e.categoryId?.message} />
+          <CatalogSelects uid={uid} control={form.control} categoryError={e.categoryId?.message} />
         </div>
         <div className="space-y-2">
           <Checkbox label="Lacak batch & tanggal kedaluwarsa" {...form.register('trackBatch')} />

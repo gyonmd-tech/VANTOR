@@ -4,7 +4,8 @@ import { P, type CountDto, type CountLineDto } from '@vantor/contracts';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useId, useState } from 'react';
-import { Alert, Button, Card, Field, Input, Select } from '@/components/ui';
+import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Dropdown } from '@/components/dropdown';
 import { Notice, PageHeader, StatCard } from '@/components/kit';
 import { useCan } from '@/features/auth/use-me';
 import { useAction } from '@/features/admin/api';
@@ -149,13 +150,7 @@ function ScanPanel({ c, busy, onSave }: { c: CountDto; busy: boolean; onSave: (e
     <Card className="space-y-3 p-4">
       <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
         <Field label="Rak" htmlFor={`${uid}-rack`}>
-          <Select id={`${uid}-rack`} className="h-11 text-base" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-            {c.locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.code}
-              </option>
-            ))}
-          </Select>
+          <Dropdown id={`${uid}-rack`} size="lg" value={locationId} onChange={setLocationId} options={c.locations.map((l) => ({ value: l.id, label: l.code }))} />
         </Field>
         <Field label="Scan / cari produk" htmlFor={`${uid}-scan`}>
           <ProductPicker id={`${uid}-scan`} autoFocus onPick={(p) => void pick(p)} />
@@ -184,28 +179,31 @@ function ScanPanel({ c, busy, onSave }: { c: CountDto; busy: boolean; onSave: (e
           </p>
           {needsBatch ? (
             <Field label="Batch" htmlFor={`${uid}-batch`}>
-              <Select id={`${uid}-batch`} className="h-11 text-base" value={batchId} onChange={(e) => setBatchId(e.target.value)}>
-                {batches.length === 0 ? <option value="">Tidak ada batch tercatat</option> : null}
-                {batches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.batchNo}
-                    {b.expiryDate ? ` · ED ${formatDate(`${b.expiryDate}T00:00:00+07:00`)}` : ''}
-                  </option>
-                ))}
-              </Select>
+              <Dropdown
+                id={`${uid}-batch`}
+                size="lg"
+                value={batchId}
+                onChange={setBatchId}
+                placeholder="Tidak ada batch tercatat"
+                options={batches.map((b) => ({
+                  value: b.id,
+                  label: b.batchNo,
+                  description: `${b.expiryDate ? `ED ${formatDate(`${b.expiryDate}T00:00:00+07:00`)}` : 'Tanpa ED'}${b.locationId === locationId ? ' · di rak ini' : ''}`,
+                }))}
+              />
             </Field>
           ) : null}
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Jumlah dihitung" htmlFor={`${uid}-qty`}>
               <Input id={`${uid}-qty`} autoFocus inputMode="decimal" className="h-11 w-32 text-right text-base tabular" value={qty} onChange={(e) => setQty(e.target.value)} />
             </Field>
-            <Select aria-label="Satuan hitung" className="h-11 w-24" value={uomCode} onChange={(e) => setUomCode(e.target.value)}>
-              {product.uoms.map((u) => (
-                <option key={u.uomCode} value={u.uomCode}>
-                  {u.uomCode}
-                </option>
-              ))}
-            </Select>
+            <Dropdown
+              label="Satuan hitung"
+              className="w-28"
+              value={uomCode}
+              onChange={setUomCode}
+              options={product.uoms.map((u) => ({ value: u.uomCode, label: u.uomCode, description: `${Number(u.factor)} ${product.baseUom}` }))}
+            />
             <Button type="submit" className="h-11" disabled={busy || (needsBatch && !batchId)}>
               Simpan hitungan
             </Button>

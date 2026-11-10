@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import type { AuditLogDto } from '@vantor/contracts';
-import { Alert, Badge, Input, Select } from '@/components/ui';
+import { Alert, Badge } from '@/components/ui';
+import { Dropdown } from '@/components/dropdown';
+import { DateRangeInput } from '@/components/date-picker';
 import { DataTable, Modal, PageHeader, Pager } from '@/components/kit';
 import { useAudit } from '@/features/admin/api';
 import { formatDateTime } from '@/lib/format';
@@ -25,24 +27,22 @@ export function AuditLog() {
     <>
       <PageHeader title="Audit log" description="Catatan permanen setiap perubahan penting. Tidak bisa diubah atau dihapus dari aplikasi." />
       <div className="flex flex-wrap gap-2">
-        <Select aria-label="Objek" className="w-48" value={filter.entity} onChange={(e) => set('entity', e.target.value)}>
-          <option value="">Semua objek</option>
-          {ENTITIES.map((x) => (
-            <option key={x} value={x}>
-              {x.replace('core.', '')}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Aksi" className="w-48" value={filter.action} onChange={(e) => set('action', e.target.value)}>
-          <option value="">Semua aksi</option>
-          {ACTIONS.map((x) => (
-            <option key={x} value={x}>
-              {x}
-            </option>
-          ))}
-        </Select>
-        <Input aria-label="Dari tanggal" type="date" className="w-40" value={filter.from} onChange={(e) => set('from', e.target.value)} />
-        <Input aria-label="Sampai tanggal" type="date" className="w-40" value={filter.to} onChange={(e) => set('to', e.target.value)} />
+        <Dropdown
+          label="Objek"
+          variant="filter"
+          prefix="Objek"
+          value={filter.entity}
+          onChange={(v) => set('entity', v)}
+          options={[{ value: '', label: 'Semua' }, ...ENTITIES.map((x) => ({ value: x, label: x.replace('core.', '') }))]}
+        />
+        <Dropdown label="Aksi" variant="filter" prefix="Aksi" value={filter.action} onChange={(v) => set('action', v)} options={[{ value: '', label: 'Semua' }, ...ACTIONS.map((x) => ({ value: x, label: x }))]} />
+        <DateRangeInput
+          value={{ from: filter.from, to: filter.to }}
+          onChange={(r) => {
+            setFilter({ ...filter, from: r.from, to: r.to });
+            setPage(1);
+          }}
+        />
       </div>
       {error ? <Alert>{error.message}</Alert> : null}
       <DataTable

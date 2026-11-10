@@ -35,7 +35,6 @@ test('Inventory: stok awal → kirim transfer → terima dengan selisih → kart
   });
   const whs = await call<{ id: string; code: string }[]>(page, 'GET', '/inventory/warehouses');
   const dc = whs.find((w) => w.code === 'GD-CKR')!;
-  const store = whs.find((w) => w.code === 'GD-BKS')!;
   await call(page, 'POST', `/warehouses/${dc.id}/locations`, { data: { code: rack, name: 'Rak E2E', type: 'STORAGE' } });
   const csv = `﻿gudang;rak;kode_produk;satuan;qty;batch;ed;harga_pokok\r\nGD-CKR;${rack};${code};PCS;50;;;1000`;
   const prev = await call<{ jobId: string; summary: { create: number } }>(page, 'POST', '/data-hub/imports', {
@@ -53,8 +52,10 @@ test('Inventory: stok awal → kirim transfer → terima dengan selisih → kart
   await page.goto('/inventory/transfers');
   await page.getByRole('button', { name: '+ Kirim stok' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Dari gudang').selectOption(dc.id);
-  await dialog.getByLabel('Ke gudang').selectOption(store.id);
+  await dialog.getByRole('combobox', { name: 'Dari gudang' }).click();
+  await dialog.getByRole('option', { name: /^GD-CKR/ }).click();
+  await dialog.getByRole('combobox', { name: 'Ke gudang' }).click();
+  await dialog.getByRole('option', { name: /^GD-BKS/ }).click();
   await dialog.getByLabel('Tambah barang').fill(code);
   await dialog.getByRole('button', { name: new RegExp(code) }).click();
   await dialog.getByLabel(`Qty ${code}`).fill('5');
@@ -85,7 +86,8 @@ test('Inventory: stok awal → kirim transfer → terima dengan selisih → kart
   await page.goto('/inventory/counts');
   await page.getByRole('button', { name: '+ Mulai opname' }).click();
   const countDialog = page.getByRole('dialog');
-  await countDialog.getByLabel('Gudang').selectOption(dc.id);
+  await countDialog.getByRole('combobox', { name: 'Gudang' }).click();
+  await countDialog.getByRole('option', { name: /^GD-CKR/ }).click();
   await countDialog.getByRole('checkbox', { name: rack }).check();
   await countDialog.getByRole('button', { name: 'Kunci rak & mulai hitung' }).click();
   await expect(page).toHaveURL(/\/inventory\/counts\/[0-9a-f-]{36}/, { timeout: 90_000 });
@@ -110,4 +112,25 @@ test('Inventory: stok awal → kirim transfer → terima dengan selisih → kart
   await page.screenshot({ path: info.outputPath('dashboard-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: info.outputPath('dashboard-mobile.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Buka menu' }).click();
+  await page.screenshot({ path: info.outputPath('drawer-mobile.png') });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // ── Design system revisi 1: dropdown, date range, multi-level sidebar ────────────────────
+  await page.goto(`/inventory/stock-card?productId=${product.id}`);
+  await page.getByRole('combobox', { name: 'Gudang' }).click();
+  await expect(page.getByRole('option', { name: /^GD-CKR/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('dropdown-open.png') });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Rentang tanggal' }).click();
+  await page.getByRole('button', { name: '7 hari terakhir' }).click();
+  await page.screenshot({ path: info.outputPath('daterange-open.png') });
+  await page.getByRole('button', { name: 'Terapkan' }).click();
+  await expect(page).toHaveURL(/from=\d{4}-\d{2}-\d{2}&to=/);
+  await expect(page.getByRole('group', { name: 'Inventory' }).getByRole('link', { name: 'Kartu stok' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Ciutkan sidebar' }).click();
+  await page.getByRole('link', { name: 'Inventory' }).hover();
+  await page.screenshot({ path: info.outputPath('sidebar-rail.png') });
+  await page.getByRole('button', { name: 'Lebarkan sidebar' }).click();
 });
