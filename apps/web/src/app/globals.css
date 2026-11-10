@@ -30,34 +30,38 @@
   --info-soft: #e4ecfb;
   --info-dot: #2f5bd3;
   --neutral-dot: #8c8a84;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f1011;
-    --surface: #1a1b1d;
-    --surface-2: #232427;
-    --foreground: #edede9;
-    --muted: #a6a59f;
-    --border: #2f3033;
-    --primary: #edede9;
-    --primary-foreground: #16181a;
-    --accent: #e6f15f;
-    --accent-foreground: #16181a;
-    --success: #7fd3a5;
-    --success-soft: #16301f;
-    --success-dot: #3fae74;
-    --warning: #f2c46d;
-    --warning-soft: #33260c;
-    --warning-dot: #d79a2b;
-    --danger: #f5a196;
-    --danger-soft: #3a1914;
-    --danger-dot: #e0604c;
-    --info: #9fb8f5;
-    --info-soft: #18213a;
-    --info-dot: #6a8ff0;
-    --neutral-dot: #7c7b76;
-  }
+/*
+ * Light is the design (canvas "Vantor Design System"); the OS dark setting does NOT switch it.
+ * Dark tokens apply only when explicitly chosen: <html data-theme="dark">.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0f1011;
+  --surface: #1a1b1d;
+  --surface-2: #232427;
+  --foreground: #edede9;
+  --muted: #a6a59f;
+  --border: #2f3033;
+  --primary: #edede9;
+  --primary-foreground: #16181a;
+  --accent: #e6f15f;
+  --accent-foreground: #16181a;
+  --success: #7fd3a5;
+  --success-soft: #16301f;
+  --success-dot: #3fae74;
+  --warning: #f2c46d;
+  --warning-soft: #33260c;
+  --warning-dot: #d79a2b;
+  --danger: #f5a196;
+  --danger-soft: #3a1914;
+  --danger-dot: #e0604c;
+  --info: #9fb8f5;
+  --info-soft: #18213a;
+  --info-dot: #6a8ff0;
+  --neutral-dot: #7c7b76;
 }
 
 @theme inline {
