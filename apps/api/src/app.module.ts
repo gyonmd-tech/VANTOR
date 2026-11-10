@@ -14,6 +14,7 @@ import { PricingModule } from './modules/core/pricing/pricing.module.js';
 import { PartnersModule } from './modules/core/partners/partners.module.js';
 import { DataHubModule } from './modules/core/datahub/datahub.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
+import { PurchasingModule } from './modules/purchasing/purchasing.module.js';
 import { HealthController } from './health.controller.js';
 
 const isDev = (process.env.NODE_ENV ?? 'development') === 'development';
@@ -45,6 +46,7 @@ const isDev = (process.env.NODE_ENV ?? 'development') === 'development';
     PartnersModule,
     DataHubModule,
     InventoryModule,
+    PurchasingModule,
   ],
   controllers: [HealthController],
 })

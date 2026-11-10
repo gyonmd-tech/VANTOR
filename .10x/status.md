@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M2 dirilis (v0.3.0) — berikutnya M3 Purchasing (brainstorm)
+**Fase saat ini:** M3 Purchasing selesai — menunggu merge (`feat/design-polish`, `feat/m3-purchasing`) & tag v0.4.0
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -52,3 +52,21 @@
 - [x] API (schema `inventory`, mesin stok, transfer, opname, penyesuaian, laporan, importer) + web + data dummy stok
 - [x] Verifikasi: 142 unit · 53 integration · 6 E2E · 7 pytest · review `.10x/reviews/2026-11-10-m2-review.md`
 - [x] Merge ke main + tag v0.3.0; CI hijau (run 42743748545)
+
+## Desain v1 + revisi 1 (2026-11-10)
+- [x] Design system v1, dashboard per peran — merge ke main (CI hijau, run 42752277568)
+- [x] Revisi 1 (tema terang, dropdown, tanggal, sidebar bertingkat, scrollbar) di `feat/design-polish` — belum di-merge; M3 dibangun di atasnya
+
+## M3 Purchasing — Phase 0 Brainstorming (mulai 2026-11-10)
+- Dasar: docs/modules/purchasing.md, alur procure-to-pay (foundation/04 §1), facade `InventoryFacade.receive`, approval PO di seed.
+- [x] Q1 (2026-11-10): **diskon bertingkat per baris + bonus barang** (bonus masuk stok dengan harga 0 → HPP rata-rata turun); diskon dokumen ditunda ke M4
+- [x] Q2 (2026-11-10): **PR opsional** — normal: saran "perlu dipesan" → PR (Kepala Gudang) → digabung jadi PO per supplier; Purchasing boleh PO langsung (asal baris tercatat)
+- [x] Q3 (2026-11-10): **GR ≤ sisa PO + toleransi lebih-kirim per supplier (default 0%)**; barang rusak ditolak di tempat **atau** masuk rak karantina → retur pembelian / penyesuaian
+- [x] Q4 (2026-11-10): **3-way match per baris** (selisih harga > 1% atau qty → approval Manajer Keuangan); satu tagihan boleh banyak GR/PO supplier yang sama; no. faktur pajak + PPN masukan terpisah (PKP → tidak masuk HPP); jatuh tempo dari termin supplier
+- [ ] Persetujuan desain M3
+
+## M3 Purchasing (2026-11-10)
+- [x] Brainstorm Q1 B · Q2 C · Q3 C · Q4 C, spec, ADR-015/016 (Accepted), rencana
+- [x] API + web + seed + data dummy `seed-purchasing`
+- [x] Verifikasi: 158 unit · 63 integration · 7 E2E · 9 pytest · boundaries bersih — review `.10x/reviews/2026-11-10-m3-review.md`
+- [ ] Merge ke main + tag v0.4.0 (menunggu pemilik)

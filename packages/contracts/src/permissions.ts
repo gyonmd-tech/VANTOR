@@ -22,7 +22,22 @@ export const P = {
   count: { manage: 'inventory.count.manage' },
   adjustment: { create: 'inventory.adjustment.create' },
   reorder: { manage: 'inventory.reorder.manage' },
+  purchaseRequest: { create: 'purchasing.request.create' },
+  purchaseOrder: { view: 'purchasing.order.view', manage: 'purchasing.order.manage' },
+  goodsReceipt: { create: 'purchasing.receipt.create' },
+  purchaseReturn: { manage: 'purchasing.return.manage' },
+  supplierInvoice: { manage: 'purchasing.invoice.manage' },
 } as const;
+
+/** Permissions that grant entry to the Purchasing area (any one of them). */
+export const PURCHASING_AREA_PERMISSIONS = [
+  P.purchaseRequest.create,
+  P.purchaseOrder.view,
+  P.purchaseOrder.manage,
+  P.goodsReceipt.create,
+  P.purchaseReturn.manage,
+  P.supplierInvoice.manage,
+] as const;
 
 /** Permissions that grant entry to the Inventory area (any one of them). */
 export const INVENTORY_AREA_PERMISSIONS = [
@@ -73,4 +88,9 @@ export const PERMISSION_GROUPS: { module: string; label: string }[] = [
   { module: 'inventory.count', label: 'Stock opname' },
   { module: 'inventory.adjustment', label: 'Penyesuaian stok' },
   { module: 'inventory.reorder', label: 'Titik pesan ulang' },
+  { module: 'purchasing.request', label: 'Permintaan pembelian' },
+  { module: 'purchasing.order', label: 'Purchase order' },
+  { module: 'purchasing.receipt', label: 'Penerimaan barang' },
+  { module: 'purchasing.return', label: 'Retur pembelian' },
+  { module: 'purchasing.invoice', label: 'Tagihan supplier' },
 ];

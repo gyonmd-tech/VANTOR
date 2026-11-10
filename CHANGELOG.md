@@ -4,6 +4,18 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-11-10 — M3 Purchasing
+
+### Ditambahkan
+- Menu **Pembelian**: Permintaan (PR), Purchase order, Penerimaan barang, Retur pembelian, Tagihan supplier, PO outstanding; ringkasan pembelian di dashboard.
+- **PR opsional**: Kepala Gudang meminta dari daftar "perlu dipesan" → Purchasing menggabungkan banyak PR menjadi PO per supplier (harga beli terakhir terisi otomatis); PO langsung juga bisa.
+- **PO**: diskon bertingkat sampai 3 (10 + 5 + 2), barang bonus, PPN termasuk/belum termasuk, approval Manajer Operasional (+ Direktur ≥ Rp 50 jt), cetak PO, tutup sisa dengan alasan, batalkan.
+- **Penerimaan barang di HP**: sebagian/penuh, toleransi lebih-kirim per supplier (default 0%), batch & ED, barang rusak ditolak atau masuk **rak karantina**; bonus masuk stok dengan harga 0 (menurunkan rata-rata).
+- **Retur pembelian** dari GR (stok keluar tepat dari batch & rak asal).
+- **Tagihan supplier** dengan **3-way match** per baris (selisih harga > 1% atau qty → approval Manajer Keuangan), satu tagihan untuk banyak GR, No. faktur pajak & PPN masukan terpisah, jatuh tempo dari termin supplier.
+- Data Hub supplier: kolom `toleransi_lebih_kirim`. Data dummy `uv run seed-purchasing`: 18 PO di semua status, GR, dan tagihan (3 menunggu approval).
+- Seed: izin pembelian per peran, approval PI, user demo `staf.purchasing` & `manajer.keuangan`.
+
 ### Ditambahkan
 - **Vantor Design System v1**: token warna (latar abu hangat, panel putih, aksi hitam, aksen kuning-limau, warna status lembut), tipografi Geist/Geist Mono, radius & spasi; komponen tombol, badge, pencarian, tabel, tab pil, kartu KPI, panel, avatar, keadaan kosong. Mockup: kanvas "Vantor Design System".
 - **Sidebar baru** (menu aktif hitam, modul "segera hadir", kartu antrean approval, kartu pengguna) dan menu pil di HP.

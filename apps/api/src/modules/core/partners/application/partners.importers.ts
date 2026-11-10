@@ -26,6 +26,7 @@ function comparable(p: PartnerDto) {
     termin_pelanggan_hari: p.customer?.paymentTermDays ?? null,
     termin_supplier_hari: p.supplier?.paymentTermDays ?? null,
     lead_time_hari: p.supplier?.leadTimeDays ?? null,
+    toleransi_lebih_kirim: p.supplier ? Number(p.supplier.overReceiptPct) : null,
   };
 }
 
@@ -53,6 +54,7 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
     { key: 'termin_pelanggan_hari', header: 'termin_pelanggan_hari', required: false, example: '14' },
     { key: 'termin_supplier_hari', header: 'termin_supplier_hari', required: false, example: '' },
     { key: 'lead_time_hari', header: 'lead_time_hari', required: false, example: '' },
+    { key: 'toleransi_lebih_kirim', header: 'toleransi_lebih_kirim', required: false, example: '', note: 'Supplier: % lebih-kirim yang diterima (0–10), kosong = 0' },
     { key: 'catatan', header: 'catatan', required: false, example: '' },
     { key: 'aktif', header: 'aktif', required: false, example: 'ya', note: 'kosong = ya' },
   ];
@@ -103,6 +105,7 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
           ? {
               paymentTermDays: c.take(parseInt(v.termin_supplier_hari, 'termin_supplier_hari', { max: 180, fallback: 30 })) ?? 30,
               leadTimeDays: c.take(parseInt(v.lead_time_hari, 'lead_time_hari', { max: 90, fallback: 3 })) ?? 3,
+              overReceiptPct: c.take(parseDecimal(v.toleransi_lebih_kirim, 'toleransi_lebih_kirim', 2, { min: 0 })) ?? '0',
             }
           : null,
       };
@@ -164,6 +167,7 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
       termin_pelanggan_hari: p.customer ? String(p.customer.paymentTermDays) : '',
       termin_supplier_hari: p.supplier ? String(p.supplier.paymentTermDays) : '',
       lead_time_hari: p.supplier ? String(p.supplier.leadTimeDays) : '',
+      toleransi_lebih_kirim: p.supplier ? String(Number(p.supplier.overReceiptPct)) : '',
       catatan: p.notes ?? '',
       aktif: p.isActive ? 'ya' : 'tidak',
     }));

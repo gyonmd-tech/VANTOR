@@ -35,6 +35,12 @@ export const customerProfileSchema = z.object({
 export const supplierProfileSchema = z.object({
   paymentTermDays: z.coerce.number().int().min(0).max(180).default(30),
   leadTimeDays: z.coerce.number().int().min(0).max(90).default(3),
+  /** ADR-016: accepted over-delivery per GR line, in % (0–10). */
+  overReceiptPct: z
+    .union([z.string(), z.number()])
+    .optional()
+    .transform((v) => (v === undefined || v === '' ? '0' : String(v).trim()))
+    .refine((v) => /^\d{1,2}(\.\d{1,2})?$/.test(v) && Number(v) <= 10, 'Toleransi 0–10%'),
 });
 
 export const partnerInputSchema = z
@@ -113,6 +119,6 @@ export type PartnerDto = {
     creditLimit: string;
     paymentTermDays: number;
   } | null;
-  supplier: { paymentTermDays: number; leadTimeDays: number } | null;
+  supplier: { paymentTermDays: number; leadTimeDays: number; overReceiptPct: string } | null;
   addresses: AddressDto[];
 };

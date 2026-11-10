@@ -29,6 +29,15 @@ export const INVENTORY_PAGES: NavLeaf[] = [
   { href: '/inventory/reorder', label: 'Titik pesan ulang', perm: P.stock.view },
 ];
 
+export const PURCHASING_PAGES: NavLeaf[] = [
+  { href: '/purchasing/requests', label: 'Permintaan (PR)', perm: P.purchaseOrder.view },
+  { href: '/purchasing/orders', label: 'Purchase order', perm: P.purchaseOrder.view },
+  { href: '/purchasing/receipts', label: 'Penerimaan barang', perm: P.purchaseOrder.view },
+  { href: '/purchasing/returns', label: 'Retur pembelian', perm: P.purchaseOrder.view },
+  { href: '/purchasing/invoices', label: 'Tagihan supplier', perm: P.purchaseOrder.view },
+  { href: '/purchasing/outstanding', label: 'PO outstanding', perm: P.purchaseOrder.view },
+];
+
 /** Administrasi pages (spec M1a/M1b), with the caption of their sub-group. */
 export const ADMIN_PAGES: NavLeaf[] = [
   { href: '/admin', label: 'Ringkasan', perm: P.system.view, exact: true, caption: 'Umum' },
@@ -61,6 +70,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
   const pending = hydrated ? (count.data?.pending ?? 0) : 0;
   const inventory = INVENTORY_PAGES.filter(can);
   const admin = ADMIN_PAGES.filter(can);
+  const purchasing = PURCHASING_PAGES.filter(can);
 
   const sections: NavSection[] = [
     {
@@ -74,7 +84,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
       items: [
         ...(perms.has(P.product.view) ? [{ key: 'products', label: 'Produk', icon: 'tag' as const, href: '/products' }] : []),
         ...(inventory.length ? [{ key: 'inventory', label: 'Inventory', icon: 'box' as const, children: inventory }] : []),
-        { key: 'purchasing', label: 'Purchasing', icon: 'cart', soon: 'M3' },
+        ...(purchasing.length ? [{ key: 'purchasing', label: 'Purchasing', icon: 'cart' as const, children: purchasing }] : []),
         { key: 'accounting', label: 'Accounting', icon: 'calc', soon: 'M4' },
         { key: 'sales', label: 'Sales Grosir', icon: 'store', soon: 'M5' },
         { key: 'distribution', label: 'Distribusi', icon: 'truck', soon: 'M6' },

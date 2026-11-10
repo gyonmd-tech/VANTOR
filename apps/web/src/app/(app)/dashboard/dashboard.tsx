@@ -9,6 +9,7 @@ import { IconAlert, IconBox, IconCart, IconClipboard, IconLock, IconPlus, IconSl
 import { useApprovalCount, useApprovals } from '@/features/admin/api';
 import { useHydrated, useMe } from '@/features/auth/use-me';
 import { useInventorySummary } from '@/features/dashboard/api';
+import { usePurchasingSummary } from '@/features/purchasing/api';
 import { roleLabel } from '@/features/dashboard/roles';
 import { StatusBadge, WarehouseSelect } from '@/features/inventory/ui';
 import { formatQty, formatRupiah, formatRupiahShort, timeAgo } from '@/lib/format';
@@ -70,6 +71,8 @@ export function Dashboard() {
       ) : hasStock ? (
         <p className="px-1 text-sm text-muted">Memuat ringkasan…</p>
       ) : null}
+
+      {perms.has(P.purchaseOrder.view) ? <PurchasingStrip /> : null}
 
       <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {hasStock && s ? <OpenTransfers s={s} /> : null}
@@ -367,5 +370,34 @@ function QuickLinks() {
         ))}
       </div>
     </Panel>
+  );
+}
+
+/** Purchasing at a glance (M3) for everyone who may see POs. */
+function PurchasingStrip() {
+  const { data: s } = usePurchasingSummary(true);
+  if (!s) return null;
+  return (
+    <Panel title="Pembelian" subtitle="PO, penerimaan, dan tagihan supplier" href="/purchasing/orders" hrefLabel="Purchase order">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
+        <MiniStat label="PR menunggu di-PO" value={s.submittedRequests} href="/purchasing/requests" />
+        <MiniStat label="PO menunggu approval" value={s.pendingApproval} href="/purchasing/orders" warn={s.pendingApproval > 0} />
+        <MiniStat label="PO terbuka" value={s.openOrders} hint={formatRupiahShort(s.openValue)} href="/purchasing/outstanding" />
+        <MiniStat label="PO terlambat" value={s.lateOrders} href="/purchasing/outstanding" danger={s.lateOrders > 0} />
+        <MiniStat label="Tagihan jatuh tempo ≤ 7 hari" value={s.invoicesDue7} hint={formatRupiahShort(s.invoicesDue7Value)} href="/purchasing/invoices" warn={s.invoicesDue7 > 0} />
+      </div>
+    </Panel>
+  );
+}
+
+function MiniStat({ label, value, hint, href, warn, danger }: { label: string; value: number; hint?: string; href: string; warn?: boolean; danger?: boolean }) {
+  return (
+    <Link href={href} className="flex flex-col justify-between gap-3 rounded-card bg-surface-2 p-3.5 hover:brightness-[0.98]">
+      <span className="text-[13px] text-muted">{label}</span>
+      <span className="flex items-baseline justify-between gap-2">
+        <span className={`text-[28px] leading-none font-light tabular ${danger ? 'text-danger' : warn ? 'text-warning' : ''}`}>{value}</span>
+        {hint ? <span className="text-xs text-muted">{hint}</span> : null}
+      </span>
+    </Link>
   );
 }
