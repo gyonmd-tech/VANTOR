@@ -54,7 +54,7 @@ function useSaved(): Saved[] {
 const clock = () => Date.now();
 const firstName = (n: string) => n.split(/\s+/)[0] ?? n;
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-const inputCls = 'h-12 w-full rounded-xl border border-[#DEDCD6] bg-white px-3.5 text-[15px] outline-none placeholder:text-[#9A9892] focus:border-[#16181A] aria-[invalid=true]:border-[#B4372F] disabled:bg-[#F4F3EF]';
+const inputCls = 'h-12 w-full rounded-xl border border-[#D9DCE4] bg-white px-3.5 text-[15px] outline-none placeholder:text-[#9097A6] focus:border-[#0F141B] aria-[invalid=true]:border-[#D93A3A] disabled:bg-[#ECEEF3]';
 
 function EyeIcon({ off }: { off: boolean }) {
   return (
@@ -173,7 +173,7 @@ export function LoginForm() {
         <div className={`flex flex-col gap-[18px] px-6 pb-7 sm:px-8 ${account ? 'pt-3' : 'pt-9'}`}>
           <div className="flex flex-col gap-1.5 text-center">
             <h1 className="text-[26px] font-medium tracking-[-0.01em]">{account ? `Halo lagi, ${firstName(account.fullName)}` : 'Selamat datang kembali'}</h1>
-            <p className="text-sm text-[#5E5D59]">
+            <p className="text-sm text-[#5B6270]">
               {account ? (
                 <>
                   <span className="font-mono">{account.username}</span> · {account.role}
@@ -184,14 +184,14 @@ export function LoginForm() {
             </p>
           </div>
 
-          {params.get('next') && !error ? <p className="rounded-xl bg-[#F4F3EF] px-3.5 py-2.5 text-[13px] text-[#3F3E3A]">Masuk dulu untuk melanjutkan ke halaman yang tadi dibuka.</p> : null}
+          {params.get('next') && !error ? <p className="rounded-xl bg-[#ECEEF3] px-3.5 py-2.5 text-[13px] text-[#3A414D]">Masuk dulu untuk melanjutkan ke halaman yang tadi dibuka.</p> : null}
 
           <div className={account ? 'sr-only' : 'flex flex-col gap-1.5'}>
             <label htmlFor={`${uid}-u`} className="text-[13px] font-medium">
               Username
             </label>
             <input id={`${uid}-u`} autoComplete="username" placeholder="mis. siti.rahma" autoFocus={!account} readOnly={!!account} tabIndex={account ? -1 : undefined} disabled={locked} aria-invalid={!!errors.username} className={inputCls} {...register('username')} />
-            {errors.username ? <span className="text-xs text-[#B4372F]">{errors.username.message}</span> : null}
+            {errors.username ? <span className="text-xs text-[#D93A3A]">{errors.username.message}</span> : null}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -200,16 +200,16 @@ export function LoginForm() {
             </label>
             <span className="relative flex">
               <input id={`${uid}-p`} type={showPw ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" autoFocus={!!account} disabled={locked} aria-invalid={!!errors.password || (!!error && !locked)} className={`${inputCls} pr-12`} {...register('password')} />
-              <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} aria-pressed={showPw} className="absolute top-1 right-1 inline-flex h-10 w-10 items-center justify-center rounded-[10px] text-[#5E5D59] hover:bg-[#F4F3EF]">
+              <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} aria-pressed={showPw} className="absolute top-1 right-1 inline-flex h-10 w-10 items-center justify-center rounded-[10px] text-[#5B6270] hover:bg-[#ECEEF3]">
                 <EyeIcon off={showPw} />
               </button>
             </span>
-            {errors.password ? <span className="text-xs text-[#B4372F]">{errors.password.message}</span> : null}
+            {errors.password ? <span className="text-xs text-[#D93A3A]">{errors.password.message}</span> : null}
           </div>
 
           <div className="flex items-center justify-between gap-3 text-[13px]">
-            <label className="inline-flex items-center gap-2 text-[#3F3E3A]">
-              <input type="checkbox" checked={rememberOn} onChange={(e) => setRemember(e.target.checked)} className="h-[18px] w-[18px] accent-[#16181A]" />
+            <label className="inline-flex items-center gap-2 text-[#3A414D]">
+              <input type="checkbox" checked={rememberOn} onChange={(e) => setRemember(e.target.checked)} className="h-[18px] w-[18px] accent-[#0F141B]" />
               Ingat perangkat ini
             </label>
             <button type="button" onClick={() => setForgot((v) => !v)} aria-expanded={forgot} className="font-medium hover:underline">
@@ -218,26 +218,26 @@ export function LoginForm() {
           </div>
 
           {forgot ? (
-            <div className="rounded-2xl bg-[#F4F3EF] p-4 text-[13px] leading-relaxed text-[#3F3E3A]">
-              <strong className="mb-1 block font-medium text-[#16181A]">Kata sandi direset oleh Admin IT</strong>
+            <div className="rounded-2xl bg-[#ECEEF3] p-4 text-[13px] leading-relaxed text-[#3A414D]">
+              <strong className="mb-1 block font-medium text-[#0F141B]">Kata sandi direset oleh Admin IT</strong>
               Hubungi Admin IT kantor pusat. Anda akan menerima kata sandi sementara — segera ganti di menu Profil saya › Keamanan setelah masuk.
             </div>
           ) : null}
 
           {locked ? (
-            <div role="alert" className="flex flex-col items-center gap-1 rounded-2xl bg-[#FBEDEA] px-4 py-4 text-center text-[#8F2C25]">
+            <div role="alert" className="flex flex-col items-center gap-1 rounded-2xl bg-[#FCE6E6] px-4 py-4 text-center text-[#A82626]">
               <p className="text-[13px]">Terlalu banyak percobaan. Coba lagi dalam</p>
               <p className="font-mono text-[28px] font-medium tabular-nums" aria-live="off">
                 {mmss(secondsLeft)}
               </p>
             </div>
           ) : error ? (
-            <p role="alert" className="rounded-xl bg-[#FBEDEA] px-3.5 py-3 text-[13px] text-[#8F2C25]">
+            <p role="alert" className="rounded-xl bg-[#FCE6E6] px-3.5 py-3 text-[13px] text-[#A82626]">
               {error}
             </p>
           ) : null}
 
-          <button type="submit" disabled={isSubmitting || locked} aria-busy={isSubmitting} className="inline-flex h-[50px] items-center justify-center gap-2 rounded-full bg-[#16181A] text-[15px] font-medium text-white hover:opacity-90 disabled:opacity-50">
+          <button type="submit" disabled={isSubmitting || locked} aria-busy={isSubmitting} className="inline-flex h-[50px] items-center justify-center gap-2 rounded-full bg-[#0F141B] text-[15px] font-medium text-white hover:opacity-90 disabled:opacity-50">
             {isSubmitting ? (
               <>
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
@@ -255,8 +255,8 @@ export function LoginForm() {
               </button>
             </div>
           ) : (
-            <p className="text-center text-[13px] text-[#5E5D59]">
-              Belum punya akun? Akun dibuat oleh <strong className="font-medium text-[#16181A]">Admin IT</strong>.
+            <p className="text-center text-[13px] text-[#5B6270]">
+              Belum punya akun? Akun dibuat oleh <strong className="font-medium text-[#0F141B]">Admin IT</strong>.
             </p>
           )}
         </div>
@@ -264,14 +264,14 @@ export function LoginForm() {
 
       {others.length > 0 || (!account && saved.length > 0) ? (
         <section aria-label="Akun di perangkat ini" className="flex w-full max-w-[420px] flex-col gap-2 rounded-[24px] bg-white/70 p-3 backdrop-blur">
-          <p className="px-2 pt-1 text-xs text-[#5E5D59]">{account ? 'Akun lain di perangkat ini' : 'Akun di perangkat ini'}</p>
+          <p className="px-2 pt-1 text-xs text-[#5B6270]">{account ? 'Akun lain di perangkat ini' : 'Akun di perangkat ini'}</p>
           {(account ? others : saved).map((a) => (
             <div key={a.username} className="flex items-center gap-1 rounded-2xl hover:bg-white">
               <button type="button" onClick={() => switchTo(a.username)} className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left">
                 <UserAvatar name={a.fullName} color={a.color} size={40} decorative />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">{a.fullName}</span>
-                  <span className="block truncate text-xs text-[#5E5D59]">{a.role}</span>
+                  <span className="block truncate text-xs text-[#5B6270]">{a.role}</span>
                 </span>
               </button>
               <button
@@ -282,7 +282,7 @@ export function LoginForm() {
                   write(saved.filter((x) => x.username !== a.username));
                   if (chosen === a.username) setChosen(undefined);
                 }}
-                className="mr-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#5E5D59] hover:bg-[#F4F3EF]"
+                className="mr-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#5B6270] hover:bg-[#ECEEF3]"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
@@ -293,8 +293,8 @@ export function LoginForm() {
         </section>
       ) : null}
 
-      <p className="inline-flex items-center gap-2 text-xs text-[#3F3E3A]">
-        <span className={`h-[7px] w-[7px] rounded-full ${health.isError ? 'bg-[#B4372F]' : health.isSuccess ? 'bg-[#2C7A4B]' : 'bg-[#8A8983]'}`} aria-hidden="true" />
+      <p className="inline-flex items-center gap-2 text-xs text-[#3A414D]">
+        <span className={`h-[7px] w-[7px] rounded-full ${health.isError ? 'bg-[#D93A3A]' : health.isSuccess ? 'bg-[#1A8147]' : 'bg-[#9097A6]'}`} aria-hidden="true" />
         {health.isError ? 'Server tidak terjangkau — periksa koneksi' : health.isSuccess ? 'Server normal · koneksi aman' : 'Memeriksa server…'}
       </p>
     </>

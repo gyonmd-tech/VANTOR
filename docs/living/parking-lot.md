@@ -32,5 +32,5 @@ Ide ditinjau saat review milestone: dijadwalkan ke milestone tertentu, tetap di 
 | 2026-11-11 | Bundling promo lintas produk | pricing | 1 | 2 | M7 |
 | 2026-11-11 | Lepas otomatis reservasi SO yang lama tidak dikirim | sales | 2 | 1 | M6 |
 | 2026-11-11 | Modul Karyawan/HRD: papan kartu profil karyawan aktif bergaya pipeline (pakai identitas profil) | hr | 2 | 3 | Setelah M8 |
-| 2026-11-11 | Terapkan palet & tipografi brand kit (lime #A3D30F, Inter + JetBrains Mono) ke token UI — sekarang hanya logo yang diganti | web | 2 | 2 | Setelah disetujui |
+| 2026-11-11 | Tipografi brand kit (Inter + JetBrains Mono) & radius kecil 6–12 px — palet sudah diterapkan | web | 1 | 2 | Setelah disetujui |
 | 2026-11-11 | Permintaan reset kata sandi dari halaman masuk ke Admin IT (notifikasi) | core | 1 | 2 | Saat modul notifikasi |

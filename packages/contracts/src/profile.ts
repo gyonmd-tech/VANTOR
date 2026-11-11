@@ -5,13 +5,13 @@ import { z } from 'zod';
 export const MOTIFS = { RAK: 'Rak', JALUR: 'Jalur', KONTUR: 'Kontur', TITIK: 'Titik', KEMASAN: 'Kemasan', GELOMBANG: 'Gelombang' } as const;
 export type Motif = keyof typeof MOTIFS;
 export const IDENTITY_COLORS = {
-  LIMAU: { label: 'Limau', base: '#E6F15F', ink: '#16181A', line: '#16181A' },
+  LIMAU: { label: 'Limau', base: '#D4EE6A', ink: '#0F141B', line: '#0F141B' },
   LANGIT: { label: 'Langit', base: '#CFE0F6', ink: '#1D3E94', line: '#2F5BD3' },
   PASIR: { label: 'Pasir', base: '#F1E3CB', ink: '#6B3F17', line: '#9A5A22' },
   BATA: { label: 'Bata', base: '#F4D6C9', ink: '#7C2E14', line: '#A8401F' },
   DAUN: { label: 'Daun', base: '#D2EBD9', ink: '#1F5A37', line: '#2C7A4B' },
   LILA: { label: 'Lila', base: '#E2DBF4', ink: '#4A3289', line: '#6447B5' },
-  MALAM: { label: 'Malam', base: '#16181A', ink: '#16181A', line: '#E6F15F' },
+  MALAM: { label: 'Malam', base: '#0F141B', ink: '#0F141B', line: '#A3D30F' },
 } as const;
 export type IdentityColor = keyof typeof IDENTITY_COLORS;
 export const WORK_STATUSES = { ON_DUTY: 'Bertugas', BREAK: 'Istirahat', LEAVE: 'Cuti' } as const;
