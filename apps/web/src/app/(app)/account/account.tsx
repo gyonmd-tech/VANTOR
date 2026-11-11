@@ -56,7 +56,7 @@ export function Account() {
       <section aria-label="Kartu profil" className="overflow-hidden rounded-panel bg-surface">
         <div className="relative">
           <UserBanner motif={c.motif} color={c.color} photoUrl={c.bannerUrl} className="h-[148px] sm:h-[220px]" />
-          <button type="button" onClick={() => setEditing('look')} className="absolute top-3 right-3 inline-flex h-10 items-center gap-2 rounded-full bg-white/90 px-4 text-[13px] font-medium text-[#16181A] hover:bg-white">
+          <button type="button" onClick={() => setEditing('look')} className="absolute top-3 right-3 inline-flex h-10 items-center gap-2 rounded-full bg-white/90 px-4 text-[13px] font-medium text-[#0F141B] hover:bg-white">
             Ubah tampilan
           </button>
         </div>
@@ -247,7 +247,7 @@ function Notifications({ p }: { p: MyProfileDto }) {
       {(Object.keys(NOTIFY_KEYS) as NotifyKey[]).map((k, i, arr) => (
         <div key={k} className={`flex items-center justify-between gap-3 py-2.5 ${i < arr.length - 1 ? 'border-b border-border' : ''}`}>
           <span className="text-sm">{NOTIFY_KEYS[k]}</span>
-          <button type="button" role="switch" aria-checked={p.notify[k]} aria-label={NOTIFY_KEYS[k]} onClick={() => void toggle(k)} className={`inline-flex h-[26px] w-11 shrink-0 rounded-full p-[3px] ${p.notify[k] ? 'justify-end bg-primary' : 'justify-start bg-[#D9D8D3]'}`}>
+          <button type="button" role="switch" aria-checked={p.notify[k]} aria-label={NOTIFY_KEYS[k]} onClick={() => void toggle(k)} className={`inline-flex h-[26px] w-11 shrink-0 rounded-full p-[3px] ${p.notify[k] ? 'justify-end bg-primary' : 'justify-start bg-[#C9CED9]'}`}>
             <span className={`h-5 w-5 rounded-full ${p.notify[k] ? 'bg-accent' : 'bg-white'}`} />
           </button>
         </div>
@@ -388,7 +388,7 @@ function LookEditor({ p, onDone }: { p: MyProfileDto; onDone: (m: string) => voi
         <p className="text-[13px] text-muted">Warna</p>
         <div className="flex flex-wrap gap-3">
           {colors.map((k) => (
-            <button key={k} type="button" aria-label={IDENTITY_COLORS[k].label} aria-pressed={color === k} title={IDENTITY_COLORS[k].label} onClick={() => setColor(k)} className="h-10 w-10 rounded-full" style={{ background: IDENTITY_COLORS[k].base, boxShadow: color === k ? '0 0 0 3px var(--surface), 0 0 0 5px #16181A' : 'inset 0 0 0 1px rgba(0,0,0,0.08)' }} />
+            <button key={k} type="button" aria-label={IDENTITY_COLORS[k].label} aria-pressed={color === k} title={IDENTITY_COLORS[k].label} onClick={() => setColor(k)} className="h-10 w-10 rounded-full" style={{ background: IDENTITY_COLORS[k].base, boxShadow: color === k ? '0 0 0 3px var(--surface), 0 0 0 5px #0F141B' : 'inset 0 0 0 1px rgba(0,0,0,0.08)' }} />
           ))}
         </div>
       </div>

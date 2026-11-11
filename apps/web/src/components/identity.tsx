@@ -98,7 +98,7 @@ export function UserBanner({ motif, color, photoUrl, className, rounded }: { mot
   );
 }
 
-const STATUS_DOT: Record<WorkStatus, string> = { ON_DUTY: '#2C7A4B', BREAK: '#C98A1E', LEAVE: '#8A8983' };
+const STATUS_DOT: Record<WorkStatus, string> = { ON_DUTY: '#1A8147', BREAK: '#A35F00', LEAVE: '#9097A6' };
 
 export function UserAvatar({
   name,
@@ -126,7 +126,7 @@ export function UserAvatar({
     <span
       aria-hidden={decorative || undefined}
       className={clsx('relative inline-flex shrink-0 items-center justify-center rounded-full font-semibold select-none', className)}
-      style={{ width: size, height: size, background: c.base, color: color === 'MALAM' ? '#E6F15F' : c.ink, fontSize: Math.round(size * 0.36), boxShadow: ring ? '0 0 0 4px var(--surface, #fff)' : undefined }}
+      style={{ width: size, height: size, background: c.base, color: color === 'MALAM' ? '#A3D30F' : c.ink, fontSize: Math.round(size * 0.36), boxShadow: ring ? '0 0 0 4px var(--surface, #fff)' : undefined }}
     >
       {photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element

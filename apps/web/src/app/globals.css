@@ -6,30 +6,31 @@
  * Ink is the primary action colour; the lime accent is reserved for what needs attention.
  * Status colours always come as a soft background + dark text (+ a dot), never hue alone.
  */
+/* Brand kit "Vantor" (vantor-brand/tokens.css): cool neutrals 60%, ink 30%, lime ≤ 10%. */
 :root {
-  --background: #e9e7e2; /* canvas */
-  --surface: #ffffff;
-  --surface-2: #f4f3ef;
-  --foreground: #16181a; /* ink */
-  --muted: #5e5d59;
-  --border: #e4e2dc;
-  --primary: #16181a;
+  --background: #f4f5f8; /* surface-page */
+  --surface: #ffffff; /* surface-card */
+  --surface-2: #eceef3; /* surface-sunken */
+  --foreground: #0f141b; /* ink */
+  --muted: #5b6270; /* ink-muted */
+  --border: #d9dce4;
+  --primary: #0f141b; /* brand-ink */
   --primary-foreground: #ffffff;
-  --accent: #e6f15f;
-  --accent-foreground: #16181a;
-  --success: #155c39;
-  --success-soft: #e3f1e8;
-  --success-dot: #1f7a4d;
-  --warning: #7a4a06;
-  --warning-soft: #fcefd6;
-  --warning-dot: #c77a0a;
-  --danger: #8e2414;
-  --danger-soft: #fbe4e1;
-  --danger-dot: #c2331f;
-  --info: #1e3e99;
-  --info-soft: #e4ecfb;
-  --info-dot: #2f5bd3;
-  --neutral-dot: #8c8a84;
+  --accent: #a3d30f; /* brand-lime: main highlight only, never as text on white */
+  --accent-foreground: #0f141b; /* on-lime */
+  --success: #146a3a;
+  --success-soft: #e2f2e9;
+  --success-dot: #1a8147;
+  --warning: #7a4700;
+  --warning-soft: #fbefd9;
+  --warning-dot: #a35f00;
+  --danger: #a82626;
+  --danger-soft: #fce6e6;
+  --danger-dot: #d93a3a;
+  --info: #1f4fae;
+  --info-soft: #e5eefc;
+  --info-dot: #2f6fe4;
+  --neutral-dot: #9097a6;
   color-scheme: light;
 }
 
@@ -39,29 +40,29 @@
  */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --background: #0f1011;
-  --surface: #1a1b1d;
-  --surface-2: #232427;
-  --foreground: #edede9;
-  --muted: #a6a59f;
-  --border: #2f3033;
-  --primary: #edede9;
-  --primary-foreground: #16181a;
-  --accent: #e6f15f;
-  --accent-foreground: #16181a;
-  --success: #7fd3a5;
-  --success-soft: #16301f;
-  --success-dot: #3fae74;
-  --warning: #f2c46d;
+  --background: #0b0f14;
+  --surface: #141a22;
+  --surface-2: #1b2330;
+  --foreground: #f4f5f8;
+  --muted: #a3aab8;
+  --border: #2a3342;
+  --primary: #f4f5f8;
+  --primary-foreground: #0f141b;
+  --accent: #a3d30f;
+  --accent-foreground: #0f141b;
+  --success: #7ddaa5;
+  --success-soft: #12301f;
+  --success-dot: #3cc67a;
+  --warning: #f6cf7a;
   --warning-soft: #33260c;
-  --warning-dot: #d79a2b;
-  --danger: #f5a196;
-  --danger-soft: #3a1914;
-  --danger-dot: #e0604c;
-  --info: #9fb8f5;
-  --info-soft: #18213a;
-  --info-dot: #6a8ff0;
-  --neutral-dot: #7c7b76;
+  --warning-dot: #f2b93b;
+  --danger: #f6a3a3;
+  --danger-soft: #3a1717;
+  --danger-dot: #f26b6b;
+  --info: #a9c4f7;
+  --info-soft: #16223a;
+  --info-dot: #6c9bf2;
+  --neutral-dot: #5b6270;
 }
 
 @theme inline {

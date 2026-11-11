@@ -4,6 +4,9 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Diubah
+- **Palet brand Vantor** diterapkan ke seluruh UI (token `globals.css`, terang & gelap): latar `#F4F5F8`, panel putih, kartu dalam `#ECEEF3`, ink `#0F141B`, teks redup `#5B6270`, garis `#D9DCE4`, aksen lime `#A3D30F` (hanya sebagai latar, teks di atasnya selalu ink), status sukses/peringatan/bahaya/info dari brand kit. Halaman masuk dan warna identitas Limau/Malam ikut disesuaikan. Font (Inter/JetBrains Mono) dan radius belum diubah.
+
 ### Ditambahkan
 - **Profil saya** (`/account`): banner identitas (motif × warna, atau foto banner 4:1) + foto profil (atau monogram berwarna), status kerja (Bertugas/Istirahat/Cuti sampai tanggal), motto & keahlian, statistik bulan ini (dokumen diproses, approval diputuskan + rata-rata jam, hari aktif, masuk terakhir), tab Ringkasan · Aktivitas · Akses & cabang · Keamanan · Preferensi.
 - **Ubah tampilan**: pilih motif & warna (atau acak), unggah foto profil (dipotong 400×400 di browser) dan foto banner; **Edit profil**: motto, keahlian, telepon, status.
