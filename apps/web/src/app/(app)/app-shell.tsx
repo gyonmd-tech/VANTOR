@@ -7,6 +7,7 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { defaultIdentity } from '@vantor/contracts';
 import { UserAvatar } from '@/components/identity';
+import { VantorLogo, VantorSymbol } from '@/components/brand';
 import { IconChevronRight, IconClose, IconLogout, IconMenu, IconSidebar } from '@/components/icons';
 import { useMe } from '@/features/auth/use-me';
 import { roleLabel } from '@/features/dashboard/roles';
@@ -18,9 +19,8 @@ import { api, ApiError } from '@/lib/api';
 
 function Brand({ compact }: { compact?: boolean }) {
   return (
-    <Link href="/dashboard" aria-label="Vantor — dashboard" className="flex items-center gap-2.5 text-lg font-medium">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary font-semibold text-accent">V</span>
-      {compact ? null : 'Vantor'}
+    <Link href="/dashboard" aria-label="Vantor — dashboard" className="flex h-9 items-center">
+      {compact ? <VantorSymbol height={20} /> : <VantorLogo height={22} />}
     </Link>
   );
 }

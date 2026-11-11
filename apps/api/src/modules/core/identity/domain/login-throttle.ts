@@ -20,6 +20,18 @@ export class LoginThrottle {
     this.failures.set(key, [...this.recent(key), this.now()]);
   }
 
+  /** Failures still allowed before the key is blocked. */
+  attemptsLeft(key: string): number {
+    return Math.max(0, this.limit - this.recent(key).length);
+  }
+
+  /** While blocked: ms until the oldest failure in the window expires (then one attempt frees up). */
+  retryAfterMs(key: string): number {
+    const r = this.recent(key);
+    if (r.length < this.limit) return 0;
+    return Math.max(0, r[r.length - this.limit]! + this.windowMs - this.now());
+  }
+
   reset(key: string): void {
     this.failures.delete(key);
   }

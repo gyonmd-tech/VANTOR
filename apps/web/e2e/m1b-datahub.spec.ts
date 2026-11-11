@@ -7,7 +7,7 @@ async function login(page: Page) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Username').fill(admin.username);
-  await page.getByLabel('Password').fill(admin.password);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(admin.password);
   await page.getByRole('button', { name: 'Masuk' }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 }

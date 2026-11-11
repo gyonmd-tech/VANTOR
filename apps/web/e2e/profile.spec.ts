@@ -8,7 +8,7 @@ async function login(page: Page, username: string, password: string) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Masuk' }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 }
@@ -51,7 +51,7 @@ test('profile: identity hero, tabs, appearance and profile edits', async ({ page
   // Tabs
   await page.getByRole('tab', { name: 'Keamanan' }).click();
   await expect(page.getByRole('heading', { name: 'Perangkat aktif' })).toBeVisible();
-  await expect(page.getByText('perangkat ini', { exact: false })).toBeVisible();
+  await expect(page.getByText(/· perangkat ini$/)).toBeVisible();
   await page.getByRole('tab', { name: 'Akses & cabang' }).click();
   await expect(page.getByText(/izin\. Peran & cabang diatur Admin IT/)).toBeVisible();
 

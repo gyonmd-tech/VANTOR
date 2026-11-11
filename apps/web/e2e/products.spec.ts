@@ -7,7 +7,7 @@ async function login(page: Page) {
   // Wait for hydration: clicking before React attaches handlers would do a native form submit.
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Username').fill(admin.username);
-  await page.getByLabel('Password').fill(admin.password);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(admin.password);
   await page.getByRole('button', { name: 'Masuk' }).click();
 }
 
