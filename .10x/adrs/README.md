@@ -43,3 +43,6 @@ ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename l
 ```
 | [015](015-purchase-pricing-discounts-bonus-vat.md) | Harga beli: diskon bertingkat, bonus, PPN terhadap harga pokok | Proposed |
 | [016](016-goods-receipt-tolerance-and-three-way-match.md) | Penerimaan dengan toleransi & karantina; 3-way match tagihan | Proposed |
+| [022](022-picking-staging-and-trips.md) | Pick list dengan STAGING, ganti batch, dan trip multi-dokumen | Accepted |
+| [023](023-driver-offline-idempotent-ops.md) | Aksi sopir offline yang idempoten | Accepted |
+| [024](024-driver-cash-advance-expense-settlement.md) | Kas Sopir — uang jalan, tagihan, biaya, dan Tutup trip | Accepted |

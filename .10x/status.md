@@ -1,7 +1,7 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M5 Sales Grosir + AR selesai (v0.6.0) — berikutnya M6 Distribusi (brainstorm)
-**Terakhir diupdate:** 2026-11-10
+**Fase saat ini:** M6 Distribusi — spec & ADR ditulis, menunggu review pemilik
+**Terakhir diupdate:** 2026-11-11
 
 ## Lingkungan
 - Node 26.13 LTS (CI juga 26), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
@@ -96,3 +96,19 @@
 - [x] Implementasi tugas 1–11 (API, web, seed, `seed-sales`; checklist dev: piutang & utang selisih 0)
 - [x] Verifikasi — review `.10x/reviews/2026-11-11-m5-review.md`
 - [x] Merge ke main + tag v0.6.0; CI hijau (run 42990354574)
+
+## Antara M5 dan M6 (2026-11-11)
+- [x] Profil karyawan (`/account`), halaman masuk baru, logo resmi & palet brand — merge ke main, CI hijau (run 43000543977)
+
+## M6 Distribusi — Phase 0–3 (mulai 2026-11-11)
+- [x] Q1 **C** sopir login `/driver` + Dispatcher boleh konfirmasi atas nama sopir
+- [x] Q2 **C** pick list → STAGING + ganti batch/rak (reservasi pindah) + tandai kurang
+- [x] Q3 **C** sopir menagih tunai/giro ke Kas Sopir; pelanggan COD wajib bayar saat terima
+- [x] Q4 **C** trip: DO + transfer toko + jemput retur & PO
+- [x] Q5 **C** foto + nama + TTD + GPS + mode offline idempoten
+- [x] Q6 **C** uang jalan + biaya (foto, approval ≥ Rp 500 rb) + Tutup trip (setoran & selisih)
+- [x] Q7 **A** satu rilis v0.7.0 (± 4–5 minggu)
+- [x] Desain 3 bagian disetujui → spec `.10x/specs/2026-11-11-m6-distribution-design.md`, ADR-022/023/024, keputusan PM/architect/staff/EM/senior
+- [ ] Review spec oleh pemilik
+- [ ] Implementasi tugas 1–11
+- [ ] Verifikasi, merge, tag v0.7.0
