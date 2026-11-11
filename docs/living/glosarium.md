@@ -70,3 +70,12 @@
 | Bukti Kas/Bank | `CashVoucher` | CB | Kas keluar, kas masuk, atau transfer antar rekening |
 | Pembayaran Supplier | `SupplierPayment` | PAY | Pelunasan satu/beberapa tagihan supplier |
 | Jurnal Otomatis | `JournalEntry` (AUTO) | JU | Jurnal yang dibuat mesin posting dari kejadian |
+| Reservasi Stok | `SoReservation` / `qty_reserved` | – | Stok yang dipesan SO terkonfirmasi; tidak bisa dipakai dokumen lain |
+| Surat Jalan | `Delivery` | DO | Dokumen pengiriman barang ke pelanggan |
+| Faktur Penjualan | `SalesInvoice` | SI | Tagihan ke pelanggan dari qty yang diterima |
+| Pelunasan Pelanggan | `CustomerReceipt` | RCV | Penerimaan uang dari pelanggan (transfer/tunai/giro) |
+| Kas Salesman | `CashAccount` SALESMAN | – | Uang tagihan lapangan yang belum disetor |
+| Setoran Salesman | `SalesmanDeposit` | DEP | Uang dari salesman yang diterima kantor |
+| Giro Diterima | `CashAccount` GIRO | – | Giro pelanggan yang belum dicairkan |
+| Nota Kredit | `CREDIT_NOTE` | – | Pengurang piutang dari retur penjualan |
+| Promo | `Promotion` | – | Beli N gratis M atau diskon %, berlaku otomatis |

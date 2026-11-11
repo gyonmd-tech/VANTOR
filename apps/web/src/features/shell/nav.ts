@@ -38,6 +38,17 @@ export const PURCHASING_PAGES: NavLeaf[] = [
   { href: '/purchasing/outstanding', label: 'PO outstanding', perm: P.purchaseOrder.view },
 ];
 
+export const SALES_PAGES: NavLeaf[] = [
+  { href: '/sales/orders', label: 'Sales order', perm: P.salesOrder.view, caption: 'Order' },
+  { href: '/sales/deliveries', label: 'Surat jalan', perm: P.salesOrder.view, caption: 'Order' },
+  { href: '/sales/invoices', label: 'Faktur', perm: P.salesOrder.view, caption: 'Order' },
+  { href: '/sales/returns', label: 'Retur penjualan', perm: P.salesOrder.view, caption: 'Order' },
+  { href: '/sales/receivables', label: 'Piutang & penagihan', perm: P.salesOrder.view, caption: 'Piutang' },
+  { href: '/sales/deposits', label: 'Setoran salesman', perm: P.salesOrder.view, caption: 'Piutang' },
+  { href: '/sales/promotions', label: 'Promo', perm: P.price.view, caption: 'Lainnya' },
+  { href: '/sales/reports', label: 'Laporan penjualan', perm: P.ar.view, caption: 'Lainnya' },
+];
+
 export const ACCOUNTING_PAGES: NavLeaf[] = [
   { href: '/accounting/payables', label: 'Utang & jatuh tempo', perm: P.ap.view, caption: 'Utang' },
   { href: '/accounting/payments', label: 'Pembayaran supplier', perm: P.ap.view, caption: 'Utang' },
@@ -82,6 +93,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
   const admin = ADMIN_PAGES.filter(can);
   const purchasing = PURCHASING_PAGES.filter(can);
   const accounting = ACCOUNTING_PAGES.filter(can);
+  const sales = perms.has(P.salesOrder.view) ? SALES_PAGES.filter(can) : [];
 
   const sections: NavSection[] = [
     {
@@ -97,7 +109,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
         ...(inventory.length ? [{ key: 'inventory', label: 'Inventory', icon: 'box' as const, children: inventory }] : []),
         ...(purchasing.length ? [{ key: 'purchasing', label: 'Purchasing', icon: 'cart' as const, children: purchasing }] : []),
         ...(accounting.length ? [{ key: 'accounting', label: 'Keuangan', icon: 'calc' as const, children: accounting }] : []),
-        { key: 'sales', label: 'Sales Grosir', icon: 'store', soon: 'M5' },
+        ...(sales.length ? [{ key: 'sales', label: 'Penjualan', icon: 'store' as const, children: sales }] : []),
         { key: 'distribution', label: 'Distribusi', icon: 'truck', soon: 'M6' },
         { key: 'pos', label: 'POS Kasir', icon: 'pos', soon: 'M7' },
       ],

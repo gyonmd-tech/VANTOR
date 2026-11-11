@@ -5,6 +5,7 @@ import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.
 import { AuditService } from '../../../platform/audit/audit.service.js';
 import type { Actor } from '../../../platform/auth/actor.js';
 import { InventoryFacade } from '../../inventory/public/inventory.facade.js';
+import { SalesFacade } from '../../sales/public/sales.facade.js';
 import { compareYm, lastDay, periodLabel, prevPeriod, type Ym } from '../domain/periods.js';
 import { LedgerService } from './ledger.service.js';
 import { type Db, toDate } from './support.js';
@@ -22,6 +23,7 @@ export class PeriodsService {
     private readonly audit: AuditService,
     private readonly ledger: LedgerService,
     private readonly inventory: InventoryFacade,
+    private readonly sales: SalesFacade,
   ) {}
 
   async list(actor: Actor): Promise<PeriodDto[]> {
@@ -81,6 +83,11 @@ export class PeriodsService {
     const apSub = Money.of(sub[0]?.v ?? '0');
     const apDiff = apGl.minus(apSub);
     items.push({ key: 'ap', label: 'Utang usaha = total sisa tagihan', ok: Math.abs(Number(apDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${apGl.format()} · sub-ledger ${apSub.format()} · selisih ${apDiff.format()}` });
+
+    const arGl = await this.keyBalance(db, companyId, 'AR', end);
+    const arSub = Money.of(await this.sales.arOutstanding(db, companyId, end));
+    const arDiff = arGl.minus(arSub);
+    items.push({ key: 'ar', label: 'Piutang usaha = total sisa faktur', ok: Math.abs(Number(arDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${arGl.format()} · sub-ledger ${arSub.format()} · selisih ${arDiff.format()}` });
 
     const grni = Money.zero().minus(await this.keyBalance(db, companyId, 'GRNI', end));
     items.push({ key: 'grni', label: 'Barang diterima belum ditagih (GRNI)', ok: true, blocking: false, detail: `Saldo ${grni.format()}` });

@@ -6,12 +6,13 @@ import { InventoryEvents, type StockPostedPayload } from '../../inventory/public
 import { InventoryFacade } from '../../inventory/public/inventory.facade.js';
 import { PurchasingEvents, type PurchasingEventPayload } from '../../purchasing/public/events.js';
 import { PurchasingFacade } from '../../purchasing/public/purchasing.facade.js';
-import { debitNoteAmount, goodsReceiptJournal, jakartaDate, purchaseReturnJournal, stockJournal, supplierInvoiceJournal, type JournalDraft } from '../domain/posting.js';
+import { SalesEvents, type SalesMoneyPayload } from '../../sales/public/events.js';
+import { debitNoteAmount, goodsReceiptJournal, jakartaDate, purchaseReturnJournal, salesInvoiceJournal, salesReturnJournal, stockJournal, supplierInvoiceJournal, type JournalDraft } from '../domain/posting.js';
 import { LedgerService, type PostedJournal } from './ledger.service.js';
 import { AccountingScope, toDate } from './support.js';
 
 /** Event types that produce journals (ADR-017 §3). */
-export const POSTED_EVENT_TYPES = [InventoryEvents.StockPosted, PurchasingEvents.GoodsReceived, PurchasingEvents.PurchaseReturned, PurchasingEvents.SupplierInvoiceReady];
+export const POSTED_EVENT_TYPES = [InventoryEvents.StockPosted, PurchasingEvents.GoodsReceived, PurchasingEvents.PurchaseReturned, PurchasingEvents.SupplierInvoiceReady, SalesEvents.InvoicePosted, SalesEvents.ReturnReceived];
 
 /**
  * Turns one stored event into its journal (and AP sub-ledger rows). Used by the outbox handler for
@@ -87,6 +88,10 @@ export class EventPoster {
         }
         return purchaseReturnJournal({ returnId: r.returnId, docNo: r.docNo, supplierId: sup.id, supplierName: sup.name, date: returnDate, branchId, isPkp: r.isPkp, vatRate: r.vatRate, stockValue: stock.toString(), uninvoicedGrValue: r.uninvoicedGrValue, invoicedDpp: r.invoicedDpp });
       }
+      case SalesEvents.InvoicePosted:
+        return salesInvoiceJournal(event.payload as SalesMoneyPayload);
+      case SalesEvents.ReturnReceived:
+        return salesReturnJournal(event.payload as SalesMoneyPayload);
       default:
         return null;
     }

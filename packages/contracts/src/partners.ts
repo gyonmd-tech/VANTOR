@@ -30,6 +30,11 @@ export const customerProfileSchema = z.object({
     .transform((v) => (v ? v : null)),
   creditLimit: moneyString.refine((v) => Number(v) >= 0, 'Tidak boleh negatif').default('0'),
   paymentTermDays: z.coerce.number().int().min(0).max(180).default(0),
+  /** M5: field salesman (a user with the Salesman role). */
+  salesmanId: z
+    .union([z.uuid(), z.literal(''), z.null()])
+    .optional()
+    .transform((v) => (v ? v : null)),
 });
 
 export const supplierProfileSchema = z.object({
@@ -118,6 +123,7 @@ export type PartnerDto = {
     priceList: { id: string; code: string; name: string } | null;
     creditLimit: string;
     paymentTermDays: number;
+    salesman: { id: string; name: string } | null;
   } | null;
   supplier: { paymentTermDays: number; leadTimeDays: number; overReceiptPct: string } | null;
   addresses: AddressDto[];

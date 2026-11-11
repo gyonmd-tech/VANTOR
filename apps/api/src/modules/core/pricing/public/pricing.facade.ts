@@ -3,6 +3,9 @@ import { DomainError, uuidv7 } from '@vantor/domain-kit';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import type { PrismaService, Tx } from '../../../../platform/prisma/prisma.service.js';
 import { ALL_BRANCHES, assertEditable, jakartaToday, resolvePrice, type PriceItem } from '../domain/price.js';
+import type { Promo } from '../domain/promo.js';
+import { toPromo } from '../application/promotions.service.js';
+export { applyPromotions, type Promo, type PromoLine } from '../domain/promo.js';
 
 type Db = Tx | PrismaService;
 
@@ -56,6 +59,14 @@ export class PricingFacade {
       },
     });
     return resolvePrice(rows.map(toItem), { branchId: q.branchId, qty: q.qty, date });
+  }
+
+  /** Active promotions for a price list on a date (ADR-021); used by sales (M5) and POS (M7). */
+  async promotions(db: Db, q: { companyId: string; priceListId: string; date: string }): Promise<Promo[]> {
+    const rows = await db.promotion.findMany({
+      where: { companyId: q.companyId, isActive: true, validFrom: { lte: asDate(q.date) }, validTo: { gte: asDate(q.date) }, OR: [{ priceListId: null }, { priceListId: q.priceListId }] },
+    });
+    return rows.map(toPromo);
   }
 
   /** Current RETAIL price of each product's base unit (all branches, min qty 1). */

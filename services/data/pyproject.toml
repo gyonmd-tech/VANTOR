@@ -16,6 +16,7 @@ seed-master = "vantor_data.master.load:main"
 seed-stock = "vantor_data.inventory.load:main"
 seed-purchasing = "vantor_data.purchasing.load:main"
 seed-accounting = "vantor_data.accounting.load:main"
+seed-sales = "vantor_data.sales.load:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]

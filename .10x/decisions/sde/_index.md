@@ -7,3 +7,4 @@ Pola acuan: modul `core/products`. Build API memakai `tsc` (lihat deviasi M0).
 - [m1b-master-data-hub](m1b-master-data-hub.md) — M1b selesai 2026-11-09
 - [m2-inventory](m2-inventory.md) — implementasi & TD-15..18
 - [m4-accounting](m4-accounting.md) — M4 selesai, TD-19..21
+- [m5-sales](m5-sales.md) — M5 selesai, TD-22..24

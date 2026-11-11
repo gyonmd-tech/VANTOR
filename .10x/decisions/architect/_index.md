@@ -8,3 +8,4 @@ Modular monolith, schema per modul, facade sinkron untuk stok, outbox untuk efek
 - [m2-inventory](m2-inventory.md) — modul inventory + schema inventory, ADR-013/014
 - [m3-purchasing](m3-purchasing.md) — modul purchasing + schema purchasing, ADR-015/016
 - [m4-accounting](m4-accounting.md) — M4 Accounting (2026-11-10)
+- [m5-sales](m5-sales.md) — M5 Sales Grosir + AR (2026-11-11)

@@ -86,6 +86,22 @@ export class ProductsFacade {
     return new Map(rows.map((r) => [r.code, toStockRef(r)]));
   }
 
+  /** Sales lines (M5): unit factors + category, for prices & promotions. */
+  async saleInfo(db: Db, companyId: string, ids: string[]): Promise<Map<string, StockProductRef & { categoryId: string | null }>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await db.product.findMany({ where: { companyId, id: { in: unique } }, select: { ...STOCK_SELECT, categoryId: true } });
+    return new Map(rows.map((r) => [r.id, { ...toStockRef(r), categoryId: r.categoryId }]));
+  }
+
+  /** Category names by id. */
+  async categories(db: Db, companyId: string, ids: string[]): Promise<Map<string, { id: string; code: string; name: string }>> {
+    const unique = [...new Set(ids)].filter(Boolean);
+    if (unique.length === 0) return new Map();
+    const rows = await db.category.findMany({ where: { companyId, id: { in: unique } }, select: { id: true, code: true, name: true } });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
   /** Resolve a scanned barcode (or a product code) to the product and the unit it stands for. */
   async byBarcode(db: Db, companyId: string, code: string): Promise<{ productId: string; uomCode: string } | null> {
     const value = code.trim();

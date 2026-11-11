@@ -11,6 +11,7 @@ import { useHydrated, useMe } from '@/features/auth/use-me';
 import { useInventorySummary } from '@/features/dashboard/api';
 import { usePurchasingSummary } from '@/features/purchasing/api';
 import { useAccountingSummary } from '@/features/accounting/api';
+import { useSalesSummary } from '@/features/sales/api';
 import { roleLabel } from '@/features/dashboard/roles';
 import { StatusBadge, WarehouseSelect } from '@/features/inventory/ui';
 import { formatQty, formatRupiah, formatRupiahShort, timeAgo } from '@/lib/format';
@@ -73,6 +74,7 @@ export function Dashboard() {
         <p className="px-1 text-sm text-muted">Memuat ringkasan…</p>
       ) : null}
 
+      {perms.has(P.salesOrder.view) ? <SalesStrip /> : null}
       {perms.has(P.ap.view) ? <FinanceStrip /> : null}
       {perms.has(P.purchaseOrder.view) ? <PurchasingStrip /> : null}
 
@@ -387,6 +389,23 @@ function PurchasingStrip() {
         <MiniStat label="PO terbuka" value={s.openOrders} hint={formatRupiahShort(s.openValue)} href="/purchasing/outstanding" />
         <MiniStat label="PO terlambat" value={s.lateOrders} href="/purchasing/outstanding" danger={s.lateOrders > 0} />
         <MiniStat label="Tagihan jatuh tempo ≤ 7 hari" value={s.invoicesDue7} hint={formatRupiahShort(s.invoicesDue7Value)} href="/purchasing/invoices" warn={s.invoicesDue7 > 0} />
+      </div>
+    </Panel>
+  );
+}
+
+function SalesStrip() {
+  const { data: s } = useSalesSummary(true);
+  if (!s) return null;
+  return (
+    <Panel title="Penjualan" subtitle="Order, pengiriman, piutang, dan uang di salesman" href="/sales/orders" hrefLabel="Sales order">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <MiniStat label="Penjualan bulan ini" value={formatRupiahShort(s.monthSales)} hint={`${s.monthInvoices} faktur`} href="/sales/invoices" />
+        <MiniStat label="SO menunggu approval" value={s.pendingApproval} href="/sales/orders" warn={s.pendingApproval > 0} />
+        <MiniStat label="SO belum terkirim" value={s.confirmedOpen} hint={s.inTransit ? `${s.inTransit} di jalan` : undefined} href="/sales/deliveries" />
+        <MiniStat label="Piutang lewat tempo" value={formatRupiahShort(s.ar.overdue)} href="/sales/receivables" danger={Number(s.ar.overdue) > 0} />
+        <MiniStat label="Belum disetor salesman" value={formatRupiahShort(s.undeposited)} href="/sales/deposits" warn={Number(s.undeposited) > 0} />
+        <MiniStat label="Giro jatuh tempo ≤ 7 hari" value={s.girosDue7} hint={formatRupiahShort(s.girosDue7Value)} href="/sales/receivables" />
       </div>
     </Panel>
   );

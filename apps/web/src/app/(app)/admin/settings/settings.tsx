@@ -18,6 +18,7 @@ export function Settings() {
   const canManage = useCan(P.setting.manage);
   const profile = settingOf(data, 'company.profile');
   const tax = settingOf(data, 'tax');
+  const sales = settingOf(data, 'sales');
   return (
     <>
       <PageHeader title="Pengaturan" description="Profil perusahaan dan pajak. Setiap perubahan tercatat di audit log." />
@@ -25,6 +26,7 @@ export function Settings() {
       {isLoading ? <p className="text-sm text-muted">Memuat…</p> : null}
       {profile ? <ProfileForm key={`profile-${profile.version}`} setting={profile} readOnly={!canManage} /> : null}
       {tax ? <TaxForm key={`tax-${tax.version}`} setting={tax} readOnly={!canManage} /> : null}
+      {sales ? <SalesForm key={`sales-${sales.version}`} setting={sales} readOnly={!canManage} /> : null}
     </>
   );
 }
@@ -132,6 +134,50 @@ function TaxForm({ setting, readOnly }: { setting: SettingDto<'tax'>; readOnly: 
           </Field>
           <Checkbox label="Perusahaan berstatus PKP (Pengusaha Kena Pajak)" {...form.register('isPkp')} />
           <Checkbox label="Harga jual sudah termasuk PPN" {...form.register('pricesIncludeVat')} />
+        </fieldset>
+        <Footer setting={setting} readOnly={readOnly} submitting={form.formState.isSubmitting} saved={saved} />
+      </form>
+    </Card>
+  );
+}
+
+type SalesIn = z.input<(typeof SETTINGS_SCHEMAS)['sales']>;
+type SalesOut = z.output<(typeof SETTINGS_SCHEMAS)['sales']>;
+
+/** M5: discount authority per role (SAL-R04) and the overdue threshold for SO approval (SAL-R03). */
+function SalesForm({ setting, readOnly }: { setting: SettingDto<'sales'>; readOnly: boolean }) {
+  const uid = useId();
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const form = useForm<SalesIn, unknown, SalesOut>({ resolver: zodResolver(SETTINGS_SCHEMAS.sales), defaultValues: setting.value });
+  const save = useSaveSetting('sales');
+  const errs = form.formState.errors;
+  const submit = form.handleSubmit(async (value) => {
+    setFormError(null);
+    setSaved(false);
+    try {
+      await save.mutateAsync({ value, version: setting.version });
+      setSaved(true);
+    } catch (err) {
+      applyApiError(err, form.setError, setFormError);
+    }
+  });
+  return (
+    <Card className="p-5">
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <h2 className="font-semibold">Penjualan</h2>
+        <p className="text-sm text-muted">Diskon manual di atas batas atau pelanggan dengan tunggakan lebih lama dari batas hari membuat sales order perlu approval Manajer Penjualan.</p>
+        {formError ? <Alert>{formError}</Alert> : null}
+        <fieldset disabled={readOnly} className="grid gap-3 sm:grid-cols-3">
+          <Field label="Batas diskon salesman (%)" htmlFor={`${uid}-s`} error={errs.maxDiscountSalesman?.message}>
+            <Input id={`${uid}-s`} inputMode="decimal" className="tabular text-right" {...form.register('maxDiscountSalesman')} />
+          </Field>
+          <Field label="Batas diskon admin sales (%)" htmlFor={`${uid}-a`} error={errs.maxDiscountAdmin?.message}>
+            <Input id={`${uid}-a`} inputMode="decimal" className="tabular text-right" {...form.register('maxDiscountAdmin')} />
+          </Field>
+          <Field label="Tunggakan perlu approval (> hari)" htmlFor={`${uid}-o`} error={errs.overdueDays?.message}>
+            <Input id={`${uid}-o`} type="number" min={0} className="tabular text-right" {...form.register('overdueDays')} />
+          </Field>
         </fieldset>
         <Footer setting={setting} readOnly={readOnly} submitting={form.formState.isSubmitting} saved={saved} />
       </form>

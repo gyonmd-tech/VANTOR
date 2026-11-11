@@ -17,9 +17,11 @@ export const DEFAULT_COA: CoaRow[] = [
   L('1-1100.03', 'Kas Toko Cibitung', 'CURRENT_ASSET', '1-1100'),
   L('1-1100.04', 'Kas Toko Tambun', 'CURRENT_ASSET', '1-1100'),
   L('1-1150', 'Kas Dalam Perjalanan Kasir', 'CURRENT_ASSET', '1-1000'),
+  H('1-1160', 'Kas Salesman', 'CURRENT_ASSET', '1-1000'),
   H('1-1200', 'Bank', 'CURRENT_ASSET', '1-1000'),
   L('1-1200.01', 'Bank BCA Operasional', 'CURRENT_ASSET', '1-1200'),
   L('1-1200.02', 'Bank Mandiri Operasional', 'CURRENT_ASSET', '1-1200'),
+  L('1-1250', 'Giro Diterima', 'CURRENT_ASSET', '1-1000'),
   L('1-1300', 'Piutang Usaha', 'CURRENT_ASSET', '1-1000'),
   L('1-1350', 'Piutang EDC/QRIS', 'CURRENT_ASSET', '1-1000'),
   L('1-1400', 'Persediaan Barang Dagang', 'CURRENT_ASSET', '1-1000'),
@@ -83,10 +85,17 @@ export const DEFAULT_MAPPINGS: Record<MappingKey, string> = {
   BANK_FEE: '8-1100',
   PURCHASE_DISCOUNT: '5-1200',
   RETAINED_EARNINGS: '3-2000',
+  AR: '1-1300',
+  SALES_WHOLESALE: '4-1100',
+  SALES_RETURN: '4-1900',
+  VAT_OUT: '2-1300',
+  COGS: '5-1000',
+  CASH_VARIANCE: '6-9200',
 };
 
 /** Default cash & bank accounts: [code, name, kind, branch code, GL code, bank]. */
-export const DEFAULT_CASH_ACCOUNTS: [code: string, name: string, kind: 'CASH' | 'BANK', branch: string, gl: string, bank: string | null][] = [
+export const DEFAULT_CASH_ACCOUNTS: [code: string, name: string, kind: 'CASH' | 'BANK' | 'GIRO', branch: string, gl: string, bank: string | null][] = [
+  ['GIRO', 'Giro Diterima (belum cair)', 'GIRO', 'HO', '1-1250', null],
   ['KAS-HO', 'Kas Kantor Pusat', 'CASH', 'HO', '1-1100.01', null],
   ['KAS-BKS', 'Kas Toko Bekasi Kota', 'CASH', 'TK-BKS', '1-1100.02', null],
   ['KAS-CBT', 'Kas Toko Cibitung', 'CASH', 'TK-CBT', '1-1100.03', null],

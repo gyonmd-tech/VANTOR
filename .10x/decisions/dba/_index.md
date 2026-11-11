@@ -5,3 +5,4 @@ Satu schema per modul (ADR-003). Migrasi maju saja; test tidak pernah reset DB.
 - [vantor-erp-foundation](vantor-erp-foundation.md)
 - [m1b-master-data-hub](m1b-master-data-hub.md) — skema master data & harga
 - [m4-accounting](m4-accounting.md) — schema accounting, trigger, indeks
+- [m5-sales](m5-sales.md) — schema sales, reservasi CHECK

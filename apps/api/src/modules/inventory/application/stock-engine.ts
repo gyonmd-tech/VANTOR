@@ -30,6 +30,8 @@ export type PostLine = {
   qtyBase: string;
   /** Cost per base unit of a costed inbound line (opening stock, purchase receipt) → moves the average. */
   unitCost?: string | null;
+  /** ADR-019: an outbound line that consumes stock reserved for this document (reserved goes down too). */
+  fromReserved?: boolean;
 };
 
 export type PostInput = {
@@ -47,7 +49,9 @@ export type PostInput = {
 export type PostedLine = PostLine & { batchId: string; unitCost: string; warehouseId: string };
 export type PostResult = { lines: PostedLine[]; value: string };
 
-type BalanceRow = { id: string; product_id: string; location_id: string; batch_id: string; qty_on_hand: Prisma.Decimal };
+type BalanceRow = { id: string; product_id: string; location_id: string; batch_id: string; qty_on_hand: Prisma.Decimal; qty_reserved: Prisma.Decimal };
+/** A reservation of stock on one rack & batch (ADR-019). */
+export type ReservedPick = { productId: string; locationId: string; batchId: string; qtyBase: string };
 const key = (p: string, l: string, b: string) => `${p}|${l}|${b}`;
 
 /**
@@ -87,12 +91,15 @@ export class StockEngine {
     const costs = await this.lockCosts(tx, actor.companyId, productIds);
 
     // Ensure balance rows exist, then lock them in key order.
-    const keys = new Map<string, { productId: string; locationId: string; batchId: string; warehouseId: string; delta: Quantity }>();
+    const keys = new Map<string, { productId: string; locationId: string; batchId: string; warehouseId: string; delta: Quantity; reservedDelta: Quantity }>();
     for (const l of lines) {
       const k = key(l.productId, l.locationId, l.batchId);
+      const rd = l.fromReserved ? Quantity.of(l.qtyBase) : Quantity.zero(); // negative qty → reserved goes down
       const cur = keys.get(k);
-      if (cur) cur.delta = cur.delta.plus(l.qtyBase);
-      else keys.set(k, { productId: l.productId, locationId: l.locationId, batchId: l.batchId, warehouseId: l.warehouseId, delta: Quantity.of(l.qtyBase) });
+      if (cur) {
+        cur.delta = cur.delta.plus(l.qtyBase);
+        cur.reservedDelta = cur.reservedDelta.plus(rd);
+      } else keys.set(k, { productId: l.productId, locationId: l.locationId, batchId: l.batchId, warehouseId: l.warehouseId, delta: Quantity.of(l.qtyBase), reservedDelta: rd });
     }
     const entries = [...keys.values()];
     await tx.$executeRaw`
@@ -102,7 +109,7 @@ export class StockEngine {
                   ${entries.map((e) => e.warehouseId)}::uuid[], ${entries.map((e) => e.batchId)}::uuid[]) AS v(id, product_id, location_id, warehouse_id, batch_id)
       ON CONFLICT (product_id, location_id, batch_id) DO NOTHING`;
     const locked = await tx.$queryRaw<BalanceRow[]>`
-      SELECT b.id, b.product_id, b.location_id, b.batch_id, b.qty_on_hand
+      SELECT b.id, b.product_id, b.location_id, b.batch_id, b.qty_on_hand, b.qty_reserved
       FROM inventory.stock_balances b
       JOIN unnest(${entries.map((e) => e.productId)}::uuid[], ${entries.map((e) => e.locationId)}::uuid[], ${entries.map((e) => e.batchId)}::uuid[])
         AS k(product_id, location_id, batch_id)
@@ -112,10 +119,17 @@ export class StockEngine {
     const balances = new Map(locked.map((r) => [key(r.product_id, r.location_id, r.batch_id), r]));
 
     // INV-R01: check every balance that goes down.
-    const updates: { id: string; qty: string }[] = [];
+    const updates: { id: string; qty: string; reserved: string }[] = [];
     for (const e of entries) {
       const row = balances.get(key(e.productId, e.locationId, e.batchId))!;
       const next = Quantity.of(row.qty_on_hand.toString()).plus(e.delta);
+      const reserved = Quantity.of(row.qty_reserved.toString()).plus(e.reservedDelta);
+      if (reserved.isNegative()) throw new DomainError('INV_RESERVATION_MISMATCH', 'Stok yang dipesan untuk dokumen ini sudah tidak ada');
+      // ADR-019: stock reserved for orders cannot be taken by other documents.
+      if (e.delta.isNegative() && reserved.isPositive() && next.raw.lessThan(reserved.raw)) {
+        const loc = ctx.locations.get(e.locationId)!;
+        throw new DomainError('INV_RESERVED_STOCK', `Stok ${ctx.products.get(e.productId)!.code} di ${loc.code} sudah dipesan sales order; tersedia ${Quantity.of(row.qty_on_hand.toString()).minus(reserved).toString()}`);
+      }
       if (e.delta.isNegative()) {
         const loc = ctx.locations.get(e.locationId)!;
         assertBalanceAllowed({
@@ -126,7 +140,7 @@ export class StockEngine {
           locationCode: loc.code,
         });
       }
-      updates.push({ id: row.id, qty: next.toString() });
+      updates.push({ id: row.id, qty: next.toString(), reserved: reserved.toString() });
     }
 
     // INV-R03: costed inbound lines move the moving average; everything else uses the current average.
@@ -145,8 +159,8 @@ export class StockEngine {
     });
 
     await tx.$executeRaw`
-      UPDATE inventory.stock_balances b SET qty_on_hand = v.qty, updated_at = now()
-      FROM unnest(${updates.map((u) => u.id)}::uuid[], ${updates.map((u) => u.qty)}::numeric[]) AS v(id, qty)
+      UPDATE inventory.stock_balances b SET qty_on_hand = v.qty, qty_reserved = v.reserved, updated_at = now()
+      FROM unnest(${updates.map((u) => u.id)}::uuid[], ${updates.map((u) => u.qty)}::numeric[], ${updates.map((u) => u.reserved)}::numeric[]) AS v(id, qty, reserved)
       WHERE b.id = v.id`;
     const now = new Date();
     await tx.stockMovement.createMany({
@@ -212,10 +226,10 @@ export class StockEngine {
     );
     const locCode = new Map(locs.map((l) => [l.id, l.code]));
     const rows = await tx.$queryRaw<(BalanceRow & { batch_no: string | null; expiry_date: Date | null })[]>`
-      SELECT b.id, b.product_id, b.location_id, b.batch_id, b.qty_on_hand, bt.batch_no, bt.expiry_date
+      SELECT b.id, b.product_id, b.location_id, b.batch_id, b.qty_on_hand, b.qty_reserved, bt.batch_no, bt.expiry_date
       FROM inventory.stock_balances b
       LEFT JOIN inventory.batches bt ON bt.id = b.batch_id
-      WHERE b.product_id = ANY(${productIds}::uuid[]) AND b.location_id = ANY(${locs.map((l) => l.id)}::uuid[]) AND b.qty_on_hand > 0
+      WHERE b.product_id = ANY(${productIds}::uuid[]) AND b.location_id = ANY(${locs.map((l) => l.id)}::uuid[]) AND b.qty_on_hand > b.qty_reserved
       ORDER BY b.product_id, b.location_id, b.batch_id
       FOR UPDATE OF b`;
 
@@ -228,7 +242,8 @@ export class StockEngine {
         batchId: r.batch_id,
         batchNo: r.batch_no,
         expiryDate: r.expiry_date ? r.expiry_date.toISOString().slice(0, 10) : null,
-        qtyOnHand: r.qty_on_hand.toString(),
+        // ADR-019: only what is not reserved can be allocated.
+        qtyOnHand: Quantity.of(r.qty_on_hand.toString()).minus(r.qty_reserved.toString()).toString(),
       });
       byProduct.set(r.product_id, list);
     }
@@ -251,6 +266,31 @@ export class StockEngine {
       );
     }
     return result;
+  }
+
+  /**
+   * ADR-019: reserve stock FEFO (same allocation as an issue) without moving it. Throws
+   * INV_INSUFFICIENT_STOCK when the available (on hand − reserved) stock is short.
+   */
+  async reserve(tx: Tx, actor: Actor, input: { warehouseId: string; items: { productId: string; qtyBase: string }[]; today: string }): Promise<ReservedPick[]> {
+    const picks = await this.allocate(tx, actor, input);
+    const out: ReservedPick[] = [...picks].flatMap(([productId, ps]) => ps.map((p) => ({ productId, locationId: p.locationId, batchId: p.batchId, qtyBase: p.qty })));
+    for (const p of out) {
+      await tx.$executeRaw`
+        UPDATE inventory.stock_balances SET qty_reserved = qty_reserved + ${p.qtyBase}::numeric, updated_at = now()
+        WHERE product_id = ${p.productId}::uuid AND location_id = ${p.locationId}::uuid AND batch_id = ${p.batchId}::uuid`;
+    }
+    return out;
+  }
+
+  /** Give reserved stock back (order closed, line changed). Missing reservations are ignored. */
+  async release(tx: Tx, picks: ReservedPick[]): Promise<void> {
+    const sorted = [...picks].sort((a, b) => key(a.productId, a.locationId, a.batchId).localeCompare(key(b.productId, b.locationId, b.batchId)));
+    for (const p of sorted) {
+      await tx.$executeRaw`
+        UPDATE inventory.stock_balances SET qty_reserved = GREATEST(qty_reserved - ${p.qtyBase}::numeric, 0), updated_at = now()
+        WHERE product_id = ${p.productId}::uuid AND location_id = ${p.locationId}::uuid AND batch_id = ${p.batchId}::uuid`;
+    }
   }
 
   /** Find or create a batch; an existing batch keeps its expiry (a different one is an error). */

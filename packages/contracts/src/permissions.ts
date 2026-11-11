@@ -34,7 +34,17 @@ export const P = {
   payment: { manage: 'accounting.payment.manage' },
   cash: { manage: 'accounting.cash.manage' },
   period: { manage: 'accounting.period.manage' },
+  salesOrder: { view: 'sales.order.view', manage: 'sales.order.manage' },
+  delivery: { manage: 'sales.delivery.manage' },
+  customerReceipt: { manage: 'sales.receipt.manage' },
+  collect: { field: 'sales.collection.create' },
+  salesReturn: { manage: 'sales.return.manage' },
+  ar: { view: 'sales.ar.view' },
+  promo: { manage: 'core.promo.manage' },
 } as const;
+
+/** Permissions that grant entry to the Sales area (any one of them). */
+export const SALES_AREA_PERMISSIONS = [P.salesOrder.view, P.salesOrder.manage, P.delivery.manage, P.customerReceipt.manage, P.collect.field, P.salesReturn.manage, P.ar.view, P.promo.manage] as const;
 
 /** Permissions that grant entry to the Finance area (any one of them). */
 export const ACCOUNTING_AREA_PERMISSIONS = [P.accReport.view, P.coa.manage, P.journal.manage, P.ap.view, P.payment.manage, P.cash.manage, P.period.manage] as const;
@@ -110,4 +120,11 @@ export const PERMISSION_GROUPS: { module: string; label: string }[] = [
   { module: 'accounting.payment', label: 'Pembayaran supplier' },
   { module: 'accounting.cash', label: 'Kas & bank' },
   { module: 'accounting.period', label: 'Periode akuntansi' },
+  { module: 'sales.order', label: 'Sales order' },
+  { module: 'sales.delivery', label: 'Surat jalan' },
+  { module: 'sales.receipt', label: 'Pelunasan pelanggan' },
+  { module: 'sales.collection', label: 'Tagihan lapangan' },
+  { module: 'sales.return', label: 'Retur penjualan' },
+  { module: 'sales.ar', label: 'Piutang' },
+  { module: 'core.promo', label: 'Promo' },
 ];

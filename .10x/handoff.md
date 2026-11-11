@@ -1,19 +1,11 @@
-# Handoff → M5 Sales Grosir + AR
+# Handoff → M6 Distribusi
 
-M4 selesai (branch `feat/m4-accounting`, menunggu merge & tag v0.5.0). Buku besar dev sudah dibangun dari semua kejadian (replay) dan berisi biaya operasional 3 bulan (`seed-accounting`).
+M5 selesai (branch `feat/m5-sales`, menunggu merge & tag v0.6.0). Data dev: ± 40 SO, surat jalan, faktur, pelunasan, setoran, retur (`seed-sales`).
 
-Titik sambung untuk M5:
-- Tambah aturan ke mesin posting (`accounting/domain/posting.ts` + `EventPoster`): DO/pengiriman → HPP / Persediaan (dari `inventory.StockPosted` movement DO), faktur penjualan → Piutang / Penjualan Grosir + PPN Keluaran, pelunasan → Kas/Bank / Piutang.
-- Sub-ledger piutang meniru `ap_items` (tabel `ar_items`, pola pembayaran = `SupplierPayment`).
-- Tanggal dokumen penjualan dicek `AccountingFacade.assertPeriodOpen`.
-- Pemetaan kunci baru: AR, SALES_WHOLESALE, VAT_OUT, COGS (akun sudah ada di COA seed).
+Titik sambung untuk M6 (ADR-019 §5):
+- Surat jalan M5 (`sales.deliveries`, status DRAFT → IN_TRANSIT → DELIVERED/PARTIAL/REJECTED) adalah dokumen yang dibawa trip. M6 menambah **pick list** (gabungan beberapa DO, urut rak dari `picks`/reservasi), **trip** (armada, sopir, urutan drop) dan **halaman sopir** yang memanggil aksi yang sama: `POST /sales/deliveries/:id/depart` dan `/confirm` (bisa dipindah ke service distribusi lewat facade sales).
+- Reservasi per baris SO ada di `sales.so_reservations`; `InventoryFacade.issueReserved` mengeluarkan stok dari reservasi.
+- Barang ditolak kembali lewat movement RTW ke rak staging; faktur otomatis saat konfirmasi.
 
-Pola wajib (M0–M4):
-- Modul `core/<nama>` atau `<modul>` dengan schema sendiri; lintas modul lewat `public/` facade.
-- Dokumen dengan approval: `ApprovalFacade.submit` + handler event idempoten per status.
-- Kode error: `_NOT_FOUND`→404, `_CONFLICT`/`_DUPLICATE_`→409, `_FORBIDDEN`→403, lainnya 422.
-- Migrasi: `prisma migrate diff` → folder → `migrate deploy` (jangan reset); trigger SQL ditambahkan manual ke migration.sql.
-- API dev (`pnpm --filter @vantor/api start`) tidak me-watch: build `dist` + restart setelah ubah kode.
-- Zod 4: field opsional pakai `.optional()` di luar `union`.
-- Web: Suspense di page server untuk hook URL/`new Date()`, komponen design system, E2E `workers: 1`.
-- Data dummy berurutan: `seed-master` → `seed-stock` → `seed-purchasing` → `accounting:replay` → `seed-accounting`.
+Pola wajib (M0–M5): facade `public/`, approval via event idempoten, kode error → HTTP, migrasi `migrate diff` + `deploy` (+ SQL manual untuk trigger/CHECK), kunci izin 3 bagian, API dev perlu build `dist` + restart, Zod 4 `.optional()` di luar union, web: Suspense untuk hook URL/tanggal, jangan setState langsung di effect, E2E `workers: 1`.
+Data dummy berurutan: `seed-master` → `seed-stock` → `seed-purchasing` → `accounting:replay` → `seed-accounting` → `seed-sales`.

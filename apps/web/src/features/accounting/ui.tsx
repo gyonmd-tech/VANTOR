@@ -46,7 +46,8 @@ export function CashAccountSelect({ id, label, value, onChange, variant = 'field
   const options = [
     ...(allowAll ? [{ value: '', label: 'Semua' }] : []),
     ...(data ?? [])
-      .filter((c) => c.isActive && c.id !== exclude)
+      // GIRO & Kas Salesman are system accounts (ADR-020): not chosen by hand.
+      .filter((c) => c.isActive && c.id !== exclude && (c.kind === 'CASH' || c.kind === 'BANK'))
       .map((c) => ({ value: c.id, label: c.name, description: `${c.code} · ${c.branch.code} · saldo ${formatRupiah(c.balance)}`, group: c.kind === 'BANK' ? 'Bank' : 'Kas' })),
   ];
   return <Dropdown id={id} label={label ?? (id ? undefined : 'Rekening')} variant={variant} prefix={variant === 'filter' ? 'Rekening' : undefined} value={value} onChange={onChange} options={options} placeholder="Pilih rekening" />;

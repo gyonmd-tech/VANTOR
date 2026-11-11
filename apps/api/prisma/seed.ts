@@ -43,24 +43,29 @@ const PO_VIEW = 'purchasing.order.view';
 // M4 accounting (spec m4-accounting).
 const REPORT = 'accounting.report.view';
 const AP_VIEW = 'accounting.ap.view';
+// M5 sales (spec m5-sales).
+const SO_VIEW = 'sales.order.view';
+const AR_VIEW = 'sales.ar.view';
 const INV_MANAGE = [STOCK, COST, 'inventory.transfer.request', 'inventory.transfer.manage', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'inventory.reorder.manage'];
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
     code: 'DIRECTOR',
     name: 'Direktur',
-    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW],
+    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, SO_VIEW, AR_VIEW],
   },
   { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, PO_VIEW, 'purchasing.request.create'] },
-  { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.partner.manage', 'core.price.manage', 'core.datahub.import', 'core.datahub.export', STOCK] },
-  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST, PO_VIEW, 'purchasing.invoice.manage', 'core.branch.view', REPORT, AP_VIEW, 'accounting.payment.manage', 'accounting.period.manage'] },
-  { code: 'ACCOUNTANT', name: 'Akuntan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, 'accounting.coa.manage', 'accounting.journal.manage', 'accounting.cash.manage'] },
-  { code: 'FINANCE_STAFF', name: 'Staf Keuangan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', PO_VIEW, AP_VIEW, 'accounting.payment.manage', 'accounting.cash.manage'] },
+  { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.partner.manage', 'core.price.manage', 'core.datahub.import', 'core.datahub.export', STOCK, 'core.branch.view', SO_VIEW, 'sales.order.manage', 'sales.return.manage', AR_VIEW, 'core.promo.manage'] },
+  { code: 'SALES_ADMIN', name: 'Admin Sales', permissions: [...VIEW, ...MASTER_VIEW, STOCK, 'core.branch.view', SO_VIEW, 'sales.order.manage', 'sales.delivery.manage', 'sales.return.manage', AR_VIEW] },
+  { code: 'SALESMAN', name: 'Salesman', permissions: [...VIEW, ...MASTER_VIEW, STOCK, SO_VIEW, 'sales.order.manage', 'sales.collection.create', 'sales.return.manage'] },
+  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST, PO_VIEW, 'purchasing.invoice.manage', 'core.branch.view', REPORT, AP_VIEW, 'accounting.payment.manage', 'accounting.period.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage'] },
+  { code: 'ACCOUNTANT', name: 'Akuntan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, 'accounting.coa.manage', 'accounting.journal.manage', 'accounting.cash.manage', SO_VIEW, AR_VIEW] },
+  { code: 'FINANCE_STAFF', name: 'Staf Keuangan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', PO_VIEW, AP_VIEW, 'accounting.payment.manage', 'accounting.cash.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage'] },
   { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, ...MASTER_VIEW, 'core.product.create', 'core.product.update', 'core.category.manage', 'core.partner.manage', 'core.datahub.import', 'core.datahub.export', STOCK, COST, 'inventory.reorder.manage', PO_VIEW, 'purchasing.order.manage', 'purchasing.return.manage', 'purchasing.invoice.manage'] },
   {
     code: 'WAREHOUSE_HEAD',
     name: 'Kepala Gudang',
-    permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, 'core.datahub.import', 'core.datahub.export', PO_VIEW, 'purchasing.request.create', 'purchasing.receipt.create', 'purchasing.return.manage'],
+    permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, 'core.datahub.import', 'core.datahub.export', PO_VIEW, 'purchasing.request.create', 'purchasing.receipt.create', 'purchasing.return.manage', SO_VIEW, 'sales.delivery.manage', 'sales.return.manage'],
   },
   {
     code: 'STORE_HEAD',
@@ -114,6 +119,8 @@ const FORMATS: [docType: string, name: string, pattern: string, reset: 'MONTHLY'
   ['JV', 'Jurnal Manual', '{TYPE}/{YYYY}/{MM}/{SEQ:5}', 'MONTHLY'],
   ['JU', 'Jurnal Otomatis', '{TYPE}/{YYYY}/{MM}/{SEQ:6}', 'MONTHLY'],
   ['CB', 'Bukti Kas/Bank', STD, 'MONTHLY'],
+  ['SRT', 'Retur Penjualan', STD, 'MONTHLY'],
+  ['DEP', 'Setoran Salesman', STD, 'MONTHLY'],
   ['TEST', 'Uji Aturan Approval', 'UJI/{BRANCH}/{YYYY}/{SEQ:4}', 'YEARLY'],
 ];
 
@@ -251,6 +258,12 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       await db.approvalRule.create({ data: { id: uuidv7(), companyId: company.id, docType, level: 1, approverRoleId: roleIds.FINANCE_MANAGER!, minAmount } });
     }
   }
+  // ─── M5: SO (only submitted when it has a reason: limit, overdue, discount) and sales returns ─
+  for (const docType of ['SO', 'SRT']) {
+    if ((await db.approvalRule.count({ where: { companyId: company.id, docType } })) === 0) {
+      await db.approvalRule.create({ data: { id: uuidv7(), companyId: company.id, docType, level: 1, approverRoleId: roleIds.SALES_MANAGER!, minAmount: null } });
+    }
+  }
 
   // ─── M4: chart of accounts (SAK EP), posting keys and cash/bank accounts (never overwritten) ─
   const accountIds: Record<string, string> = {};
@@ -290,6 +303,10 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       ['manajer.keuangan', 'Agus Setiawan', 'FINANCE_MANAGER', branchIds],
       ['akuntan', 'Maya Puspita', 'ACCOUNTANT', branchIds],
       ['staf.keuangan', 'Fajar Nugroho', 'FINANCE_STAFF', branchIds],
+      ['manajer.sales', 'Lina Marlina', 'SALES_MANAGER', branchIds],
+      ['admin.sales', 'Yuni Kartika', 'SALES_ADMIN', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
+      ['salesman.1', 'Dedi Kurniawan', 'SALESMAN', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
+      ['salesman.2', 'Rudi Hartono', 'SALESMAN', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
     ];
     for (const [username, fullName, role, branches] of demo) {
       const u = await db.user.upsert({
