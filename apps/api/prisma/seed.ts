@@ -319,6 +319,32 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     }
   }
 
+  // ─── Profile identity per role (design 07–09): look, motto, skills. Created once, never overwritten. ─
+  const PROFILES: Record<string, { motif: string; color: string; motto: string; skills: string[]; joined: string; phone: string }> = {
+    [adminUsername]: { motif: 'TITIK', color: 'LILA', motto: 'Sistem jalan, semua tenang.', skills: ['Hak akses', 'Data Hub', 'Backup'], joined: '2018-02-01', phone: '0812-1000-0001' },
+    'manajer.ops': { motif: 'KONTUR', color: 'PASIR', motto: 'Semua cabang terlayani tepat waktu.', skills: ['Operasional', 'Approval PO', 'Rute'], joined: '2017-06-12', phone: '0812-1000-0002' },
+    direktur: { motif: 'JALUR', color: 'MALAM', motto: 'Tumbuh sehat, bukan sekadar besar.', skills: ['Strategi', 'Keuangan', 'Kemitraan'], joined: '2012-01-02', phone: '0812-1000-0003' },
+    'kepala.gudang': { motif: 'RAK', color: 'LANGIT', motto: 'Rak rapi, stok pasti. Ada barang ED dekat? Kabari saya duluan.', skills: ['Opname', 'Forklift SIO', 'K3 Gudang', 'FEFO'], joined: '2019-03-04', phone: '0812-1000-0004' },
+    'kepala.toko': { motif: 'TITIK', color: 'BATA', motto: 'Rak display penuh, pelanggan senang.', skills: ['Display', 'Kasir', 'Stok toko'], joined: '2020-08-17', phone: '0812-1000-0005' },
+    'staf.purchasing': { motif: 'KEMASAN', color: 'DAUN', motto: 'Harga terbaik, barang tepat waktu.', skills: ['Negosiasi', 'PO', '3-way match'], joined: '2021-05-10', phone: '0812-1000-0006' },
+    'manajer.keuangan': { motif: 'GELOMBANG', color: 'LILA', motto: 'Kas lancar, laporan tepat waktu.', skills: ['Tutup buku', 'Pajak', 'Arus kas'], joined: '2016-09-01', phone: '0812-1000-0007' },
+    akuntan: { motif: 'GELOMBANG', color: 'LANGIT', motto: 'Debit sama dengan kredit, setiap hari.', skills: ['SAK EP', 'Rekonsiliasi', 'Jurnal'], joined: '2022-02-14', phone: '0812-1000-0008' },
+    'staf.keuangan': { motif: 'TITIK', color: 'DAUN', motto: 'Bayar tepat waktu, tagih tepat jumlah.', skills: ['Pembayaran', 'Giro', 'Setoran'], joined: '2023-01-09', phone: '0812-1000-0009' },
+    'manajer.sales': { motif: 'JALUR', color: 'BATA', motto: 'Pelanggan setia lahir dari janji yang ditepati.', skills: ['Promo', 'Kredit pelanggan', 'Coaching'], joined: '2015-11-23', phone: '0812-1000-0010' },
+    'admin.sales': { motif: 'KEMASAN', color: 'LIMAU', motto: 'SO masuk, barang keluar, faktur rapi.', skills: ['Sales order', 'Surat jalan', 'Faktur'], joined: '2022-07-04', phone: '0812-1000-0011' },
+    'salesman.1': { motif: 'JALUR', color: 'MALAM', motto: 'Pelanggan pulang senyum, faktur pulang lunas.', skills: ['Bekasi–Cikarang', 'Penagihan', 'Agen'], joined: '2022-01-17', phone: '0812-1000-0012' },
+    'salesman.2': { motif: 'KONTUR', color: 'DAUN', motto: 'Satu kunjungan, satu solusi.', skills: ['Tambun–Cibitung', 'Warung', 'Minimarket'], joined: '2023-04-03', phone: '0812-1000-0013' },
+  };
+  const profileUsers = await db.user.findMany({ where: { companyId: company.id, username: { in: Object.keys(PROFILES) } }, select: { id: true, username: true } });
+  for (const u of profileUsers) {
+    const p = PROFILES[u.username]!;
+    await db.userProfile.upsert({
+      where: { userId: u.id },
+      create: { userId: u.id, motif: p.motif, color: p.color, motto: p.motto, skills: p.skills, phone: p.phone, joinedAt: new Date(`${p.joined}T00:00:00Z`) },
+      update: {},
+    });
+  }
+
   return { companyId: company.id, adminId: admin.id, roleIds, branchIds, branchByCode };
 }
 

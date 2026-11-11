@@ -31,3 +31,5 @@ Ide ditinjau saat review milestone: dijadwalkan ke milestone tertentu, tetap di 
 | 2026-11-11 | Pengambilan grosir di toko (tanpa pengiriman) | sales | 2 | 2 | M7 |
 | 2026-11-11 | Bundling promo lintas produk | pricing | 1 | 2 | M7 |
 | 2026-11-11 | Lepas otomatis reservasi SO yang lama tidak dikirim | sales | 2 | 1 | M6 |
+| 2026-11-11 | Modul Karyawan/HRD: papan kartu profil karyawan aktif bergaya pipeline (pakai identitas profil) | hr | 2 | 3 | Setelah M8 |
+| 2026-11-11 | Implementasi halaman masuk baru (desain canvas 10–12: akun tersimpan di perangkat, sisa percobaan, hitung mundur kunci) | core | 2 | 2 | Setelah disetujui |

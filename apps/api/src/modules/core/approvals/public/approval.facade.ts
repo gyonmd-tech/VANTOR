@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError, uuidv7 } from '@vantor/domain-kit';
 import { Prisma } from '../../../../generated/prisma/client.js';
-import type { Tx } from '../../../../platform/prisma/prisma.service.js';
+import type { PrismaService, Tx } from '../../../../platform/prisma/prisma.service.js';
 import { OutboxService } from '../../../../platform/outbox/outbox.service.js';
 import { makeEvent } from '../../../../platform/outbox/domain-event.js';
 import type { Actor } from '../../../../platform/auth/actor.js';
@@ -80,6 +80,15 @@ export class ApprovalFacade {
   }
 
   /** The owning module withdraws a pending request (e.g. its document was cancelled). */
+  /** Decisions made by a user since a date: count and average hours from request to decision. */
+  async decisionStats(db: Tx | PrismaService, companyId: string, userId: string, since: Date): Promise<{ count: number; avgHours: number | null }> {
+    const rows = await db.$queryRaw<{ n: bigint; avg_h: number | null }[]>`
+      SELECT COUNT(*) AS n, AVG(EXTRACT(EPOCH FROM (s.decided_at - r.created_at)) / 3600)::float8 AS avg_h
+      FROM core.approval_steps s JOIN core.approval_requests r ON r.id = s.request_id
+      WHERE r.company_id = ${companyId}::uuid AND s.decided_by = ${userId}::uuid AND s.decided_at >= ${since}`;
+    return { count: Number(rows[0]?.n ?? 0), avgHours: rows[0]?.avg_h ?? null };
+  }
+
   async cancel(tx: Tx, actor: Actor, docType: string, docId: string): Promise<boolean> {
     const r = await tx.approvalRequest.updateMany({
       where: { companyId: actor.companyId, docType, docId, status: 'PENDING' },

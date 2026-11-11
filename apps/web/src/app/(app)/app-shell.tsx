@@ -5,10 +5,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Avatar } from '@/components/kit';
+import { defaultIdentity } from '@vantor/contracts';
+import { UserAvatar } from '@/components/identity';
 import { IconChevronRight, IconClose, IconLogout, IconMenu, IconSidebar } from '@/components/icons';
 import { useMe } from '@/features/auth/use-me';
 import { roleLabel } from '@/features/dashboard/roles';
+import { useUserCards } from '@/features/profile/api';
 import { useNavTree } from '@/features/shell/nav';
 import { useNavPrefs } from '@/features/shell/prefs';
 import { NAV_SEARCH_ID, NavTree } from '@/features/shell/sidebar';
@@ -25,22 +27,28 @@ function Brand({ compact }: { compact?: boolean }) {
 
 function UserCard({ rail, onLogout }: { rail?: boolean; onLogout: () => void }) {
   const { data: me } = useMe();
+  const { data: cards } = useUserCards(me ? [me.id] : []);
+  const card = cards?.[0];
+  const color = card?.color ?? (me ? defaultIdentity(me.id).color : 'LANGIT');
+  const avatar = (size: number, decorative?: boolean) => <UserAvatar name={me?.fullName ?? ''} color={color} photoUrl={card?.photoUrl} size={size} decorative={decorative} />;
   if (rail) {
     return (
       <button type="button" onClick={onLogout} aria-label={`Keluar (${me?.fullName ?? ''})`} title="Keluar" className="rounded-full">
-        <Avatar name={me?.fullName ?? ''} size={40} />
+        {avatar(40)}
       </button>
     );
   }
   return (
     <div className="flex items-center gap-2.5 rounded-card bg-surface-2 p-2">
-      <Avatar name={me?.fullName ?? ''} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium" data-testid="current-user">
-          {me ? me.fullName : '…'}
+      <Link href="/account" title="Profil saya" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-card">
+        {avatar(36, true)}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium" data-testid="current-user">
+            {me ? me.fullName : '…'}
+          </span>
+          <span className="block truncate text-xs text-muted">{me ? roleLabel(me.roles) : ''}</span>
         </span>
-        <span className="block truncate text-xs text-muted">{me ? roleLabel(me.roles) : ''}</span>
-      </span>
+      </Link>
       <button type="button" onClick={onLogout} aria-label="Keluar" title="Keluar" className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-surface">
         <IconLogout size={16} />
       </button>

@@ -24,7 +24,7 @@ export const VIEWER = { username: 'kasir.test', password: 'Test-Kasir-Password-1
 
 export async function createTestApp() {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: process.env.TEST_LOG ? ['error'] : false });
   configureApp(app);
   await app.init();
   const prisma = app.get(PrismaService);

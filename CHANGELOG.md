@@ -4,6 +4,17 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Ditambahkan
+- **Profil saya** (`/account`): banner identitas (motif × warna, atau foto banner 4:1) + foto profil (atau monogram berwarna), status kerja (Bertugas/Istirahat/Cuti sampai tanggal), motto & keahlian, statistik bulan ini (dokumen diproses, approval diputuskan + rata-rata jam, hari aktif, masuk terakhir), tab Ringkasan · Aktivitas · Akses & cabang · Keamanan · Preferensi.
+- **Ubah tampilan**: pilih motif & warna (atau acak), unggah foto profil (dipotong 400×400 di browser) dan foto banner; **Edit profil**: motto, keahlian, telepon, status.
+- Keamanan: daftar perangkat aktif + keluarkan sesi lain; ganti password pindah ke tab Keamanan. Preferensi notifikasi tersimpan per pengguna.
+- Kartu pengguna di sidebar memakai avatar identitas dan menuju profil; menu "Akun saya" → "Profil saya".
+- Data demo: profil per peran (motif, warna, motto, keahlian, tanggal bergabung) di `prisma db seed`.
+- Desain halaman masuk web & mobile (canvas 10–12) — belum diimplementasikan.
+
+### Diperbaiki
+- Statistik profil membaca tabel `core.audit_log` (sebelumnya salah nama → 500).
+
 ## [0.6.0] — 2026-11-11 — M5 Sales Grosir + Piutang
 
 ### Ditambahkan

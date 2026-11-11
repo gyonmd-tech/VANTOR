@@ -60,6 +60,7 @@ model User {
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   company  Company            @relation(fields: [companyId], references: [id])
+  profile  UserProfile?
   roles    UserRole[]
   branches UserBranchAccess[]
   sessions Session[]
@@ -1590,4 +1591,29 @@ model SalesReturnLine {
   @@index([invoiceLineId])
   @@map("sales_return_lines")
   @@schema("sales")
+}
+
+/// Personal profile & identity (profile design 07–09): banner motif × color, photo, motto, skills.
+model UserProfile {
+  userId        String    @id @map("user_id") @db.Uuid
+  motif         String?   @db.VarChar(16) // RAK | JALUR | KONTUR | TITIK | KEMASAN | GELOMBANG (null = from id)
+  color         String?   @db.VarChar(16) // LIMAU | LANGIT | PASIR | BATA | DAUN | LILA | MALAM
+  motto         String?   @db.VarChar(160)
+  skills        String[]  @default([])
+  phone         String?   @db.VarChar(32)
+  workStatus    String    @default("ON_DUTY") @map("work_status") @db.VarChar(12) // ON_DUTY | BREAK | LEAVE
+  statusUntil   DateTime? @map("status_until") @db.Date
+  joinedAt      DateTime? @map("joined_at") @db.Date
+  photo         Bytes?
+  photoType     String?   @map("photo_type") @db.VarChar(32)
+  photoVersion  Int       @default(0) @map("photo_version")
+  banner        Bytes?
+  bannerType    String?   @map("banner_type") @db.VarChar(32)
+  bannerVersion Int       @default(0) @map("banner_version")
+  notify        Json?
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+  @@schema("core")
 }

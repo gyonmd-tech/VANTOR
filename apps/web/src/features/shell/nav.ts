@@ -118,7 +118,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
       title: 'Ruang kerja',
       items: [
         ...(admin.length ? [{ key: 'admin', label: 'Administrasi', icon: 'settings' as const, children: admin }] : []),
-        { key: 'account', label: 'Akun saya', icon: 'user', href: '/account' },
+        { key: 'account', label: 'Profil saya', icon: 'user', href: '/account' },
       ],
     },
   ];
