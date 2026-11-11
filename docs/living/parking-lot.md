@@ -25,3 +25,9 @@ Ide ditinjau saat review milestone: dijadwalkan ke milestone tertentu, tetap di 
 | 2026-11-10 | Rekonsiliasi bank (centang mutasi rekening koran) | accounting | 2 | 2 | Setelah M5 |
 | 2026-11-10 | Alokasi biaya kantor pusat ke toko (laba bersih per toko) | accounting | 2 | 2 | M8 |
 | 2026-11-10 | Jurnal penutup akhir tahun (L/R → laba ditahan) | accounting | 2 | 1 | Sebelum demo tahunan |
+| 2026-11-11 | Status "pelanggan ditahan" (blokir SO baru) | sales | 2 | 1 | Setelah M6 |
+| 2026-11-11 | Tolakan giro (kembali jadi piutang + biaya) | sales | 2 | 2 | Setelah M6 |
+| 2026-11-11 | Komisi salesman | sales | 2 | 2 | M8 |
+| 2026-11-11 | Pengambilan grosir di toko (tanpa pengiriman) | sales | 2 | 2 | M7 |
+| 2026-11-11 | Bundling promo lintas produk | pricing | 1 | 2 | M7 |
+| 2026-11-11 | Lepas otomatis reservasi SO yang lama tidak dikirim | sales | 2 | 1 | M6 |

@@ -1,0 +1,6 @@
+# QA — M5 (2026-11-11)
+- Unit: 9 sales (harga, PPN, alasan approval, status kirim, alokasi tertua, setoran) + 3 promo.
+- Integration `m5.int.ts` (8): harga minimum + bonus, SO salesman diskon 3% lewat limit → approval → reservasi (stok fisik tetap, dipesan 13 DUS) & stok dipesan tak bisa diambil dokumen lain, kirim melebihi sisa ditolak, berangkat + konfirmasi 9/10 + bonus → RTW 1 DUS, faktur & jatuh tempo, HPP jurnal, tagihan lapangan (Kas Salesman), lebih bayar ditolak, giro → cair → tidak bisa dua kali, setoran kurang wajib alasan → selisih kas, retur > sisa ditolak, retur sebelum approval ditolak, retur rusak → karantina + saldo kredit, tutup SO melepas reservasi, izin (salesman lain 403, staf keuangan buat SO 403, salesman pelunasan kantor 403), checklist Piutang & Persediaan, replay, keseimbangan, invarian reservasi.
+- E2E `m5-sales.spec.ts`: salesman SO di HP (diskon 7% → alasan approval tampil) → Manajer Penjualan setujui di HP → kepala gudang buat & berangkatkan surat jalan, 1 dari 2 diterima → faktur → staf keuangan pelunasan → dashboard Penjualan di HP.
+- Regresi: perubahan alokasi FEFO (dipesan) — seluruh test M2/M3/M4 tetap lulus.
+- Data dev setelah `seed-sales`: checklist November — Piutang selisih Rp 0, Utang Rp 0, Persediaan Rp 0,04 (pembulatan, dalam toleransi); neraca & neraca saldo seimbang.

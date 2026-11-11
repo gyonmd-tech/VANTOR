@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M5 Sales Grosir + AR — Phase 4 implementasi (branch `feat/m5-sales`)
+**Fase saat ini:** M5 Sales Grosir + AR selesai — menunggu merge `feat/m5-sales` & tag v0.6.0
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -93,4 +93,6 @@
 - [x] Q4 (2026-11-11): **B** — diajukan dari faktur (qty ≤ difaktur − diretur) → approval Manajer Penjualan → gudang terima & periksa (baik ke rak, rusak ke karantina) → posting stok (HPP saat jual) + nota kredit (Retur Penjualan + PPN / Piutang); faktur lunas → saldo kredit pelanggan
 - [x] Q5 (2026-11-11): **C** — harga dari daftar harga (harga terbaik bila qty memenuhi minimum) + diskon baris berbatas peran (Salesman 2%, Admin Sales 5%, bisa diubah) → di atas batas approval Manajer Penjualan (satu kartu dengan kredit) + **promo grosir** (beli N gratis M, diskon % periode) di M5; mesin promo dipakai ulang M7
 - [x] Desain disetujui ("Setuju, kerjakan") → spec `.10x/specs/2026-11-11-m5-sales-design.md`, ADR-019/020/021 Accepted, keputusan per peran
-- [ ] Implementasi tugas 1–11 (decisions/engineering-manager/m5-sales.md)
+- [x] Implementasi tugas 1–11 (API, web, seed, `seed-sales`; checklist dev: piutang & utang selisih 0)
+- [x] Verifikasi — review `.10x/reviews/2026-11-11-m5-review.md`
+- [ ] Merge ke main + tag v0.6.0 (menunggu pemilik)

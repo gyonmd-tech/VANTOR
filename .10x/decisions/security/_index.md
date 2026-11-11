@@ -6,3 +6,4 @@ Checklist per fitur: docs/foundation/08 §7.
 - [m1a-admin-foundation](m1a-admin-foundation.md) — review M1a
 - [m1b-master-data-hub](m1b-master-data-hub.md) — review M1b
 - [m4-accounting](m4-accounting.md) — izin keuangan, buku besar append-only
+- [m5-sales](m5-sales.md) — scope salesman, kas lapangan

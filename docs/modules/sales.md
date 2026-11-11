@@ -1,6 +1,6 @@
 # Spek Modul: Sales Grosir
 
-**Kode:** `sales` · **Status:** Draft · **Milestone:** M5 · **Terakhir diupdate:** 2026-11-08
+**Kode:** `sales` · **Status:** Stable (v0.6.0) · **Milestone:** M5 · **Terakhir diupdate:** 2026-11-11
 
 > Penjualan ke pelanggan grosir (warung, minimarket, agen): order, kontrol kredit, faktur, pelunasan, dan retur. Alurnya ada di [Alur Bisnis §2](../foundation/04-alur-bisnis.md#2-order-to-cash-grosir-jual-sampai-terima-uang).
 
@@ -27,10 +27,13 @@
 | SAL-R05 | Faktur dibuat dari qty yang diterima di DO. Jatuh tempo = tanggal faktur + termin |
 | SAL-R06 | Pelunasan dialokasikan ke faktur tertua lebih dulu (default, bisa diubah manual) |
 | SAL-R07 | Retur wajib referensi faktur/DO. Barang rusak masuk lokasi karantina |
+| SAL-R08 | Surat jalan tidak melebihi sisa SO; berangkat dari stok yang dipesan (ADR-019) |
+| SAL-R09 | Salesman hanya melihat & mengelola pelanggannya sendiri |
+| SAL-R10 | Setoran salesman: kekurangan wajib alasan, dicatat sebagai selisih kas (ADR-020) |
 
 ## 11. Pertanyaan terbuka
 | # | Pertanyaan | Pengaruh ke |
 |---|---|---|
-| 1 | Apakah salesman juga menagih dan menerima uang tunai? | Kas, setoran salesman |
+| 1 | ~~Salesman menagih?~~ Terjawab M5: ya, lewat Kas Salesman & setoran (ADR-020) | – |
 | 2 | Apakah pelanggan bisa ambil sendiri di gudang/toko (tanpa pengiriman)? | Alur DO |
 | 3 | Bagaimana komisi salesman dihitung? | Laporan / parking lot |

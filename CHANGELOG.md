@@ -4,6 +4,18 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-11-11 — M5 Sales Grosir + Piutang
+
+### Ditambahkan
+- Menu **Penjualan**: Sales order, Surat jalan, Faktur, Retur penjualan, Piutang & penagihan, Setoran salesman, Promo, Laporan penjualan; strip Penjualan di dashboard.
+- **Sales order** (bisa di HP untuk salesman): harga otomatis dari daftar harga pelanggan (harga terbaik per qty minimum), **promo** otomatis (beli N gratis M, diskon %), diskon manual berbatas peran; cek **kredit** (limit, tunggakan) → satu approval Manajer Penjualan dengan semua alasannya.
+- **Reservasi stok FEFO** saat SO terkonfirmasi; stok yang dipesan tidak bisa dipakai dokumen lain.
+- **Surat jalan** + cetak: berangkat = stok keluar dari batch yang dipesan; konfirmasi terima sebagian/ditolak → barang ditolak kembali ke gudang, **faktur otomatis** + cetak.
+- **Piutang**: daftar jatuh tempo, umur piutang; **pelunasan** transfer/tunai/**giro** (Giro Diterima → cairkan ke bank), alokasi faktur tertua dulu; **tagihan lapangan** oleh salesman (Kas Salesman) dan **setoran** dengan selisih berjejak.
+- **Retur penjualan** dari faktur → approval → gudang memeriksa (baik/rusak ke karantina) → nota kredit / saldo kredit pelanggan.
+- Jurnal otomatis penjualan (HPP, piutang, penjualan, PPN keluaran, retur) + butir checklist **Piutang = sub-ledger**.
+- Salesman per pelanggan (form & Data Hub), pengaturan batas diskon. Peran Admin Sales & Salesman, user demo `manajer.sales`, `admin.sales`, `salesman.1`, `salesman.2`. Data dummy `uv run seed-sales`.
+
 ## [0.5.0] — 2026-11-10 — M4 Accounting
 
 ### Ditambahkan
