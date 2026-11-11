@@ -26,9 +26,7 @@ export class AuthService {
 
   async login(input: LoginInput, meta: { ip: string | null; userAgent: string | null; requestId: string }) {
     const key = `${input.username.toLowerCase()}|${meta.ip ?? '-'}`;
-    if (this.throttle.isBlocked(key)) {
-      throw new DomainError('AUTH_RATE_LIMITED', 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.');
-    }
+    if (this.throttle.isBlocked(key)) throw this.locked(key);
 
     const user = await this.prisma.user.findUnique({ where: { username: input.username } });
     const valid = await verify(user?.passwordHash ?? (await getDummyHash()), input.password).catch(() => false);
@@ -44,7 +42,10 @@ export class AuthService {
           }),
         );
       }
-      throw new DomainError('AUTH_INVALID_CREDENTIALS', 'Username atau password salah.');
+      // Same message whether the username or the password was wrong; attempts are counted per username+IP.
+      if (this.throttle.isBlocked(key)) throw this.locked(key);
+      const attemptsLeft = this.throttle.attemptsLeft(key);
+      throw new DomainError('AUTH_INVALID_CREDENTIALS', `Username atau kata sandi salah. Sisa ${attemptsLeft} percobaan sebelum dikunci sementara.`, { attemptsLeft });
     }
 
     this.throttle.reset(key);
@@ -58,6 +59,12 @@ export class AuthService {
       });
     });
     return session;
+  }
+
+  private locked(key: string) {
+    const retryAfterSec = Math.ceil(this.throttle.retryAfterMs(key) / 1000);
+    const min = Math.max(1, Math.ceil(retryAfterSec / 60));
+    return new DomainError('AUTH_RATE_LIMITED', `Terlalu banyak percobaan. Coba lagi dalam ${min} menit.`, { retryAfterSec });
   }
 
   /** A5: change own password; other sessions are revoked, the current one stays (CORE-R10). */

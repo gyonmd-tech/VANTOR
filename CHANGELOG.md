@@ -4,6 +4,24 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Ditambahkan
+- **Profil saya** (`/account`): banner identitas (motif × warna, atau foto banner 4:1) + foto profil (atau monogram berwarna), status kerja (Bertugas/Istirahat/Cuti sampai tanggal), motto & keahlian, statistik bulan ini (dokumen diproses, approval diputuskan + rata-rata jam, hari aktif, masuk terakhir), tab Ringkasan · Aktivitas · Akses & cabang · Keamanan · Preferensi.
+- **Ubah tampilan**: pilih motif & warna (atau acak), unggah foto profil (dipotong 400×400 di browser) dan foto banner; **Edit profil**: motto, keahlian, telepon, status.
+- Keamanan: daftar perangkat aktif + keluarkan sesi lain; ganti password pindah ke tab Keamanan. Preferensi notifikasi tersimpan per pengguna.
+- Kartu pengguna di sidebar memakai avatar identitas dan menuju profil; menu "Akun saya" → "Profil saya".
+- Data demo: profil per peran (motif, warna, motto, keahlian, tanggal bergabung) di `prisma db seed`.
+- **Halaman masuk baru** (web & mobile, desain canvas 10–12): latar lembut berwarna merek, kartu putih di tengah, tampilkan/sembunyikan kata sandi, pesan salah sandi dengan **sisa percobaan**, **hitung mundur** saat terkunci sementara, info "Lupa kata sandi?" (reset oleh Admin IT), status server.
+- **Ingat perangkat ini**: perangkat menyimpan daftar akun (nama, peran, warna — tanpa kata sandi), sehingga masuk berikutnya cukup "Halo lagi, …" + kata sandi; bisa ganti akun atau menghapus akun dari perangkat.
+- API: galat domain menyertakan `meta` (login: `attemptsLeft`, `retryAfterSec`).
+- **Logo resmi Vantor** dari brand kit di sidebar, header mobile, dan halaman masuk; favicon, ikon aplikasi (apple-touch, 192/512, maskable), manifest, gambar OG, `theme-color`.
+
+### Diubah
+- Label "Password" di halaman masuk menjadi "Kata sandi".
+
+### Diperbaiki
+- File statis (logo, ikon, manifest) tidak lagi dialihkan ke halaman masuk oleh proxy.
+- Statistik profil membaca tabel `core.audit_log` (sebelumnya salah nama → 500).
+
 ## [0.6.0] — 2026-11-11 — M5 Sales Grosir + Piutang
 
 ### Ditambahkan

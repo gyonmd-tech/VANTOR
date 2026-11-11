@@ -60,7 +60,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return this.make(400, 'VALIDATION_FAILED', 'Periksa kembali isian Anda.', e.errors);
     }
     if (e instanceof DomainError) {
-      return this.make(statusForDomainCode(e.code), e.code, e.message);
+      return { ...this.make(statusForDomainCode(e.code), e.code, e.message), ...(e.details ? { meta: e.details } : {}) };
     }
     if (e instanceof HttpException) {
       const status = e.getStatus();

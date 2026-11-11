@@ -33,4 +33,6 @@ export type ProblemDetails = {
   code: string;
   detail?: string;
   errors?: { path: string; message: string }[];
+  /** Extra facts for the UI (e.g. `attemptsLeft`, `retryAfterSec` on login). */
+  meta?: Record<string, unknown>;
 };

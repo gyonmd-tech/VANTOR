@@ -39,6 +39,23 @@ describe('LoginThrottle', () => {
     expect(t.isBlocked('u|ip')).toBe(false);
   });
 
+  it('reports attempts left and when a blocked key frees up', () => {
+    let now = 0;
+    const t = new LoginThrottle(3, 1000, () => now);
+    expect(t.attemptsLeft('k')).toBe(3);
+    t.recordFailure('k');
+    now = 200;
+    t.recordFailure('k');
+    expect(t.attemptsLeft('k')).toBe(1);
+    expect(t.retryAfterMs('k')).toBe(0);
+    now = 300;
+    t.recordFailure('k');
+    expect(t.retryAfterMs('k')).toBe(700); // oldest (t=0) expires at 1000
+    now = 1001;
+    expect(t.isBlocked('k')).toBe(false);
+    expect(t.attemptsLeft('k')).toBe(1);
+  });
+
   it('reset clears failures', () => {
     const t = new LoginThrottle(1);
     t.recordFailure('k');

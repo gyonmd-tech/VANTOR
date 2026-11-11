@@ -11,6 +11,8 @@ export const metadata: Metadata = {
   description: 'ERP distributor — PT Sumber Makmur Distribusi',
 };
 
+export const viewport = { themeColor: '#0F141B' };
+
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="id" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>

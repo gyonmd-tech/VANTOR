@@ -9,6 +9,8 @@ import { AppConfig } from './config.js';
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('api/v1');
   app.use(cookieParser());
+  // Profile photos & banners arrive as resized data URLs (≤ ~1 MB).
+  app.useBodyParser('json', { limit: '2mb' });
   app.set('trust proxy', 'loopback');
   app.disable('x-powered-by');
   app.enableShutdownHooks();

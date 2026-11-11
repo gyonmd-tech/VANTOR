@@ -1,22 +1,35 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { VantorLogo } from '@/components/brand';
 import { LoginForm } from './login-form';
 
 export const metadata: Metadata = { title: 'Masuk' };
 
+/** Sign-in (design 10–12): soft blurred brand colors, one centered white card. */
 export default function LoginPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="w-full max-w-sm space-y-6">
-        <div className="space-y-1 text-center">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-lg font-semibold text-accent">V</div>
-          <h1 className="text-2xl font-normal tracking-tight">Vantor ERP</h1>
-          <p className="text-sm text-muted">PT Sumber Makmur Distribusi</p>
-        </div>
-        <Suspense>
-          <LoginForm />
-        </Suspense>
+    <div className="flex min-h-dvh bg-[#F2F1ED] text-[#16181A] sm:p-6">
+      <div className="relative flex flex-1 flex-col items-center overflow-hidden bg-[#E9E7E2] px-4 py-5 sm:rounded-[32px] sm:py-7">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-[20%] -left-[12%] h-[90%] w-[70%] rounded-full bg-[#E6F15F] opacity-75 blur-[120px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute top-[10%] -right-[10%] h-[80%] w-[55%] rounded-full bg-[#CFE0F6] opacity-90 blur-[120px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-[35%] left-[25%] h-[70%] w-[60%] rounded-full bg-[#E2DBF4] opacity-90 blur-[130px]" />
+        <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1392 852" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#16181A" strokeOpacity="0.07" strokeWidth="1.5">
+          <g transform="translate(980 520)">
+            <rect width="420" height="160" rx="6" />
+            <path d="M0 53h420M0 106h420M105 0v160M210 0v160M315 0v160" />
+          </g>
+          <path d="M-20 700C120 700 160 560 300 560S440 660 560 620" />
+          <path d="M-20 730C120 730 160 600 300 600S440 690 560 650" strokeDasharray="4 7" />
+        </svg>
+        <header className="relative flex w-full max-w-[1200px] items-center justify-between">
+          <VantorLogo variant="primary" height={26} />
+        </header>
+        <main className="relative flex w-full flex-1 flex-col items-center justify-center gap-4 py-8 sm:py-10">
+          <Suspense>
+            <LoginForm />
+          </Suspense>
+        </main>
       </div>
-    </main>
+    </div>
   );
 }

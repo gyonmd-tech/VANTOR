@@ -138,3 +138,14 @@ body {
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+/* Brand logo: flat art on light, reversed art when the dark theme is chosen (components/brand.tsx). */
+.brand-dark {
+  display: none;
+}
+:root[data-theme='dark'] .brand-light {
+  display: none;
+}
+:root[data-theme='dark'] .brand-dark {
+  display: inline;
+}
