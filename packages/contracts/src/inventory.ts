@@ -13,6 +13,8 @@ export const MOVEMENT_TYPES = {
   POS: 'Penjualan kasir',
   RET: 'Retur',
   MOVE: 'Pindah rak',
+  RTW: 'Kembali dari pengiriman',
+  SRT: 'Retur penjualan',
 } as const;
 export type MovementType = keyof typeof MOVEMENT_TYPES;
 

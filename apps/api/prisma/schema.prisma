@@ -10,7 +10,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["core", "inventory", "purchasing", "accounting"]
+  schemas  = ["core", "inventory", "purchasing", "accounting", "sales"]
 }
 
 model Company {
@@ -449,6 +449,7 @@ model CustomerProfile {
   priceListId     String?    @map("price_list_id") @db.Uuid
   creditLimit     Decimal    @default(0) @map("credit_limit") @db.Decimal(18, 2)
   paymentTermDays Int        @default(0) @map("payment_term_days")
+  salesmanId      String?    @map("salesman_id") @db.Uuid // M5: field salesman (user)
   partner         Partner    @relation(fields: [partnerId], references: [id], onDelete: Cascade)
   priceList       PriceList? @relation(fields: [priceListId], references: [id])
 
@@ -1098,17 +1099,18 @@ model JournalLine {
 }
 
 model CashAccount {
-  id        String   @id @db.Uuid
-  companyId String   @map("company_id") @db.Uuid
-  code      String   @db.VarChar(16)
-  name      String   @db.VarChar(100)
-  kind      String   @db.VarChar(8) // CASH | BANK
-  accountId String   @unique @map("account_id") @db.Uuid
-  branchId  String   @map("branch_id") @db.Uuid
-  bankName  String?  @map("bank_name") @db.VarChar(60)
-  accountNo String?  @map("account_no") @db.VarChar(40)
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id          String   @id @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  code        String   @db.VarChar(16)
+  name        String   @db.VarChar(100)
+  kind        String   @db.VarChar(8) // CASH | BANK | GIRO | SALESMAN (last two: system accounts, ADR-020)
+  ownerUserId String?  @map("owner_user_id") @db.Uuid // SALESMAN: whose cash
+  accountId   String   @unique @map("account_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  bankName    String?  @map("bank_name") @db.VarChar(60)
+  accountNo   String?  @map("account_no") @db.VarChar(40)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@unique([companyId, code])
   @@map("cash_accounts")
@@ -1254,4 +1256,338 @@ model ManualJournalLine {
   @@unique([journalId, lineNo])
   @@map("manual_journal_lines")
   @@schema("accounting")
+}
+
+// ───────────────────────────── sales (M5, ADR-019/020/021) ─────────────────────────────
+
+/// Promotions shared by wholesale (M5) and POS (M7), ADR-021.
+model Promotion {
+  id            String   @id @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  code          String   @db.VarChar(24)
+  name          String   @db.VarChar(120)
+  kind          String   @db.VarChar(10) // BONUS | DISCOUNT
+  priceListId   String?  @map("price_list_id") @db.Uuid // null = every list
+  productId     String?  @map("product_id") @db.Uuid
+  categoryId    String?  @map("category_id") @db.Uuid // DISCOUNT on a whole category
+  buyQty        Decimal  @default(0) @map("buy_qty") @db.Decimal(18, 4)
+  buyUom        String?  @map("buy_uom") @db.VarChar(8)
+  freeProductId String?  @map("free_product_id") @db.Uuid
+  freeQty       Decimal  @default(0) @map("free_qty") @db.Decimal(18, 4)
+  freeUom       String?  @map("free_uom") @db.VarChar(8)
+  discountPct   Decimal  @default(0) @map("discount_pct") @db.Decimal(5, 2)
+  minQty        Decimal  @default(0) @map("min_qty") @db.Decimal(18, 4)
+  validFrom     DateTime @map("valid_from") @db.Date
+  validTo       DateTime @map("valid_to") @db.Date
+  isActive      Boolean  @default(true) @map("is_active")
+  createdBy     String?  @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive, validFrom, validTo])
+  @@map("promotions")
+  @@schema("core")
+}
+
+model SalesOrder {
+  id               String           @id @db.Uuid
+  companyId        String           @map("company_id") @db.Uuid
+  docNo            String           @map("doc_no") @db.VarChar(48)
+  customerId       String           @map("customer_id") @db.Uuid
+  warehouseId      String           @map("warehouse_id") @db.Uuid
+  branchId         String           @map("branch_id") @db.Uuid
+  salesmanId       String?          @map("salesman_id") @db.Uuid
+  priceListId      String           @map("price_list_id") @db.Uuid
+  orderDate        DateTime         @map("order_date") @db.Date
+  deliveryDate     DateTime?        @map("delivery_date") @db.Date
+  status           String           @db.VarChar(20) // DRAFT | PENDING_APPROVAL | CONFIRMED | PARTIAL | DELIVERED | CLOSED | CANCELLED
+  vatRate          Decimal          @map("vat_rate") @db.Decimal(5, 2)
+  pricesIncludeVat Boolean          @default(false) @map("prices_include_vat")
+  grossAmount      Decimal          @default(0) @map("gross_amount") @db.Decimal(18, 2) // at list price
+  subtotal         Decimal          @default(0) @db.Decimal(18, 2) // after discounts, excl. VAT
+  vatAmount        Decimal          @default(0) @map("vat_amount") @db.Decimal(18, 2)
+  total            Decimal          @default(0) @db.Decimal(18, 2)
+  approvalReasons  Json?            @map("approval_reasons")
+  notes            String?          @db.VarChar(500)
+  closeReason      String?          @map("close_reason") @db.VarChar(300)
+  version          Int              @default(1)
+  createdBy        String           @map("created_by") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  confirmedAt      DateTime?        @map("confirmed_at") @db.Timestamptz(6)
+  lines            SalesOrderLine[]
+
+  @@unique([companyId, docNo])
+  @@index([companyId, status, orderDate(sort: Desc)])
+  @@index([customerId, status])
+  @@map("sales_orders")
+  @@schema("sales")
+}
+
+model SalesOrderLine {
+  id           String          @id @db.Uuid
+  orderId      String          @map("order_id") @db.Uuid
+  lineNo       Int             @map("line_no")
+  productId    String          @map("product_id") @db.Uuid
+  uomCode      String          @map("uom_code") @db.VarChar(8)
+  factor       Decimal         @db.Decimal(18, 4)
+  qty          Decimal         @db.Decimal(18, 4)
+  listPrice    Decimal         @map("list_price") @db.Decimal(18, 2)
+  promoPct     Decimal         @default(0) @map("promo_pct") @db.Decimal(5, 2)
+  discPct      Decimal         @default(0) @map("disc_pct") @db.Decimal(5, 2)
+  netPrice     Decimal         @map("net_price") @db.Decimal(18, 4)
+  amount       Decimal         @db.Decimal(18, 2)
+  promotionId  String?         @map("promotion_id") @db.Uuid
+  isBonus      Boolean         @default(false) @map("is_bonus")
+  qtyShipped   Decimal         @default(0) @map("qty_shipped") @db.Decimal(18, 4)
+  qtyAccepted  Decimal         @default(0) @map("qty_accepted") @db.Decimal(18, 4)
+  order        SalesOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reservations SoReservation[]
+
+  @@unique([orderId, lineNo])
+  @@map("sales_order_lines")
+  @@schema("sales")
+}
+
+/// Stock reserved for an SO line, per rack & batch (ADR-019).
+model SoReservation {
+  id          String         @id @db.Uuid
+  orderLineId String         @map("order_line_id") @db.Uuid
+  locationId  String         @map("location_id") @db.Uuid
+  batchId     String         @map("batch_id") @db.Uuid
+  qtyBase     Decimal        @map("qty_base") @db.Decimal(18, 4) // still reserved
+  line        SalesOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+
+  @@index([orderLineId])
+  @@map("so_reservations")
+  @@schema("sales")
+}
+
+model Delivery {
+  id           String         @id @db.Uuid
+  companyId    String         @map("company_id") @db.Uuid
+  docNo        String         @map("doc_no") @db.VarChar(48)
+  orderId      String         @map("order_id") @db.Uuid
+  customerId   String         @map("customer_id") @db.Uuid
+  warehouseId  String         @map("warehouse_id") @db.Uuid
+  status       String         @db.VarChar(16) // DRAFT | IN_TRANSIT | DELIVERED | PARTIAL | REJECTED | CANCELLED
+  deliveryDate DateTime       @map("delivery_date") @db.Date
+  departedAt   DateTime?      @map("departed_at") @db.Timestamptz(6)
+  receivedAt   DateTime?      @map("received_at") @db.Timestamptz(6)
+  receiverName String?        @map("receiver_name") @db.VarChar(100)
+  notes        String?        @db.VarChar(500)
+  invoiceId    String?        @map("invoice_id") @db.Uuid
+  createdBy    String         @map("created_by") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines        DeliveryLine[]
+
+  @@unique([companyId, docNo])
+  @@index([orderId])
+  @@index([companyId, status, deliveryDate(sort: Desc)])
+  @@map("deliveries")
+  @@schema("sales")
+}
+
+model DeliveryLine {
+  id           String   @id @db.Uuid
+  deliveryId   String   @map("delivery_id") @db.Uuid
+  lineNo       Int      @map("line_no")
+  orderLineId  String   @map("order_line_id") @db.Uuid
+  productId    String   @map("product_id") @db.Uuid
+  uomCode      String   @map("uom_code") @db.VarChar(8)
+  factor       Decimal  @db.Decimal(18, 4)
+  qty          Decimal  @db.Decimal(18, 4)
+  qtyAccepted  Decimal  @default(0) @map("qty_accepted") @db.Decimal(18, 4)
+  qtyRejected  Decimal  @default(0) @map("qty_rejected") @db.Decimal(18, 4)
+  /// Picks issued on departure: [{locationId, batchId, qtyBase, unitCost}]
+  picks        Json?
+  unitCostBase Decimal  @default(0) @map("unit_cost_base") @db.Decimal(18, 4)
+  delivery     Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@unique([deliveryId, lineNo])
+  @@index([orderLineId])
+  @@map("delivery_lines")
+  @@schema("sales")
+}
+
+model SalesInvoice {
+  id          String             @id @db.Uuid
+  companyId   String             @map("company_id") @db.Uuid
+  docNo       String             @map("doc_no") @db.VarChar(48)
+  customerId  String             @map("customer_id") @db.Uuid
+  orderId     String             @map("order_id") @db.Uuid
+  deliveryId  String             @unique @map("delivery_id") @db.Uuid
+  branchId    String             @map("branch_id") @db.Uuid
+  salesmanId  String?            @map("salesman_id") @db.Uuid
+  invoiceDate DateTime           @map("invoice_date") @db.Date
+  dueDate     DateTime           @map("due_date") @db.Date
+  vatRate     Decimal            @map("vat_rate") @db.Decimal(5, 2)
+  subtotal    Decimal            @db.Decimal(18, 2)
+  vatAmount   Decimal            @map("vat_amount") @db.Decimal(18, 2)
+  total       Decimal            @db.Decimal(18, 2)
+  costAmount  Decimal            @default(0) @map("cost_amount") @db.Decimal(18, 2)
+  createdBy   String             @map("created_by") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines       SalesInvoiceLine[]
+
+  @@unique([companyId, docNo])
+  @@index([companyId, customerId, invoiceDate(sort: Desc)])
+  @@map("sales_invoices")
+  @@schema("sales")
+}
+
+model SalesInvoiceLine {
+  id           String       @id @db.Uuid
+  invoiceId    String       @map("invoice_id") @db.Uuid
+  lineNo       Int          @map("line_no")
+  orderLineId  String       @map("order_line_id") @db.Uuid
+  productId    String       @map("product_id") @db.Uuid
+  uomCode      String       @map("uom_code") @db.VarChar(8)
+  factor       Decimal      @db.Decimal(18, 4)
+  qty          Decimal      @db.Decimal(18, 4)
+  netPrice     Decimal      @map("net_price") @db.Decimal(18, 4)
+  amount       Decimal      @db.Decimal(18, 2)
+  isBonus      Boolean      @default(false) @map("is_bonus")
+  unitCostBase Decimal      @default(0) @map("unit_cost_base") @db.Decimal(18, 4)
+  qtyReturned  Decimal      @default(0) @map("qty_returned") @db.Decimal(18, 4)
+  invoice      SalesInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([invoiceId, lineNo])
+  @@map("sales_invoice_lines")
+  @@schema("sales")
+}
+
+/// AR sub-ledger: invoices (positive) and credit notes from returns (negative), ADR-020.
+model ArItem {
+  id         String   @id @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  kind       String   @db.VarChar(12) // INVOICE | CREDIT_NOTE
+  sourceId   String   @map("source_id") @db.Uuid
+  docNo      String   @map("doc_no") @db.VarChar(48)
+  docDate    DateTime @map("doc_date") @db.Date
+  dueDate    DateTime @map("due_date") @db.Date
+  amount     Decimal  @db.Decimal(18, 2)
+  paid       Decimal  @default(0) @db.Decimal(18, 2)
+  status     String   @default("OPEN") @db.VarChar(8) // OPEN | PAID
+  branchId   String?  @map("branch_id") @db.Uuid
+  salesmanId String?  @map("salesman_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([kind, sourceId])
+  @@index([companyId, status, dueDate])
+  @@index([customerId, status])
+  @@map("ar_items")
+  @@schema("sales")
+}
+
+model CustomerReceipt {
+  id            String              @id @db.Uuid
+  companyId     String              @map("company_id") @db.Uuid
+  docNo         String              @map("doc_no") @db.VarChar(48)
+  customerId    String              @map("customer_id") @db.Uuid
+  method        String              @db.VarChar(10) // CASH | TRANSFER | GIRO
+  collectorId   String?             @map("collector_id") @db.Uuid // salesman who collected in the field
+  cashAccountId String              @map("cash_account_id") @db.Uuid // where the money went
+  receiptDate   DateTime            @map("receipt_date") @db.Date
+  amount        Decimal             @db.Decimal(18, 2)
+  reference     String?             @db.VarChar(60)
+  giroNo        String?             @map("giro_no") @db.VarChar(40)
+  giroBank      String?             @map("giro_bank") @db.VarChar(60)
+  giroDueDate   DateTime?           @map("giro_due_date") @db.Date
+  giroClearedAt DateTime?           @map("giro_cleared_at") @db.Timestamptz(6)
+  depositId     String?             @map("deposit_id") @db.Uuid
+  journalId     String?             @map("journal_id") @db.Uuid
+  notes         String?             @db.VarChar(500)
+  createdBy     String              @map("created_by") @db.Uuid
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  allocations   ReceiptAllocation[]
+
+  @@unique([companyId, docNo])
+  @@index([companyId, receiptDate(sort: Desc)])
+  @@index([collectorId, depositId])
+  @@map("customer_receipts")
+  @@schema("sales")
+}
+
+model ReceiptAllocation {
+  id        String          @id @db.Uuid
+  receiptId String          @map("receipt_id") @db.Uuid
+  arItemId  String          @map("ar_item_id") @db.Uuid
+  amount    Decimal         @db.Decimal(18, 2) // signed like the AR item
+  receipt   CustomerReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+
+  @@unique([receiptId, arItemId])
+  @@index([arItemId])
+  @@map("receipt_allocations")
+  @@schema("sales")
+}
+
+model SalesmanDeposit {
+  id            String   @id @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  docNo         String   @map("doc_no") @db.VarChar(48)
+  salesmanId    String   @map("salesman_id") @db.Uuid
+  cashAccountId String   @map("cash_account_id") @db.Uuid // office account receiving the cash
+  depositDate   DateTime @map("deposit_date") @db.Date
+  expectedCash  Decimal  @map("expected_cash") @db.Decimal(18, 2)
+  receivedCash  Decimal  @map("received_cash") @db.Decimal(18, 2)
+  giroAmount    Decimal  @default(0) @map("giro_amount") @db.Decimal(18, 2)
+  shortage      Decimal  @default(0) @db.Decimal(18, 2)
+  reason        String?  @db.VarChar(300)
+  journalId     String?  @map("journal_id") @db.Uuid
+  createdBy     String   @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, docNo])
+  @@index([salesmanId, depositDate(sort: Desc)])
+  @@map("salesman_deposits")
+  @@schema("sales")
+}
+
+model SalesReturn {
+  id          String            @id @db.Uuid
+  companyId   String            @map("company_id") @db.Uuid
+  docNo       String            @map("doc_no") @db.VarChar(48)
+  customerId  String            @map("customer_id") @db.Uuid
+  invoiceId   String            @map("invoice_id") @db.Uuid
+  warehouseId String            @map("warehouse_id") @db.Uuid
+  status      String            @db.VarChar(20) // PENDING_APPROVAL | APPROVED | RECEIVED | REJECTED
+  reason      String            @db.VarChar(16) // RUSAK | KEDALUWARSA | SALAH_KIRIM | LAINNYA
+  notes       String?           @db.VarChar(500)
+  subtotal    Decimal           @db.Decimal(18, 2)
+  vatAmount   Decimal           @map("vat_amount") @db.Decimal(18, 2)
+  total       Decimal           @db.Decimal(18, 2)
+  costAmount  Decimal           @default(0) @map("cost_amount") @db.Decimal(18, 2)
+  createdBy   String            @map("created_by") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  receivedAt  DateTime?         @map("received_at") @db.Timestamptz(6)
+  receivedBy  String?           @map("received_by") @db.Uuid
+  lines       SalesReturnLine[]
+
+  @@unique([companyId, docNo])
+  @@index([companyId, status, createdAt(sort: Desc)])
+  @@map("sales_returns")
+  @@schema("sales")
+}
+
+model SalesReturnLine {
+  id            String      @id @db.Uuid
+  returnId      String      @map("return_id") @db.Uuid
+  lineNo        Int         @map("line_no")
+  invoiceLineId String      @map("invoice_line_id") @db.Uuid
+  productId     String      @map("product_id") @db.Uuid
+  uomCode       String      @map("uom_code") @db.VarChar(8)
+  factor        Decimal     @db.Decimal(18, 4)
+  qty           Decimal     @db.Decimal(18, 4)
+  netPrice      Decimal     @map("net_price") @db.Decimal(18, 4)
+  amount        Decimal     @db.Decimal(18, 2)
+  unitCostBase  Decimal     @map("unit_cost_base") @db.Decimal(18, 4)
+  qtyGood       Decimal     @default(0) @map("qty_good") @db.Decimal(18, 4)
+  qtyDamaged    Decimal     @default(0) @map("qty_damaged") @db.Decimal(18, 4)
+  ret           SalesReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+
+  @@unique([returnId, lineNo])
+  @@index([invoiceLineId])
+  @@map("sales_return_lines")
+  @@schema("sales")
 }

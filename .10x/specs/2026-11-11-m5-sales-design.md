@@ -41,7 +41,7 @@
 | `sales.order.manage` | Admin Sales, Salesman (pelanggan sendiri), Manajer Penjualan |
 | `sales.delivery.manage` | Kepala Gudang, Admin Sales |
 | `sales.receipt.manage` | Staf Keuangan, Manajer Keuangan |
-| `sales.collect` (tagihan lapangan) | Salesman |
+| `sales.collection.create` (tagihan lapangan) | Salesman |
 | `sales.return.manage` | Admin Sales, Salesman, Kepala Gudang (terima) |
 | `core.promo.manage` | Manajer Penjualan |
 | `sales.ar.view` | Admin Sales, Manajer Penjualan, Staf Keuangan, Manajer Keuangan, Akuntan, Direktur |

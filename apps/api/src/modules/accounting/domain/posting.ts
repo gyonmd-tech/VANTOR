@@ -71,6 +71,10 @@ const STOCK_SOURCES: Record<string, { source: JournalSourceType; counter: Mappin
   TRF_OUT: { source: 'STOCK_TRANSFER', counter: null, label: 'Transfer stok keluar' },
   TRF_IN: { source: 'STOCK_TRANSFER', counter: null, label: 'Transfer stok masuk' },
   MOVE: { source: 'STOCK_TRANSFER', counter: null, label: 'Pindah rak' },
+  // M5 (ADR-019): goods to customers & back — stock side only; money side comes from sales events.
+  DO: { source: 'SALES_DELIVERY', counter: 'COGS', label: 'Pengiriman' },
+  RTW: { source: 'SALES_DELIVERY', counter: 'COGS', label: 'Barang ditolak kembali' },
+  SRT: { source: 'SALES_RETURN', counter: 'COGS', label: 'Retur penjualan masuk' },
 };
 /** Movement types journaled from purchasing events instead (ADR-017 §3). */
 export const STOCK_TYPES_FROM_PURCHASING = new Set(['GR', 'RET']);
@@ -190,6 +194,34 @@ export function purchaseReturnJournal(r: ReturnPostingInfo): JournalDraft | null
   lines.push(...signed({ key: 'PRICE_VARIANCE' }, stock.plus(dn.vat).minus(grni).minus(dn.total), r.branchId, { memo: 'Selisih nilai retur' }));
   if (lines.length === 0) return null;
   return { date: r.date, sourceType: 'PURCHASE_RETURN', sourceId: r.returnId, sourceNo: r.docNo, description: `Retur pembelian ${r.docNo} — ${r.supplierName}`, lines };
+}
+
+// ── Sales (M5): the money side; goods & HPP come from StockPosted DO/RTW/SRT ──
+
+export type SalesMoney = { documentId: string; docNo: string; customerId: string; customerName: string; branchId: string; date: string; subtotal: string; vatAmount: string; total: string };
+
+/** Dr AR (total) / Cr wholesale sales (excl. VAT) + Cr VAT out. */
+export function salesInvoiceJournal(e: SalesMoney): JournalDraft {
+  return {
+    date: e.date,
+    sourceType: 'SALES_INVOICE',
+    sourceId: e.documentId,
+    sourceNo: e.docNo,
+    description: `Faktur ${e.docNo} — ${e.customerName}`,
+    lines: [...dr({ key: 'AR' }, e.total, e.branchId, { partnerId: e.customerId }), ...cr({ key: 'SALES_WHOLESALE' }, e.subtotal, e.branchId), ...cr({ key: 'VAT_OUT' }, e.vatAmount, e.branchId)],
+  };
+}
+
+/** Dr sales returns + Dr VAT out / Cr AR (credit note). */
+export function salesReturnJournal(e: SalesMoney): JournalDraft {
+  return {
+    date: e.date,
+    sourceType: 'SALES_RETURN',
+    sourceId: e.documentId,
+    sourceNo: e.docNo,
+    description: `Retur penjualan ${e.docNo} — ${e.customerName}`,
+    lines: [...dr({ key: 'SALES_RETURN' }, e.subtotal, e.branchId), ...dr({ key: 'VAT_OUT' }, e.vatAmount, e.branchId), ...cr({ key: 'AR' }, e.total, e.branchId, { partnerId: e.customerId, memo: 'Nota kredit' })],
+  };
 }
 
 // ── Finance documents ──

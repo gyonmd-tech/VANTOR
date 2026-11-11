@@ -4,7 +4,8 @@ import type { MovementType } from '@vantor/contracts';
 import type { PrismaService, Tx } from '../../../platform/prisma/prisma.service.js';
 import type { Actor } from '../../../platform/auth/actor.js';
 import { OrganizationFacade } from '../../core/organization/public/organization.facade.js';
-import { StockEngine, type PostLine, type PostResult } from '../application/stock-engine.js';
+import { StockEngine, type PostLine, type PostResult, type ReservedPick } from '../application/stock-engine.js';
+export type { ReservedPick } from '../application/stock-engine.js';
 import { jakartaToday, pickDefaultLocation, warehouseKind } from '../domain/stock.js';
 
 type Source = { movementType: MovementType; sourceType: string; sourceId: string; sourceNo: string };
@@ -76,6 +77,44 @@ export class InventoryFacade {
       ...input,
       lines: input.lines.map((l) => ({ productId: l.productId, locationId: l.locationId, batchId: l.batchId, qtyBase: Quantity.of(l.qtyBase).negate().toString() })),
     });
+  }
+
+  /** ADR-019: reserve stock FEFO for an order (warehouse only). Returns the picks to keep. */
+  async reserve(tx: Tx, actor: Actor, input: { warehouseId: string; items: { productId: string; qtyBase: string }[] }): Promise<ReservedPick[]> {
+    const wh = (await this.org.warehouses(tx, actor.companyId, [input.warehouseId])).get(input.warehouseId);
+    if (!wh) throw new DomainError('INV_WAREHOUSE_NOT_FOUND', 'Gudang tidak ditemukan');
+    if (warehouseKind(wh.branchKind) === 'STORE') throw new DomainError('INV_RESERVE_STORE', 'Reservasi stok hanya untuk gudang (bukan toko)');
+    const items = input.items.filter((i) => Quantity.of(i.qtyBase).isPositive());
+    if (items.length === 0) return [];
+    return this.engine.reserve(tx, actor, { warehouseId: wh.id, items, today: jakartaToday() });
+  }
+
+  async release(tx: Tx, picks: ReservedPick[]): Promise<void> {
+    await this.engine.release(tx, picks.filter((p) => Quantity.of(p.qtyBase).isPositive()));
+  }
+
+  /** Goods out of reserved racks & batches (delivery departure); returns what was posted with its cost. */
+  async issueReserved(tx: Tx, actor: Actor, input: Source & { picks: ReservedPick[] }): Promise<PostResult> {
+    return this.engine.post(tx, actor, {
+      ...input,
+      lines: input.picks.map((p) => ({ productId: p.productId, locationId: p.locationId, batchId: p.batchId, qtyBase: Quantity.of(p.qtyBase).negate().toString(), fromReserved: true })),
+    });
+  }
+
+  /** Goods back in at a known cost (rejected delivery, sales return) — keeps the average (cost = issue cost). */
+  async receiveAtCost(tx: Tx, actor: Actor, input: Source & { lines: { productId: string; locationId: string; batchId: string | null; qtyBase: string; unitCost: string }[] }): Promise<PostResult> {
+    return this.engine.post(tx, actor, { ...input, lines: input.lines.map((l) => ({ ...l, qtyBase: Quantity.of(l.qtyBase).toString() })) });
+  }
+
+  /** Default rack of a warehouse for goods coming back (staging → storage). */
+  async returnLocation(tx: Tx, actor: Actor, warehouseId: string, kind: 'GOOD' | 'DAMAGED'): Promise<string> {
+    if (kind === 'DAMAGED') {
+      const locs = await this.org.locationsOf(tx, actor.companyId, [warehouseId]);
+      const q = locs.find((l) => l.isActive && l.type === 'QUARANTINE');
+      if (!q) throw new DomainError('INV_LOCATION_NOT_FOUND', 'Gudang belum punya rak karantina');
+      return q.id;
+    }
+    return this.defaultLocation(tx, actor, warehouseId, ['STAGING', 'STORAGE', 'DISPLAY']);
   }
 
   /**

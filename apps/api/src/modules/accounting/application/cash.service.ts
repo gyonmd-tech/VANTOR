@@ -41,7 +41,7 @@ export class CashService {
         id: r.id,
         code: r.code,
         name: r.name,
-        kind: r.kind as 'CASH' | 'BANK',
+        kind: r.kind as CashAccountDto['kind'],
         branch: b ? { id: b.id, code: b.code, name: b.name } : { id: r.branchId, code: '?', name: '?' },
         bankName: r.bankName,
         accountNo: r.accountNo,

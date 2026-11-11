@@ -13,6 +13,7 @@ import { PrismaService, type Tx } from '../../../../platform/prisma/prisma.servi
 import { AuditService } from '../../../../platform/audit/audit.service.js';
 import type { Actor } from '../../../../platform/auth/actor.js';
 import { PricingFacade } from '../../pricing/public/pricing.facade.js';
+import { UsersFacade } from '../../users/public/users.facade.js';
 import { assertHasRole, normalizePrimary } from '../domain/partner.js';
 
 type Db = Tx | PrismaService;
@@ -30,6 +31,7 @@ export class PartnersService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly pricing: PricingFacade,
+    private readonly users: UsersFacade,
   ) {}
 
   async list(actor: Actor, q: PartnerListQuery): Promise<Paginated<PartnerDto>> {
@@ -45,13 +47,15 @@ export class PartnersService {
       this.prisma.partner.findMany({ where, include: partnerInclude, orderBy: { code: 'asc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize }),
       this.prisma.partner.count({ where }),
     ]);
-    return { data: rows.map(toDto), meta: { page: q.page, pageSize: q.pageSize, total } };
+    const names = await this.users.names(this.prisma, actor.companyId, rows.map((r) => r.customer?.salesmanId ?? '').filter(Boolean));
+    return { data: rows.map((r) => toDto(r, names)), meta: { page: q.page, pageSize: q.pageSize, total } };
   }
 
   async get(actor: Actor, id: string, db: Db = this.prisma): Promise<PartnerDto> {
     const row = await db.partner.findFirst({ where: { id, companyId: actor.companyId }, include: partnerInclude });
     if (!row) throw new DomainError('CORE_PARTNER_NOT_FOUND', 'Mitra tidak ditemukan.');
-    return toDto(row);
+    const names = await this.users.names(db, actor.companyId, row.customer?.salesmanId ? [row.customer.salesmanId] : []);
+    return toDto(row, names);
   }
 
   /** Create or update one partner with its profiles. Shared by the API and the Data Hub importer. */
@@ -73,8 +77,11 @@ export class PartnersService {
       isActive: dto.isActive,
     };
     const customer = dto.isCustomer && dto.customer
-      ? { customerClass: dto.customer.customerClass, priceListId: dto.customer.priceListId, creditLimit: new Prisma.Decimal(dto.customer.creditLimit), paymentTermDays: dto.customer.paymentTermDays }
+      ? { customerClass: dto.customer.customerClass, priceListId: dto.customer.priceListId, creditLimit: new Prisma.Decimal(dto.customer.creditLimit), paymentTermDays: dto.customer.paymentTermDays, salesmanId: dto.customer.salesmanId ?? null }
       : null;
+    if (customer?.salesmanId && !(await this.users.names(tx, actor.companyId, [customer.salesmanId])).has(customer.salesmanId)) {
+      throw new DomainError('CORE_SALESMAN_NOT_FOUND', 'Salesman tidak ditemukan.');
+    }
     const supplier = dto.isSupplier && dto.supplier
       ? { paymentTermDays: dto.supplier.paymentTermDays, leadTimeDays: dto.supplier.leadTimeDays, overReceiptPct: new Prisma.Decimal(dto.supplier.overReceiptPct) }
       : null;
@@ -165,7 +172,7 @@ function toAddress(a: PartnerRow['addresses'][number]): AddressDto {
   return { id: a.id, label: a.label, recipient: a.recipient, phone: a.phone, address: a.address, city: a.city, isPrimary: a.isPrimary, isActive: a.isActive };
 }
 
-export function toDto(r: PartnerRow): PartnerDto {
+export function toDto(r: PartnerRow, names: Map<string, string> = new Map()): PartnerDto {
   return {
     id: r.id,
     code: r.code,
@@ -184,6 +191,7 @@ export function toDto(r: PartnerRow): PartnerDto {
           priceList: r.customer.priceList,
           creditLimit: r.customer.creditLimit.toFixed(2),
           paymentTermDays: r.customer.paymentTermDays,
+          salesman: r.customer.salesmanId ? { id: r.customer.salesmanId, name: names.get(r.customer.salesmanId) ?? '?' } : null,
         }
       : null,
     supplier: r.supplier ? { paymentTermDays: r.supplier.paymentTermDays, leadTimeDays: r.supplier.leadTimeDays, overReceiptPct: r.supplier.overReceiptPct.toString() } : null,

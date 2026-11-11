@@ -5,13 +5,15 @@ import type { Actor } from '../../../../platform/auth/actor.js';
 import { CellErrors, parseBool, parseDecimal, parseInt } from '../../../../platform/datahub/cells.js';
 import { DataHubRegistry, markDuplicates, type DataImporter, type PlannedRow, type RawRow } from '../../../../platform/datahub/importer.js';
 import { PricingFacade } from '../../pricing/public/pricing.facade.js';
+import { UsersFacade } from '../../users/public/users.facade.js';
 import { PartnersService, partnerInclude, toDto } from './partners.service.js';
 
 const zodErrors = (issues: { path: PropertyKey[]; message: string }[]) => issues.map((i) => `${i.path.join('.') || 'baris'}: ${i.message}`);
 
 /** Fields compared to decide UPDATE vs UNCHANGED. */
-function comparable(p: PartnerDto) {
+function comparable(p: PartnerDto, salesman: string | null) {
   return {
+    salesman,
     nama: p.name,
     pelanggan: p.isCustomer,
     supplier: p.isSupplier,
@@ -55,6 +57,7 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
     { key: 'termin_supplier_hari', header: 'termin_supplier_hari', required: false, example: '' },
     { key: 'lead_time_hari', header: 'lead_time_hari', required: false, example: '' },
     { key: 'toleransi_lebih_kirim', header: 'toleransi_lebih_kirim', required: false, example: '', note: 'Supplier: % lebih-kirim yang diterima (0–10), kosong = 0' },
+    { key: 'salesman', header: 'salesman', required: false, example: 'salesman.1', note: 'Pelanggan: username salesman, kosong = tanpa salesman' },
     { key: 'catatan', header: 'catatan', required: false, example: '' },
     { key: 'aktif', header: 'aktif', required: false, example: 'ya', note: 'kosong = ya' },
   ];
@@ -64,6 +67,7 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly partners: PartnersService,
     private readonly pricing: PricingFacade,
+    private readonly users: UsersFacade,
   ) {}
 
   onModuleInit(): void {
@@ -75,6 +79,8 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
     const codes = rows.map((r) => (r.values.kode ?? '').trim().toUpperCase()).filter(Boolean);
     const existing = await tx.partner.findMany({ where: { companyId: actor.companyId, code: { in: codes } }, include: partnerInclude });
     const byCode = new Map(existing.map((p) => [p.code, toDto(p)]));
+    const userIds = await this.users.idsByUsername(tx, actor.companyId, rows.map((r) => (r.values.salesman ?? '').trim()));
+    const usernames = await this.users.usernames(tx, actor.companyId, existing.map((p) => p.customer?.salesmanId ?? ''));
     return rows.map((r) => {
       const v = r.values;
       const c = new CellErrors();
@@ -83,6 +89,9 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
       const listCode = (v.daftar_harga ?? '').trim().toUpperCase();
       const list = listCode ? lists.get(listCode) : undefined;
       if (listCode && !list) c.errors.push(`daftar_harga "${listCode}" tidak dikenal`);
+      const salesmanName = (v.salesman ?? '').trim().toLowerCase();
+      const salesmanId = salesmanName ? userIds.get(salesmanName) : null;
+      if (salesmanName && !salesmanId) c.errors.push(`salesman "${salesmanName}" tidak dikenal`);
       const input = {
         code: v.kode ?? '',
         name: v.nama ?? '',
@@ -99,6 +108,7 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
               priceListId: list?.id ?? null,
               creditLimit: c.take(parseDecimal(v.limit_kredit, 'limit_kredit', 2, { min: 0 })) ?? '0',
               paymentTermDays: c.take(parseInt(v.termin_pelanggan_hari, 'termin_pelanggan_hari', { max: 180, fallback: 0 })) ?? 0,
+              salesmanId: salesmanId ?? null,
             }
           : null,
         supplier: isSupplier
@@ -112,14 +122,15 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
       const parsed = partnerInputSchema.safeParse(input);
       if (!parsed.success) c.errors.push(...zodErrors(parsed.error.issues));
       const key = (v.kode ?? '').trim().toUpperCase();
-      return { row: r, dto: parsed.success && c.errors.length === 0 ? parsed.data : null, errors: c.errors, key, current: byCode.get(key) ?? null, listCode: list?.code ?? null };
+      const cur = byCode.get(key) ?? null;
+      return { row: r, dto: parsed.success && c.errors.length === 0 ? parsed.data : null, errors: c.errors, key, current: cur, listCode: list?.code ?? null, salesmanName: salesmanName || null, currentSalesman: cur?.customer?.salesman ? (usernames.get(cur.customer.salesman.id) ?? null) : null };
     });
   }
 
   async plan(tx: Tx, actor: Actor, rows: RawRow[]): Promise<PlannedRow[]> {
     const parsed = await this.parse(tx, actor, rows);
     return markDuplicates(
-      parsed.map(({ row, dto, errors, key, current, listCode }): PlannedRow => {
+      parsed.map(({ row, dto, errors, key, current, listCode, salesmanName, currentSalesman }): PlannedRow => {
         if (!dto) return { rowNo: row.rowNo, key, action: 'ERROR', errors };
         if (!current) return { rowNo: row.rowNo, key, action: 'CREATE', errors: [] };
         const next = comparable({
@@ -133,11 +144,11 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
           notes: dto.notes,
           isActive: dto.isActive,
           customer: dto.customer
-            ? { customerClass: dto.customer.customerClass, priceList: listCode ? { id: '', code: listCode, name: '' } : null, creditLimit: dto.customer.creditLimit, paymentTermDays: dto.customer.paymentTermDays }
+            ? { customerClass: dto.customer.customerClass, priceList: listCode ? { id: '', code: listCode, name: '' } : null, creditLimit: dto.customer.creditLimit, paymentTermDays: dto.customer.paymentTermDays, salesman: null }
             : null,
           supplier: dto.supplier,
-        });
-        const changes = diff(comparable(current), next);
+        }, dto.customer ? salesmanName : null);
+        const changes = diff(comparable(current, currentSalesman), next);
         return Object.keys(changes).length ? { rowNo: row.rowNo, key, action: 'UPDATE', errors: [], changes } : { rowNo: row.rowNo, key, action: 'UNCHANGED', errors: [] };
       }),
     );
@@ -153,7 +164,8 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
 
   async exportRows(actor: Actor) {
     const rows = await this.prisma.partner.findMany({ where: { companyId: actor.companyId }, include: partnerInclude, orderBy: { code: 'asc' } });
-    return rows.map(toDto).map((p) => ({
+    const usernames = await this.users.usernames(this.prisma, actor.companyId, rows.map((r) => r.customer?.salesmanId ?? ''));
+    return rows.map((r) => toDto(r)).map((p) => ({
       kode: p.code,
       nama: p.name,
       pelanggan: p.isCustomer ? 'ya' : 'tidak',
@@ -168,6 +180,7 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
       termin_supplier_hari: p.supplier ? String(p.supplier.paymentTermDays) : '',
       lead_time_hari: p.supplier ? String(p.supplier.leadTimeDays) : '',
       toleransi_lebih_kirim: p.supplier ? String(Number(p.supplier.overReceiptPct)) : '',
+      salesman: p.customer?.salesman ? (usernames.get(p.customer.salesman.id) ?? '') : '',
       catatan: p.notes ?? '',
       aktif: p.isActive ? 'ya' : 'tidak',
     }));

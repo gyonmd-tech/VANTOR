@@ -28,6 +28,12 @@ export const SETTINGS_SCHEMAS = {
     pricesIncludeVat: z.boolean().default(false),
     isPkp: z.boolean().default(true),
   }),
+  /** M5: discount authority per role (SAL-R04) and the overdue threshold (SAL-R03). */
+  sales: z.object({
+    maxDiscountSalesman: z.coerce.number().min(0).max(100).default(2),
+    maxDiscountAdmin: z.coerce.number().min(0).max(100).default(5),
+    overdueDays: z.coerce.number().int().min(0).max(365).default(30),
+  }),
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;
