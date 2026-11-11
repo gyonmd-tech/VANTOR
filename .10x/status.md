@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M5 Sales Grosir + AR selesai — menunggu merge `feat/m5-sales` & tag v0.6.0
+**Fase saat ini:** M5 Sales Grosir + AR selesai (v0.6.0) — berikutnya M6 Distribusi (brainstorm)
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -95,4 +95,4 @@
 - [x] Desain disetujui ("Setuju, kerjakan") → spec `.10x/specs/2026-11-11-m5-sales-design.md`, ADR-019/020/021 Accepted, keputusan per peran
 - [x] Implementasi tugas 1–11 (API, web, seed, `seed-sales`; checklist dev: piutang & utang selisih 0)
 - [x] Verifikasi — review `.10x/reviews/2026-11-11-m5-review.md`
-- [ ] Merge ke main + tag v0.6.0 (menunggu pemilik)
+- [x] Merge ke main + tag v0.6.0; CI hijau (run 42990354574)
