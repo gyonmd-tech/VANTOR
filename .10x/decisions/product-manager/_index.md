@@ -8,3 +8,4 @@ Persona & kebijakan ada di docs/foundation/02. Spek modul ada di docs/modules/ (
 - [m2-inventory](m2-inventory.md) — inventory
 - [m3-purchasing](m3-purchasing.md) — purchasing: PR → PO → GR → retur → tagihan
 - [m4-accounting](m4-accounting.md) — M4 Accounting (2026-11-10)
+- [m5-sales](m5-sales.md) — M5 Sales Grosir + AR (2026-11-11)

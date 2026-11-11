@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M4 Accounting selesai (v0.5.0) — berikutnya M5 Sales Grosir + AR (brainstorm)
+**Fase saat ini:** M5 Sales Grosir + AR — Phase 4 implementasi (branch `feat/m5-sales`)
 **Terakhir diupdate:** 2026-11-10
 
 ## Lingkungan
@@ -83,3 +83,14 @@
 - [x] Implementasi tugas 1–11 (API, web, seed, data dummy, replay dev: 98 event → 68 jurnal, selisih 0)
 - [x] Verifikasi: 173 unit · 72 integration · 8 E2E · 12 pytest · boundaries bersih — review `.10x/reviews/2026-11-10-m4-review.md`
 - [x] Merge ke main + tag v0.5.0; CI hijau (run 42821090646)
+
+## M5 Sales Grosir + AR — Phase 0 Brainstorming (mulai 2026-11-11)
+- Scope dari ROADMAP: SO, limit kredit, faktur, pelunasan, retur, umur piutang. Distribusi (pick list, trip, halaman sopir) = M6.
+- Fakta: harga per saluran & cabang sudah ada (M1b), FEFO & facade stok (M2), mesin posting & approval (M4); reservasi stok masih di parking lot.
+- [x] Q1 (2026-11-11): **A** — DO sederhana di M5: dari SO terkonfirmasi, berangkat = stok keluar (HPP), diterima = qty terima/tolak (tolak kembali ke gudang) → faktur otomatis dari qty diterima; M6 menambah pick list/trip/sopir di atas DO yang sama
+- [x] Q2 (2026-11-11): **B** — eksposur (piutang + SO terkonfirmasi belum difaktur + SO ini) > limit atau faktur lewat tempo > 30 hari → approval Manajer Penjualan (kartu menampilkan angka); aman → langsung terkonfirmasi + reservasi FEFO; pelanggan tunai hanya dicek tunggakan; status "ditahan" → parking lot
+- [x] Q3 (2026-11-11): **C** — pelunasan di kantor (transfer/tunai, banyak faktur, sebagian, alokasi faktur tertua dulu) + giro (akun Giro Diterima, cair via bukti kas transfer, daftar giro jatuh tempo; tolakan → parking lot) + salesman menagih di lapangan lewat HP (akun Kas Salesman), setoran ke kantor dicocokkan, selisih dijurnal
+- [x] Q4 (2026-11-11): **B** — diajukan dari faktur (qty ≤ difaktur − diretur) → approval Manajer Penjualan → gudang terima & periksa (baik ke rak, rusak ke karantina) → posting stok (HPP saat jual) + nota kredit (Retur Penjualan + PPN / Piutang); faktur lunas → saldo kredit pelanggan
+- [x] Q5 (2026-11-11): **C** — harga dari daftar harga (harga terbaik bila qty memenuhi minimum) + diskon baris berbatas peran (Salesman 2%, Admin Sales 5%, bisa diubah) → di atas batas approval Manajer Penjualan (satu kartu dengan kredit) + **promo grosir** (beli N gratis M, diskon % periode) di M5; mesin promo dipakai ulang M7
+- [x] Desain disetujui ("Setuju, kerjakan") → spec `.10x/specs/2026-11-11-m5-sales-design.md`, ADR-019/020/021 Accepted, keputusan per peran
+- [ ] Implementasi tugas 1–11 (decisions/engineering-manager/m5-sales.md)

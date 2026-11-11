@@ -7,3 +7,4 @@
 - [m2-inventory](m2-inventory.md) — pendekatan teknis M2
 - [m3-purchasing](m3-purchasing.md) — pendekatan teknis M3
 - [m4-accounting](m4-accounting.md) — M4 Accounting (2026-11-10)
+- [m5-sales](m5-sales.md) — M5 Sales Grosir + AR (2026-11-11)

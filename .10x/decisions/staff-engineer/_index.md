@@ -8,3 +8,4 @@ Standar ada di docs/foundation/07. Pola use case 8 langkah: otorisasi → transa
 - [m2-inventory](m2-inventory.md) — pola & izin M2
 - [m3-purchasing](m3-purchasing.md) — pola & izin M3
 - [m4-accounting](m4-accounting.md) — M4 Accounting (2026-11-10)
+- [m5-sales](m5-sales.md) — M5 Sales Grosir + AR (2026-11-11)
