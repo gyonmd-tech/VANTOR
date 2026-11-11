@@ -39,6 +39,11 @@ export const MAPPING_KEYS = {
   VAT_OUT: 'PPN keluaran',
   COGS: 'Harga pokok penjualan',
   CASH_VARIANCE: 'Beban selisih kas',
+  EMPLOYEE_RECEIVABLE: 'Piutang karyawan',
+  DELIVERY_FUEL: 'Beban BBM pengiriman',
+  DELIVERY_TOLL: 'Beban tol & parkir pengiriman',
+  DELIVERY_OTHER: 'Beban pengiriman lain-lain',
+  OTHER_INCOME: 'Pendapatan lain-lain',
 } as const;
 export type MappingKey = keyof typeof MAPPING_KEYS;
 
@@ -57,6 +62,8 @@ export const JOURNAL_SOURCE_TYPES = {
   SALES_RETURN: 'Retur penjualan',
   CUSTOMER_RECEIPT: 'Pelunasan pelanggan',
   SALESMAN_DEPOSIT: 'Setoran salesman',
+  TRIP_ADVANCE: 'Uang jalan trip',
+  TRIP_SETTLEMENT: 'Tutup trip',
 } as const;
 export type JournalSourceType = keyof typeof JOURNAL_SOURCE_TYPES;
 
@@ -234,7 +241,7 @@ export type CashAccountDto = {
   code: string;
   name: string;
   /** GIRO & SALESMAN are system accounts (ADR-020): money not in an office account yet. */
-  kind: 'CASH' | 'BANK' | 'GIRO' | 'SALESMAN';
+  kind: 'CASH' | 'BANK' | 'GIRO' | 'SALESMAN' | 'DRIVER';
   branch: { id: string; code: string; name: string };
   bankName: string | null;
   accountNo: string | null;

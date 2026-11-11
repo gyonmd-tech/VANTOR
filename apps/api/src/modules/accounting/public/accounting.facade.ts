@@ -7,7 +7,7 @@ import { LedgerService, type PostedJournal } from '../application/ledger.service
 
 type Db = Tx | PrismaService;
 export type { JournalDraft } from '../domain/posting.js';
-export type CashAccountRef = { id: string; code: string; name: string; kind: string; accountId: string; branchId: string; isActive: boolean; ownerUserId: string | null };
+export type CashAccountRef = { id: string; code: string; name: string; kind: string; accountId: string; branchId: string; isActive: boolean; ownerUserId: string | null; ownerEmployeeId: string | null };
 
 /**
  * What other modules may ask Accounting: is a period open (ADR-018), post a document's journal
@@ -56,5 +56,31 @@ export class AccountingFacade {
     const id = uuidv7();
     await tx.cashAccount.create({ data: { id, companyId, code: `SLS-${String(n).padStart(2, '0')}`, name: `Kas ${user.name}`, kind: 'SALESMAN', ownerUserId: user.id, accountId, branchId } });
     return tx.cashAccount.findUniqueOrThrow({ where: { id } });
+  }
+
+  /** ADR-024: a driver's own cash account (1-1170.nn "Kas Sopir — nama"), created on his first trip. */
+  async driverAccount(tx: Tx, companyId: string, employee: { id: string; name: string }, branchId: string): Promise<CashAccountRef> {
+    const found = await tx.cashAccount.findFirst({ where: { companyId, kind: 'DRIVER', ownerEmployeeId: employee.id } });
+    if (found) return found;
+    const parent = await tx.account.findUnique({ where: { companyId_code: { companyId, code: '1-1170' } } });
+    if (!parent) throw new DomainError('ACC_ACCOUNT_NOT_FOUND', 'Akun induk Kas Sopir (1-1170) belum ada (jalankan seed)');
+    // Serialise numbering of the child accounts.
+    await tx.$queryRaw`SELECT id FROM accounting.accounts WHERE id = ${parent.id}::uuid FOR UPDATE`;
+    const siblings = await tx.account.findMany({ where: { companyId, code: { startsWith: '1-1170.' } }, select: { code: true } });
+    const n = Math.max(0, ...siblings.map((s) => Number(s.code.split('.')[1]) || 0)) + 1;
+    const accountId = uuidv7();
+    await tx.account.create({ data: { id: accountId, companyId, code: `1-1170.${String(n).padStart(2, '0')}`, name: `Kas Sopir — ${employee.name}`.slice(0, 120), type: 'ASSET', reportGroup: 'CURRENT_ASSET', parentId: parent.id, isPostable: true } });
+    const id = uuidv7();
+    await tx.cashAccount.create({ data: { id, companyId, code: `SPR-${String(n).padStart(2, '0')}`, name: `Kas Sopir ${employee.name}`.slice(0, 100), kind: 'DRIVER', ownerEmployeeId: employee.id, accountId, branchId } });
+    return tx.cashAccount.findUniqueOrThrow({ where: { id } });
+  }
+
+  /** DST-R12: ledger balance (debit − credit) of all Kas Sopir accounts up to a date. */
+  async driverCashBalance(db: Db, companyId: string, asOf: string): Promise<string> {
+    const rows = await db.$queryRaw<{ v: string | null }[]>`
+      SELECT SUM(l.debit - l.credit)::text AS v FROM accounting.journal_lines l
+      JOIN accounting.cash_accounts c ON c.account_id = l.account_id
+      WHERE l.company_id = ${companyId}::uuid AND c.kind = 'DRIVER' AND l.entry_date <= ${new Date(`${asOf}T00:00:00Z`)}`;
+    return rows[0]?.v ?? '0';
   }
 }

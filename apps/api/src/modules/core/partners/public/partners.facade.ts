@@ -48,7 +48,7 @@ export class PartnersFacade {
     if (unique.length === 0) return new Map();
     const rows = await db.partner.findMany({
       where: { companyId, id: { in: unique } },
-      select: { id: true, code: true, name: true, isActive: true, isCustomer: true, customer: true, addresses: { where: { isActive: true }, orderBy: { isPrimary: 'desc' }, take: 1 } },
+      select: { id: true, code: true, name: true, phone: true, isActive: true, isCustomer: true, customer: true, addresses: { where: { isActive: true }, orderBy: { isPrimary: 'desc' }, take: 1 } },
     });
     return new Map(
       rows.map((r) => [
@@ -63,6 +63,8 @@ export class PartnersFacade {
           creditLimit: r.customer?.creditLimit.toFixed(2) ?? '0.00',
           paymentTermDays: r.customer?.paymentTermDays ?? 0,
           salesmanId: r.customer?.salesmanId ?? null,
+          cod: r.customer?.cod ?? false,
+          phone: r.phone,
           address: r.addresses[0] ? [r.addresses[0].address, r.addresses[0].city].filter(Boolean).join(', ') : null,
         },
       ]),
@@ -86,5 +88,8 @@ export type CustomerRef = {
   creditLimit: string;
   paymentTermDays: number;
   salesmanId: string | null;
+  /** M6: pays on delivery (DST-R07). */
+  cod: boolean;
+  phone: string | null;
   address: string | null;
 };

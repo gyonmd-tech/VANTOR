@@ -14,6 +14,7 @@ import { INVENTORY_PERMISSIONS } from './inventory/public/permissions.js';
 import { PURCHASING_PERMISSIONS } from './purchasing/public/permissions.js';
 import { ACCOUNTING_PERMISSIONS } from './accounting/public/permissions.js';
 import { SALES_PERMISSIONS } from './sales/public/permissions.js';
+import { DISTRIBUTION_PERMISSIONS } from './distribution/public/permissions.js';
 
 /** Every permission in the system. Add each new module's list here. */
 export const ALL_PERMISSIONS = collectPermissions(
@@ -32,4 +33,5 @@ export const ALL_PERMISSIONS = collectPermissions(
   PURCHASING_PERMISSIONS,
   ACCOUNTING_PERMISSIONS,
   SALES_PERMISSIONS,
+  DISTRIBUTION_PERMISSIONS,
 );

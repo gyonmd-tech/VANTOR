@@ -34,6 +34,10 @@ export const SETTINGS_SCHEMAS = {
     maxDiscountAdmin: z.coerce.number().min(0).max(100).default(5),
     overdueDays: z.coerce.number().int().min(0).max(365).default(30),
   }),
+  /** M6: a trip expense at or above this amount needs the operations manager (DST-R10). */
+  distribution: z.object({
+    expenseApprovalMin: z.coerce.number().min(0).max(1_000_000_000).default(500000),
+  }),
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;

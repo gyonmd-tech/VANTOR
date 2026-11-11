@@ -77,7 +77,7 @@ export class PartnersService {
       isActive: dto.isActive,
     };
     const customer = dto.isCustomer && dto.customer
-      ? { customerClass: dto.customer.customerClass, priceListId: dto.customer.priceListId, creditLimit: new Prisma.Decimal(dto.customer.creditLimit), paymentTermDays: dto.customer.paymentTermDays, salesmanId: dto.customer.salesmanId ?? null }
+      ? { customerClass: dto.customer.customerClass, priceListId: dto.customer.priceListId, creditLimit: new Prisma.Decimal(dto.customer.creditLimit), paymentTermDays: dto.customer.paymentTermDays, salesmanId: dto.customer.salesmanId ?? null, cod: dto.customer.cod ?? false }
       : null;
     if (customer?.salesmanId && !(await this.users.names(tx, actor.companyId, [customer.salesmanId])).has(customer.salesmanId)) {
       throw new DomainError('CORE_SALESMAN_NOT_FOUND', 'Salesman tidak ditemukan.');
@@ -192,6 +192,7 @@ export function toDto(r: PartnerRow, names: Map<string, string> = new Map()): Pa
           creditLimit: r.customer.creditLimit.toFixed(2),
           paymentTermDays: r.customer.paymentTermDays,
           salesman: r.customer.salesmanId ? { id: r.customer.salesmanId, name: names.get(r.customer.salesmanId) ?? '?' } : null,
+          cod: r.customer.cod,
         }
       : null,
     supplier: r.supplier ? { paymentTermDays: r.supplier.paymentTermDays, leadTimeDays: r.supplier.leadTimeDays, overReceiptPct: r.supplier.overReceiptPct.toString() } : null,
