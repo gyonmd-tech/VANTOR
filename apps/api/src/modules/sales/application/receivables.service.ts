@@ -297,8 +297,7 @@ export class ReceivablesService {
       ...(q.customerId ? { customerId: q.customerId } : {}),
       ...(q.method ? { method: q.method } : {}),
       ...(q.giroOpen ? { method: 'GIRO', giroClearedAt: null } : {}),
-      ...(q.collectorId ? { collectorId: q.collectorId } : {}),
-      ...(q.undeposited ? { collectorId: { not: null }, depositId: null } : {}),
+      ...(q.undeposited ? { collectorId: own ?? q.collectorId ?? { not: null }, depositId: null } : q.collectorId ? { collectorId: own ?? q.collectorId } : {}),
       ...(q.q ? { OR: [{ docNo: { contains: q.q, mode: 'insensitive' } }, { giroNo: { contains: q.q, mode: 'insensitive' } }] } : {}),
     };
     const total = await this.prisma.customerReceipt.count({ where });

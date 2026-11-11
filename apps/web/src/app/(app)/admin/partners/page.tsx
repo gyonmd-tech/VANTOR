@@ -22,6 +22,7 @@ import { Checkbox, DataTable, Modal, PageHeader, Pager, Tabs, Textarea, SearchIn
 import { useCan } from '@/features/auth/use-me';
 import { useAction } from '@/features/admin/api';
 import { usePartners, usePriceLists } from '@/features/master/api';
+import { useSalesmen } from '@/features/sales/api';
 import { api } from '@/lib/api';
 import { applyApiError } from '@/lib/form-errors';
 import { formatRupiah } from '@/lib/format';
@@ -110,6 +111,8 @@ export default function PartnersPage() {
 function PartnerForm({ partner, readOnly, onSaved }: { partner: PartnerDto | null; readOnly: boolean; onSaved: (p: PartnerDto) => void }) {
   const uid = useId();
   const lists = usePriceLists();
+  const canSeeSales = useCan(P.salesOrder.view);
+  const salesmen = useSalesmen(canSeeSales);
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<PartnerInput, unknown, PartnerInputDto>({
     resolver: zodResolver(partnerInputSchema),
@@ -125,7 +128,7 @@ function PartnerForm({ partner, readOnly, onSaved }: { partner: PartnerDto | nul
           notes: partner.notes ?? '',
           isActive: partner.isActive,
           customer: partner.customer
-            ? { customerClass: partner.customer.customerClass, priceListId: partner.customer.priceList?.id ?? '', creditLimit: partner.customer.creditLimit, paymentTermDays: partner.customer.paymentTermDays }
+            ? { customerClass: partner.customer.customerClass, priceListId: partner.customer.priceList?.id ?? '', creditLimit: partner.customer.creditLimit, paymentTermDays: partner.customer.paymentTermDays, salesmanId: partner.customer.salesman?.id ?? '' }
             : null,
           supplier: partner.supplier,
         }
@@ -211,6 +214,11 @@ function PartnerForm({ partner, readOnly, onSaved }: { partner: PartnerDto | nul
             <Field label="Termin (hari)" htmlFor={`${uid}-term`} error={e.customer?.paymentTermDays?.message}>
               <Input id={`${uid}-term`} type="number" min={0} {...form.register('customer.paymentTermDays')} />
             </Field>
+            {canSeeSales ? (
+              <Field label="Salesman" htmlFor={`${uid}-sm`}>
+                <FormDropdown id={`${uid}-sm`} control={form.control} name="customer.salesmanId" options={[{ value: '', label: 'Tanpa salesman' }, ...(salesmen.data ?? []).map((s) => ({ value: s.id, label: s.name, description: s.username }))]} />
+              </Field>
+            ) : null}
           </div>
         ) : null}
         {isSupplier ? (
