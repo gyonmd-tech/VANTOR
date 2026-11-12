@@ -73,6 +73,12 @@ export function DriverApp() {
   const waiting = (stopId: string, kind: QueuedOp['kind']) => queue.ops.some((o) => o.stopId === stopId && o.kind === kind && o.state === 'PENDING');
 
   const logout = async () => {
+    if (queue.pending > 0 && !window.confirm(`${queue.pending} aksi belum terkirim dan akan tetap tersimpan di HP ini sampai Anda masuk lagi. Keluar?`)) return;
+    try {
+      localStorage.removeItem(CACHE); // customer addresses & phones stay off a shared phone
+    } catch {
+      /* ignore */
+    }
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
     qc.clear();
     router.replace('/login');

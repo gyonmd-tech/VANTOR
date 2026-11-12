@@ -7,3 +7,4 @@ Test integrasi selalu pakai PostgreSQL nyata; E2E pakai `getByRole` (Next 16 men
 - [m1b-master-data-hub](m1b-master-data-hub.md) — M1b lulus
 - [m4-accounting](m4-accounting.md) — 15 unit, 9 integration, 1 E2E
 - [m5-sales](m5-sales.md) — 12 unit, 8 integration, 1 E2E
+- [m6-distribution](m6-distribution.md) — 18 unit, 18 integration, 1 E2E (+ regresi M5)

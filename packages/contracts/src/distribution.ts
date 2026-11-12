@@ -56,7 +56,8 @@ const nonNegQty = z
   .transform((v) => (v ? v : '0'))
   .refine((v) => Number(v) >= 0, 'Tidak boleh minus');
 const optionalInt = z
-  .union([z.coerce.number().int().min(0).max(9_999_999), z.literal(''), z.null()])
+  // '' first: z.coerce.number() would turn an empty field into 0.
+  .union([z.literal(''), z.null(), z.coerce.number().int().min(0).max(9_999_999)])
   .optional()
   .transform((v) => (v === '' || v === null || v === undefined ? null : v));
 /** A JPEG/PNG/WebP image as a data URL (compressed in the browser). */

@@ -1,0 +1,8 @@
+# DBA — M6 (2026-11-12)
+- Migrasi `20261112090000_m6_distribution`: schema `distribution` (9 tabel: `pick_lists`, `pick_list_lines`, `trips`, `trip_stops`, `trip_collections`, `trip_expenses`, `trip_settlements`, `attachments`, `offline_ops`), `core.vehicles`, `core.employees`; kolom baru `core.customer_profiles.cod`, `core.products.weight_kg`, `purchasing.purchase_orders.pickup_by_fleet`, `accounting.cash_accounts.owner_employee_id`, `sales.customer_receipts.collector_employee_id`, `sales.so_reservations.delivery_line_id`, `sales.deliveries.pick_list_id|picked_at|trip_id|rtw_pending`. Semua kolom baru punya default → aman untuk data lama.
+- CHECK manual: `customer_receipts_one_collector` (salesman ATAU sopir), status trip/stop/op, jenis stop, `cash_advance ≥ 0`, `amount > 0`, `picked + short ≤ qty`, ukuran lampiran ≤ 450 KB.
+- UNIQUE: `trip_stops (trip_id, kind, doc_id)`, `trip_settlements.trip_id`, `trip_collections.receipt_id`, `employees.user_id`, `offline_ops.client_op_id` (PK → idempotensi).
+- Indeks: `trips (company_id, status, trip_date)`, `(driver_id, trip_date)`; `trip_stops (kind, doc_id)`; `pick_list_lines (delivery_id)`; `so_reservations (delivery_line_id)`; `offline_ops (company_id, status, received_at)`.
+- Urutan kunci: trip `FOR UPDATE` → SO (urut id) → surat jalan (urut id) → biaya rata-rata produk → saldo stok (produk, lokasi, batch). Pick list `FOR UPDATE` sebelum saldo. Penomoran akun Kas Sopir mengunci akun induk 1-1170.
+- Lampiran disimpan `bytea` di tabel sendiri (tidak ikut dimuat di daftar trip).
+- Data lama: surat jalan DRAFT sebelum M6 belum `picked_at` → harus lewat pick list sebelum berangkat.

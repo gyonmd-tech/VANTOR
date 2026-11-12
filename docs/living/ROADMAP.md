@@ -1,7 +1,7 @@
 # ROADMAP — Vantor ERP
 
 **Dokumen hidup.** Diupdate setiap task atau milestone selesai, dan saat review mingguan.
-**Terakhir diupdate:** 2026-11-10 · **Milestone aktif:** M6 Distribusi ⬜ (M5 selesai, menunggu merge & tag v0.6.0)
+**Terakhir diupdate:** 2026-11-12 · **Milestone aktif:** M6 Distribusi — implementasi selesai di `feat/m6-distribution`, menunggu persetujuan merge & tag v0.7.0
 
 > Estimasi memakai **minggu efektif** dengan asumsi ± 15–20 jam kerja per minggu. Setiap milestone diakhiri dengan **demo yang bisa dijalankan**, bukan sekadar "kode selesai".
 
@@ -18,7 +18,7 @@
 | M3 | Purchasing | PR → PO (approval) → GR parsial → supplier invoice → retur | 2–3 mgg | ✅ v0.4.0 |
 | M4 | Accounting | COA, outbox + jurnal otomatis dari M2/M3, AP, kas/bank, neraca saldo, L/R, neraca | 3 mgg | ✅ v0.5.0 |
 | M5 | Sales Grosir + AR | SO, limit kredit, faktur, pelunasan, retur, umur piutang | 3 mgg | ✅ v0.6.0 |
-| M6 | Distribusi | Pick list, trip, surat jalan, halaman sopir, bukti terima | 2 mgg | ⬜ |
+| M6 | Distribusi | Pick list → STAGING, trip (DO + transfer + muatan balik), halaman sopir offline, bukti terima, COD, Kas Sopir & Tutup trip | 4–5 mgg (Q7 A) | 🟡 Siap rilis v0.7.0 |
 | M7 | POS Kasir | Layar kasir, shift, promo, pembayaran campuran, struk, setoran, deploy demo | 3 mgg | ⬜ |
 | M8 | Data Platform & Dashboard | Simulator 12 bulan, dbt marts, dashboard per peran, forecast reorder | 3 mgg | ⬜ |
 | M9 | AI Office 3D | Kantor 3D live/replay + asisten AI | 3–4 mgg | ⬜ |
@@ -93,7 +93,7 @@ Detail task setiap milestone ditulis **saat milestone sebelumnya hampir selesai*
 - **M3:** PR · PO + approval + PDF · GR parsial (batch, rusak) · supplier invoice + 3-way match · retur pembelian · laporan PO outstanding
 - **M4:** COA & mapping · periode · outbox handler → jurnal (GR, PI, PAY, ADJ) · AP sub-ledger + pembayaran · kas/bank · laporan keuangan · halaman antrean event · invarian I1–I9
 - **M5:** customer profile · SO + reservasi + limit kredit · faktur · pelunasan + alokasi · retur · AR aging · posting jurnal
-- **M6:** pick list · trip & armada · DO · `/driver` mobile · bukti terima · return-to-warehouse · laporan ketepatan kirim
+- **M6:** pick list (STAGING, ganti batch, kurang) · trip & armada (DO, transfer toko, jemput retur/PO) · `/driver` mobile + antrean offline idempoten · bukti terima (foto, TTD, nama, GPS) · COD & tagihan sopir · uang jalan, biaya + approval, Tutup trip (Kas Sopir, Piutang Karyawan) · return-to-warehouse · laporan ketepatan kirim, utilisasi armada, biaya per trip
 - **M7:** terminal & shift · layar POS · promo engine · pembayaran campuran · struk thermal · retur struk · PIN override · setoran · posting ringkasan shift · deploy demo VPS
 - **M8:** simulator (aktor, kalender, profil small/full) · dbt staging & marts · dashboard per peran · forecast & reorder suggestion · exception report
 - **M9:** ADR app 3D · scene & aset · binding event SSE · mode replay · asisten AI (tool use read-only) · video demo

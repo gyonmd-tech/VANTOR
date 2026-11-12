@@ -8,3 +8,4 @@ Pola acuan: modul `core/products`. Build API memakai `tsc` (lihat deviasi M0).
 - [m2-inventory](m2-inventory.md) — implementasi & TD-15..18
 - [m4-accounting](m4-accounting.md) — M4 selesai, TD-19..21
 - [m5-sales](m5-sales.md) — M5 selesai, TD-22..24
+- [m6-distribution](m6-distribution.md) — M6 selesai, TD-25..30

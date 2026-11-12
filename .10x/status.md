@@ -1,7 +1,7 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M6 Distribusi — spec & ADR ditulis, menunggu review pemilik
-**Terakhir diupdate:** 2026-11-11
+**Fase saat ini:** M6 Distribusi — implementasi & verifikasi selesai di `feat/m6-distribution`, menunggu persetujuan pemilik untuk merge/tag v0.7.0
+**Terakhir diupdate:** 2026-11-12
 
 ## Lingkungan
 - Node 26.13 LTS (CI juga 26), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
@@ -109,6 +109,8 @@
 - [x] Q6 **C** uang jalan + biaya (foto, approval ≥ Rp 500 rb) + Tutup trip (setoran & selisih)
 - [x] Q7 **A** satu rilis v0.7.0 (± 4–5 minggu)
 - [x] Desain 3 bagian disetujui → spec `.10x/specs/2026-11-11-m6-distribution-design.md`, ADR-022/023/024, keputusan PM/architect/staff/EM/senior
-- [ ] Review spec oleh pemilik
-- [ ] Implementasi tugas 1–11
-- [ ] Verifikasi, merge, tag v0.7.0
+- [x] Review spec oleh pemilik (setuju, 2026-11-12)
+- [x] Implementasi tugas 1–11 di branch `feat/m6-distribution` (API, web, `/driver` offline, `seed-distribution`; checklist dev: Kas Sopir, piutang, utang selisih Rp 0)
+- [x] Verifikasi — review `.10x/reviews/2026-11-12-m6-review.md`
+- [x] Verifikasi: 204 unit · 103 integration · 12 E2E · 17 pytest · typecheck, lint, ruff, boundaries bersih
+- [ ] Merge ke main + tag v0.7.0 + push (menunggu persetujuan pemilik)
