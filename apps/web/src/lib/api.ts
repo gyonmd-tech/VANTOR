@@ -24,7 +24,7 @@ function readCookie(name: string): string | undefined {
     ?.slice(name.length + 1);
 }
 
-type Options = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; query?: Record<string, unknown> };
+type Options = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; query?: Record<string, unknown>; headers?: Record<string, string> };
 
 /**
  * Thin fetch wrapper for the NestJS API (proxied at /api by next.config rewrites).
@@ -40,7 +40,7 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
           .map(([k, v]) => [k, String(v)]),
       ).toString()
     : '';
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') {
     const csrf = readCookie('csrf');

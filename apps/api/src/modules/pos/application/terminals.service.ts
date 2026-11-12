@@ -23,6 +23,16 @@ export class TerminalsService {
     private readonly scope: PosScope,
   ) {}
 
+  /** Stores (branches of kind STORE) the actor may work with — filters & deposit form. */
+  async stores(actor: Actor): Promise<{ id: string; code: string; name: string; warehouses: { id: string; code: string; name: string }[] }[]> {
+    const ids = await this.scope.storeBranchIds(this.prisma, actor);
+    const b = await this.scope.org.branchContacts(this.prisma, actor.companyId, ids);
+    const whs = [...(await this.scope.org.warehouses(this.prisma, actor.companyId)).values()];
+    return ids
+      .map((id) => ({ id, code: b.get(id)?.code ?? '?', name: b.get(id)?.name ?? '?', warehouses: whs.filter((w) => w.branchId === id).map((w) => ({ id: w.id, code: w.code, name: w.name })) }))
+      .sort((x, y) => x.code.localeCompare(y.code));
+  }
+
   // ── Terminals ──
   async list(actor: Actor, branchId?: string): Promise<TerminalDto[]> {
     const branches = await this.scope.storeBranchIds(this.prisma, actor, branchId);

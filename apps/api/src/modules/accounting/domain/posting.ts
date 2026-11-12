@@ -80,8 +80,8 @@ const STOCK_SOURCES: Record<string, { source: JournalSourceType; counter: Mappin
 };
 /** Movement types journaled from purchasing events instead (ADR-017 §3). */
 export const STOCK_TYPES_FROM_PURCHASING = new Set(['GR', 'RET']);
-/** M7 (ADR-026): register sales & returns — their cost is in the drawer-session summary journal. */
-export const STOCK_TYPES_SUMMARIZED = new Set(['POS', 'PRN']);
+/** M7 (ADR-026): register sales & returns (source = the POS module) — their cost is in the drawer-session summary journal. */
+export const STOCK_SOURCES_SUMMARIZED = new Set(['POS', 'PRN']);
 
 /**
  * Inventory value change per branch, counter-booked to the movement type's key (opening equity,
@@ -89,10 +89,11 @@ export const STOCK_TYPES_SUMMARIZED = new Set(['POS', 'PRN']);
  * a transfer inside one branch gives no journal (null).
  */
 export function stockJournal(
-  e: { movementType: string; sourceId: string; sourceNo: string; date: string; lines: StockLine[] },
+  e: { movementType: string; sourceType?: string; sourceId: string; sourceNo: string; date: string; lines: StockLine[] },
   branchOf: (warehouseId: string) => string,
 ): JournalDraft | null {
-  if (STOCK_TYPES_FROM_PURCHASING.has(e.movementType) || STOCK_TYPES_SUMMARIZED.has(e.movementType)) return null;
+  if (STOCK_TYPES_FROM_PURCHASING.has(e.movementType)) return null;
+  if (e.sourceType && STOCK_SOURCES_SUMMARIZED.has(e.sourceType) && (e.movementType === 'POS' || e.movementType === 'PRN')) return null;
   const rule = STOCK_SOURCES[e.movementType] ?? { source: 'STOCK_ADJUSTMENT' as const, counter: 'STOCK_VARIANCE' as const, label: `Pergerakan stok ${e.movementType}` };
   const byBranch = new Map<string, Money>();
   for (const l of e.lines) {

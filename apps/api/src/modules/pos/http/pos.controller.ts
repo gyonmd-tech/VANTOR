@@ -178,6 +178,12 @@ export class StoreController {
     private readonly reports: PosReportsService,
   ) {}
 
+  @Get('stores')
+  @RequirePermission(P.posReport.view)
+  stores(@CurrentActor() a: Actor) {
+    return this.terminals.stores(a);
+  }
+
   // ── Terminals ──
   @Get('terminals')
   @RequirePermission(P.posTerminal.manage)

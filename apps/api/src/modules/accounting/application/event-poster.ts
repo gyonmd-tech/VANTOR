@@ -46,7 +46,7 @@ export class EventPoster {
     switch (event.type) {
       case InventoryEvents.StockPosted: {
         const p = event.payload as StockPostedPayload;
-        return stockJournal({ movementType: p.movementType, sourceId: p.sourceId, sourceNo: p.sourceNo, date, lines: p.lines }, (wh) => branchOf(wh));
+        return stockJournal({ movementType: p.movementType, sourceType: p.sourceType, sourceId: p.sourceId, sourceNo: p.sourceNo, date, lines: p.lines }, (wh) => branchOf(wh));
       }
       case PurchasingEvents.GoodsReceived: {
         const p = event.payload as PurchasingEventPayload;
