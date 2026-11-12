@@ -33,7 +33,8 @@ export class PermissionSyncService implements OnApplicationBootstrap {
           skipDuplicates: true,
         });
       }
-    });
+      // One upsert per permission (60+): on a busy machine this can pass the 5 s default and crash startup.
+    }, { timeoutMs: 60_000 });
     this.logger.log(`${ALL_PERMISSIONS.length} permissions synced`);
   }
 }
