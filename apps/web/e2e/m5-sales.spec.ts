@@ -90,6 +90,13 @@ test('Penjualan: salesman SO di HP → approval manajer → surat jalan (1 ditol
   await gh.page.getByRole('dialog').getByRole('button', { name: 'Buat surat jalan' }).click();
   await expect(gh.page).toHaveURL(/\/sales\/deliveries\?id=/, { timeout: 90_000 });
   const dlg = gh.page.getByRole('dialog');
+  // M6 (DST-R03): the delivery is picked to STAGING before it may leave.
+  await expect(dlg.getByText(/Belum di-pick/)).toBeVisible();
+  const doId = new URL(gh.page.url()).searchParams.get('id')!;
+  const pl = (await call<{ id: string; lines: { id: string }[] }>(gh.page, 'POST', '/distribution/pick-lists', { warehouseId: wh.id, deliveryIds: [doId] })).body;
+  for (const l of pl.lines) expect((await call(gh.page, 'POST', `/distribution/pick-lists/${pl.id}/lines/${l.id}/pick`)).ok).toBe(true);
+  await gh.page.reload();
+  await expect(dlg.getByText('Siap muat')).toBeVisible({ timeout: 60_000 });
   await dlg.getByRole('button', { name: 'Berangkat' }).click();
   await expect(gh.page.getByText(/berangkat — stok keluar/)).toBeVisible();
   await dlg.getByLabel(`Diterima ${pick!.code}`).fill('1');

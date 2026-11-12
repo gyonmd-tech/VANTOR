@@ -177,6 +177,12 @@ def main() -> int:
                 "lines": [{"orderLineId": ln["id"], "qty": ln["qty"]} for ln in so["lines"]],
             },
         )
+        # M6 (DST-R03): pick to STAGING first, then the delivery may leave.
+        pl = gh.post(
+            "/distribution/pick-lists", {"warehouseId": wh["id"], "deliveryIds": [d["id"]]}
+        )
+        for ln in pl["lines"]:
+            gh.post(f"/distribution/pick-lists/{pl['id']}/lines/{ln['id']}/pick", {})
         d = gh.post(f"/sales/deliveries/{d['id']}/depart", {})
         acc = []
         for k, dl in enumerate(d["lines"]):

@@ -19,6 +19,7 @@ export function Settings() {
   const profile = settingOf(data, 'company.profile');
   const tax = settingOf(data, 'tax');
   const sales = settingOf(data, 'sales');
+  const distribution = settingOf(data, 'distribution');
   return (
     <>
       <PageHeader title="Pengaturan" description="Profil perusahaan dan pajak. Setiap perubahan tercatat di audit log." />
@@ -27,6 +28,7 @@ export function Settings() {
       {profile ? <ProfileForm key={`profile-${profile.version}`} setting={profile} readOnly={!canManage} /> : null}
       {tax ? <TaxForm key={`tax-${tax.version}`} setting={tax} readOnly={!canManage} /> : null}
       {sales ? <SalesForm key={`sales-${sales.version}`} setting={sales} readOnly={!canManage} /> : null}
+      {distribution ? <DistributionForm key={`dist-${distribution.version}`} setting={distribution} readOnly={!canManage} /> : null}
     </>
   );
 }
@@ -134,6 +136,43 @@ function TaxForm({ setting, readOnly }: { setting: SettingDto<'tax'>; readOnly: 
           </Field>
           <Checkbox label="Perusahaan berstatus PKP (Pengusaha Kena Pajak)" {...form.register('isPkp')} />
           <Checkbox label="Harga jual sudah termasuk PPN" {...form.register('pricesIncludeVat')} />
+        </fieldset>
+        <Footer setting={setting} readOnly={readOnly} submitting={form.formState.isSubmitting} saved={saved} />
+      </form>
+    </Card>
+  );
+}
+
+type DistIn = z.input<(typeof SETTINGS_SCHEMAS)['distribution']>;
+type DistOut = z.output<(typeof SETTINGS_SCHEMAS)['distribution']>;
+
+/** M6: trip expenses at or above this amount need the operations manager (DST-R10). */
+function DistributionForm({ setting, readOnly }: { setting: SettingDto<'distribution'>; readOnly: boolean }) {
+  const uid = useId();
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const form = useForm<DistIn, unknown, DistOut>({ resolver: zodResolver(SETTINGS_SCHEMAS.distribution), defaultValues: setting.value });
+  const save = useSaveSetting('distribution');
+  const submit = form.handleSubmit(async (value) => {
+    setFormError(null);
+    setSaved(false);
+    try {
+      await save.mutateAsync({ value, version: setting.version });
+      setSaved(true);
+    } catch (err) {
+      applyApiError(err, form.setError, setFormError);
+    }
+  });
+  return (
+    <Card className="p-5">
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <h2 className="font-semibold">Distribusi</h2>
+        <p className="text-sm text-muted">Biaya perjalanan (BBM, tol & parkir, lainnya) senilai batas ini atau lebih perlu approval Manajer Operasional sebelum trip bisa ditutup.</p>
+        {formError ? <Alert>{formError}</Alert> : null}
+        <fieldset disabled={readOnly} className="grid gap-3 sm:grid-cols-3">
+          <Field label="Batas biaya perlu approval (Rp)" htmlFor={`${uid}-m`} error={form.formState.errors.expenseApprovalMin?.message}>
+            <Input id={`${uid}-m`} inputMode="decimal" className="tabular text-right" {...form.register('expenseApprovalMin')} />
+          </Field>
         </fieldset>
         <Footer setting={setting} readOnly={readOnly} submitting={form.formState.isSubmitting} saved={saved} />
       </form>

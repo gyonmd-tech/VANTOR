@@ -127,8 +127,10 @@ export function LoginForm() {
         write(saved.filter((a) => a.username !== values.username.trim()));
       }
       const next = params.get('next');
+      // A driver-only account works on the phone page (M6); everyone else starts at the dashboard.
+      const home = await api<MeResponse>('/auth/me').then((m) => (m.roles.length > 0 && m.roles.every((r) => r === 'DRIVER') ? '/driver' : '/dashboard')).catch(() => '/dashboard');
       // Only allow same-site relative paths (prevents open redirect).
-      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard');
+      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : home);
       router.refresh();
     } catch (e) {
       if (e instanceof ApiError) {
