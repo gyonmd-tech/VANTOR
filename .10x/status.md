@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M6 Distribusi selesai — v0.7.0 di main (CI hijau). Berikutnya: M7 POS Kasir (mulai dari brainstorming)
+**Fase saat ini:** M7 POS Kasir — spec & ADR ditulis, menunggu review pemilik (M6 dirilis v0.7.0)
 **Terakhir diupdate:** 2026-11-12
 
 ## Lingkungan
@@ -114,3 +114,17 @@
 - [x] Verifikasi — review `.10x/reviews/2026-11-12-m6-review.md`
 - [x] Verifikasi: 204 unit · 103 integration · 12 E2E · 17 pytest · typecheck, lint, ruff, boundaries bersih
 - [x] Merge ke main + tag v0.7.0 (disetujui pemilik 2026-11-12); CI hijau (run 43174882273)
+
+## M7 POS Kasir — Phase 0–3 (mulai 2026-11-12)
+- [x] Q1 **C** offline penuh (ADR-006 diganti ADR-025)
+- [x] Q2 **C** retail + pelanggan grosir (harga & promo grosir) + bon (online, cek kredit)
+- [x] Q3 **C** tunai/QRIS/debit/kartu/e-wallet/transfer/voucher, campuran, perantara per penyedia + MDR
+- [x] Q4 **C** hari terminal + sesi laci per kasir (serah-terima) + cash drop + kas kecil + setoran + X/Z
+- [x] Q5 **C** retur dengan & tanpa struk, kondisi, tukar, refund voucher
+- [x] Q6 **C** perangkat lengkap lewat lapisan driver + simulator
+- [x] Q7 **A** Docker Compose lokal (VPS → parking lot)
+- [x] Q8 **B** tiga rilis: M7a v0.8.0, M7b v0.8.1, M7c v0.8.2
+- [x] Desain 3 bagian disetujui → spec `.10x/specs/2026-11-12-m7-pos-design.md`, ADR-025/026/027, keputusan PM/architect/staff/EM/senior
+- [x] Perbaikan kecil: sinkron izin saat startup timeout 60 dtk (API gagal start di mesin sibuk)
+- [ ] Review spec oleh pemilik
+- [ ] M7a tugas 1–11 → v0.8.0

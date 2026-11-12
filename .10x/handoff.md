@@ -1,12 +1,12 @@
-# Handoff → M7 (M6 Distribusi dirilis v0.7.0)
+# Handoff → SDE (M7a POS Kasir online)
 
-M6 di-merge ke `main` (7d55f86), tag `v0.7.0`, CI hijau (run 43174882273). Langkah di bawah untuk memasang di lingkungan lain.
+Spec: `.10x/specs/2026-11-12-m7-pos-design.md` · ADR-025 (offline-first; M7a sudah memakai `clientId` di semua tulisan), ADR-026 (perantara & jurnal ringkas sesi), ADR-027 (driver perangkat) · rencana: `decisions/engineering-manager/m7-pos.md` (M7a 11 tugas). Branch: `feat/m7a-pos`.
 
-Yang dibangun: lihat `decisions/sde/m6-distribution.md`; skema `decisions/dba/m6-distribution.md`; keamanan `decisions/security/m6-distribution.md`; hasil uji `decisions/qa/m6-distribution.md` dan `reviews/2026-11-12-m6-review.md`.
-
-Pasang di lingkungan lain: `npx prisma migrate deploy` (migrasi `20261112090000_m6_distribution`), `pnpm db:seed` (peran Dispatcher/Sopir, armada, kru, akun sopir), lalu data dummy: `seed-master` → `seed-stock` → `seed-purchasing` → `accounting:replay` → `seed-accounting` → `seed-sales` → `seed-distribution`.
-
-Perhatian:
-- Surat jalan kini harus di-pick ke STAGING sebelum berangkat (juga tanpa trip). Surat jalan draf lama di DB perlu dibuatkan pick list dulu.
-- Akun dengan peran Sopir saja diarahkan ke `/driver` setelah masuk.
-- DB dev: periode Oktober 2026 belum ditutup (butir checklist lama, bukan dari M6).
+Titik sambung:
+- Harga & promo: `PricingFacade` (RETAIL per cabang toko; daftar harga pelanggan grosir), mesin promo ADR-021.
+- Stok: lokasi toko RAK-DISPLAY (lokasi jual terminal) & karantina toko; movement POS/PRN dengan mode jurnal SUMMARY (EventPoster harus melewatinya).
+- Bon: `SalesFacade` faktur + cek limit/tunggakan seperti SO (ADR-019/020); nota kredit untuk retur bon.
+- Rekening kas sistem per toko/penyedia memakai pola Kas Salesman/Kas Sopir (ADR-020/024). Akun: 1-1150.nn, 1-1140.nn, 1-1260.nn, 2-1600, 4-1200, 4-1900, 6-1900.
+- Lampiran foto kas kecil: pola `distribution.attachments`.
+- Pola wajib: facade `public/`, kode error → HTTP, migrasi `migrate diff` + `deploy` (+ SQL manual), izin 3 bagian, build `dist` + restart API dev, Zod `.optional()` di luar union (dan `''`/`null` sebelum `coerce`), Suspense untuk hook URL/tanggal, E2E `workers: 1`, jangan baca `.env`.
+- Data dummy: `seed-master` → `seed-stock` → `seed-purchasing` → `accounting:replay` → `seed-accounting` → `seed-sales` → `seed-distribution` → `seed-pos` (baru).

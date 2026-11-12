@@ -1,0 +1,6 @@
+# Architect — M7 (2026-11-12)
+- Modul baru `pos` (schema `pos`): terminals, payment_providers, terminal_days, drawer_sessions, cash_movements, sales(+lines, +payments), returns(+lines), vouchers(+uses), provider_settlements, store_deposits, overrides, client_ops; PIN Kepala Toko di `core.user_profiles.pin_hash` (+ percobaan & kunci).
+- Facade dipakai: PricingFacade (harga RETAIL/daftar harga pelanggan + promo), InventoryFacade (issue/receive lokasi toko, mode jurnal SUMMARY, karantina), SalesFacade (createPosInvoice, nota kredit bon, cek kredit), PartnersFacade (cari pelanggan grosir), AccountingFacade (rekening kas sistem toko/penyedia, postDocument ringkas sesi, assertPeriodOpen), NumberingFacade (POS, PRN, rentang terminal), SettingsService (`pos`).
+- Event baru: `pos.SessionClosed`, `pos.TerminalDayClosed` (dashboard/M8/M9). Movement stok POS/PRN ditandai SUMMARY → EventPoster melewatinya; jurnal dari ringkasan sesi.
+- ADR: 025 (offline-first, menggantikan 006), 026 (perantara & jurnal sesi), 027 (driver perangkat).
+- Mode gagal: struk dikirim ulang (client_ops), sesi ditutup dua kali (status + unik sumber jurnal), stok minus (pengecualian), periode tertutup (ADR-018), PIN brute force (kunci 15 menit).

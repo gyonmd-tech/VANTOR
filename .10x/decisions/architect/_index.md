@@ -10,3 +10,4 @@ Modular monolith, schema per modul, facade sinkron untuk stok, outbox untuk efek
 - [m4-accounting](m4-accounting.md) — M4 Accounting (2026-11-10)
 - [m5-sales](m5-sales.md) — M5 Sales Grosir + AR (2026-11-11)
 - [m6-distribution](m6-distribution.md) — modul distribution + schema distribution, ADR-022/023/024
+- [m7-pos](m7-pos.md) — modul pos + schema pos, ADR-025/026/027

@@ -1,6 +1,6 @@
 # ADR-006: POS online-only di v1
 
-**Status:** Accepted (2026-11-08)
+**Status:** Superseded oleh ADR-025 (2026-11-12) · sebelumnya Accepted (2026-11-08)
 **Date:** 2026-11-08
 **Feature:** sinergi-erp-foundation
 **Author:** 10x-Team (Architect + Senior Engineer)

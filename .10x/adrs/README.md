@@ -46,3 +46,6 @@ ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename l
 | [022](022-picking-staging-and-trips.md) | Pick list dengan STAGING, ganti batch, dan trip multi-dokumen | Accepted |
 | [023](023-driver-offline-idempotent-ops.md) | Aksi sopir offline yang idempoten | Accepted |
 | [024](024-driver-cash-advance-expense-settlement.md) | Kas Sopir — uang jalan, tagihan, biaya, dan Tutup trip | Accepted |
+| [025](025-pos-offline-first-terminal.md) | Terminal POS offline-first (menggantikan ADR-006) | Accepted |
+| [026](026-pos-payments-clearing-and-session-journal.md) | Pembayaran kasir lewat akun perantara & jurnal ringkas per sesi laci | Accepted |
+| [027](027-pos-device-driver-layer.md) | Lapisan driver perangkat kasir dengan simulator | Accepted |
