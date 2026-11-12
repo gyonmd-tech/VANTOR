@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { verify } from '@node-rs/argon2';
+import { DomainError } from '@vantor/domain-kit';
 import type { PrismaService, Tx } from '../../../../platform/prisma/prisma.service.js';
+
+const PIN_MAX_FAILS = 5;
+const PIN_LOCK_MS = 15 * 60_000;
 
 type Db = Tx | PrismaService;
 
@@ -26,6 +31,31 @@ export class UsersFacade {
     if (unique.length === 0) return new Map();
     const rows = await db.user.findMany({ where: { companyId, username: { in: unique } }, select: { id: true, username: true } });
     return new Map(rows.map((u) => [u.username, u.id]));
+  }
+
+  /**
+   * M7 override PIN: an active approver of the company with `permission` and access to `branchId`.
+   * Five misses lock the PIN for 15 minutes (spec m7 Keamanan). Runs inside the caller's transaction.
+   */
+  async verifyPin(tx: Tx, input: { companyId: string; username: string; pin: string; permission: string; branchId: string }): Promise<{ id: string; fullName: string }> {
+    const u = await tx.user.findFirst({
+      where: { companyId: input.companyId, username: input.username.toLowerCase(), isActive: true },
+      select: { id: true, fullName: true, profile: true, branches: { select: { branchId: true } }, roles: { select: { role: { select: { permissions: { select: { permissionKey: true } } } } } } },
+    });
+    const perms = new Set(u?.roles.flatMap((r) => r.role.permissions.map((p) => p.permissionKey)) ?? []);
+    const p = u?.profile;
+    if (!u || !p?.pinHash || !perms.has(input.permission) || !u.branches.some((b) => b.branchId === input.branchId)) {
+      throw new DomainError('CORE_PIN_INVALID', 'Username atau PIN atasan salah');
+    }
+    if (p.pinLockedUntil && p.pinLockedUntil > new Date()) throw new DomainError('CORE_PIN_LOCKED', `PIN terkunci sampai ${p.pinLockedUntil.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' })}`);
+    const ok = await verify(p.pinHash, input.pin).catch(() => false);
+    if (!ok) {
+      const failed = p.pinFailed + 1;
+      await tx.userProfile.update({ where: { userId: u.id }, data: failed >= PIN_MAX_FAILS ? { pinFailed: 0, pinLockedUntil: new Date(Date.now() + PIN_LOCK_MS) } : { pinFailed: failed } });
+      throw new DomainError('CORE_PIN_INVALID', failed >= PIN_MAX_FAILS ? 'PIN salah 5 kali — terkunci 15 menit' : `Username atau PIN atasan salah (sisa ${PIN_MAX_FAILS - failed} percobaan)`);
+    }
+    if (p.pinFailed > 0 || p.pinLockedUntil) await tx.userProfile.update({ where: { userId: u.id }, data: { pinFailed: 0, pinLockedUntil: null } });
+    return { id: u.id, fullName: u.fullName };
   }
 
   /** Active users holding a role (e.g. SALESMAN for customer assignment). */

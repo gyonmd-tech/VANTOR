@@ -38,6 +38,17 @@ export const SETTINGS_SCHEMAS = {
   distribution: z.object({
     expenseApprovalMin: z.coerce.number().min(0).max(1_000_000_000).default(500000),
   }),
+  /** M7: cashier authority & store cash rules (POS-R03/R05/R09/R12/R14). */
+  pos: z.object({
+    maxDiscountCashier: z.coerce.number().min(0).max(100).default(5),
+    maxDiscountHead: z.coerce.number().min(0).max(100).default(10),
+    drawerVarianceMax: z.coerce.number().min(0).max(100_000_000).default(50000),
+    cashDropAt: z.coerce.number().min(0).max(1_000_000_000).default(3000000),
+    returnPinFrom: z.coerce.number().min(0).max(1_000_000_000).default(100000),
+    returnDays: z.coerce.number().int().min(0).max(365).default(7),
+    voucherDays: z.coerce.number().int().min(1).max(3650).default(90),
+    creditTolerancePct: z.coerce.number().min(0).max(100).default(10),
+  }),
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMAS;

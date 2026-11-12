@@ -41,6 +41,13 @@ export class AccountingFacade {
     return db.cashAccount.findMany({ where: { companyId, isActive: true, kind: { in: ['CASH', 'BANK'] } }, select: { id: true, code: true, name: true, kind: true }, orderBy: { code: 'asc' } });
   }
 
+  /** M7 (ADR-026): the store's cash account (KAS-<toko>) — the safe drawers are emptied into. */
+  async storeSafeAccount(db: Db, companyId: string, branchId: string): Promise<CashAccountRef> {
+    const c = await db.cashAccount.findFirst({ where: { companyId, branchId, kind: 'CASH', isActive: true }, orderBy: { code: 'asc' } });
+    if (!c) throw new DomainError('ACC_CASH_ACCOUNT_NOT_FOUND', 'Toko ini belum punya rekening kas (brankas toko) — buat di Keuangan › Kas & bank');
+    return c;
+  }
+
   /** The system account for received giros not cleared yet (1-1250). */
   async giroAccount(db: Db, companyId: string): Promise<CashAccountRef> {
     const c = await db.cashAccount.findFirst({ where: { companyId, kind: 'GIRO' } });

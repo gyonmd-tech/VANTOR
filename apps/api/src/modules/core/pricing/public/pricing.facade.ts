@@ -69,6 +69,21 @@ export class PricingFacade {
     return rows.map(toPromo);
   }
 
+  /**
+   * M7: every unit price (min qty 1) of a price list valid on a date for a branch, keyed
+   * `productId|uom` — a branch price wins over the all-branch one (CORE-R21), newest first.
+   */
+  async listPrices(db: Db, q: { companyId: string; priceListId: string; branchId: string; date?: string }): Promise<Map<string, string>> {
+    const date = q.date ?? jakartaToday();
+    const rows = await db.$queryRaw<{ product_id: string; uom_code: string; price: Prisma.Decimal }[]>`
+      SELECT DISTINCT ON (i.product_id, i.uom_code) i.product_id, i.uom_code, i.price
+      FROM core.price_list_items i JOIN core.price_lists pl ON pl.id = i.price_list_id AND pl.company_id = ${q.companyId}::uuid
+      WHERE i.price_list_id = ${q.priceListId}::uuid AND i.min_qty = 1 AND i.valid_from <= ${date}::date
+        AND i.branch_id IN (${ALL_BRANCHES}::uuid, ${q.branchId}::uuid)
+      ORDER BY i.product_id, i.uom_code, (i.branch_id = ${q.branchId}::uuid) DESC, i.valid_from DESC`;
+    return new Map(rows.map((r) => [`${r.product_id}|${r.uom_code}`, r.price.toFixed(2)]));
+  }
+
   /** Current RETAIL price of each product's base unit (all branches, min qty 1). */
   async retailPrices(db: Db, companyId: string, products: { id: string; baseUom: string }[], date = jakartaToday()): Promise<Map<string, string>> {
     const out = new Map<string, string>();

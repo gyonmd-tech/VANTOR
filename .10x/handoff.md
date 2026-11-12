@@ -6,7 +6,7 @@ Titik sambung:
 - Harga & promo: `PricingFacade` (RETAIL per cabang toko; daftar harga pelanggan grosir), mesin promo ADR-021.
 - Stok: lokasi toko RAK-DISPLAY (lokasi jual terminal) & karantina toko; movement POS/PRN dengan mode jurnal SUMMARY (EventPoster harus melewatinya).
 - Bon: `SalesFacade` faktur + cek limit/tunggakan seperti SO (ADR-019/020); nota kredit untuk retur bon.
-- Rekening kas sistem per toko/penyedia memakai pola Kas Salesman/Kas Sopir (ADR-020/024). Akun: 1-1150.nn, 1-1140.nn, 1-1260.nn, 2-1600, 4-1200, 4-1900, 6-1900.
+- Rekening kas sistem per toko/penyedia memakai pola Kas Salesman/Kas Sopir (ADR-020/024). Akun (ADR-026 revisi): 1-1150 Kas Laci, rekening Kas Toko yang ada = brankas, 1-1350 Piutang EDC/QRIS, 2-1600 Utang Voucher (baru), 4-1200, 4-1900, 6-1900 Beban MDR (baru).
 - Lampiran foto kas kecil: pola `distribution.attachments`.
 - Pola wajib: facade `public/`, kode error → HTTP, migrasi `migrate diff` + `deploy` (+ SQL manual), izin 3 bagian, build `dist` + restart API dev, Zod `.optional()` di luar union (dan `''`/`null` sebelum `coerce`), Suspense untuk hook URL/tanggal, E2E `workers: 1`, jangan baca `.env`.
 - Data dummy: `seed-master` → `seed-stock` → `seed-purchasing` → `accounting:replay` → `seed-accounting` → `seed-sales` → `seed-distribution` → `seed-pos` (baru).

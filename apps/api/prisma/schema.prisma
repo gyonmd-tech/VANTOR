@@ -10,7 +10,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["core", "inventory", "purchasing", "accounting", "sales", "distribution"]
+  schemas  = ["core", "inventory", "purchasing", "accounting", "sales", "distribution", "pos"]
 }
 
 model Company {
@@ -1608,24 +1608,29 @@ model SalesReturnLine {
 
 /// Personal profile & identity (profile design 07–09): banner motif × color, photo, motto, skills.
 model UserProfile {
-  userId        String    @id @map("user_id") @db.Uuid
-  motif         String?   @db.VarChar(16) // RAK | JALUR | KONTUR | TITIK | KEMASAN | GELOMBANG (null = from id)
-  color         String?   @db.VarChar(16) // LIMAU | LANGIT | PASIR | BATA | DAUN | LILA | MALAM
-  motto         String?   @db.VarChar(160)
-  skills        String[]  @default([])
-  phone         String?   @db.VarChar(32)
-  workStatus    String    @default("ON_DUTY") @map("work_status") @db.VarChar(12) // ON_DUTY | BREAK | LEAVE
-  statusUntil   DateTime? @map("status_until") @db.Date
-  joinedAt      DateTime? @map("joined_at") @db.Date
-  photo         Bytes?
-  photoType     String?   @map("photo_type") @db.VarChar(32)
-  photoVersion  Int       @default(0) @map("photo_version")
-  banner        Bytes?
-  bannerType    String?   @map("banner_type") @db.VarChar(32)
-  bannerVersion Int       @default(0) @map("banner_version")
-  notify        Json?
-  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String    @id @map("user_id") @db.Uuid
+  motif          String?   @db.VarChar(16) // RAK | JALUR | KONTUR | TITIK | KEMASAN | GELOMBANG (null = from id)
+  color          String?   @db.VarChar(16) // LIMAU | LANGIT | PASIR | BATA | DAUN | LILA | MALAM
+  motto          String?   @db.VarChar(160)
+  skills         String[]  @default([])
+  phone          String?   @db.VarChar(32)
+  workStatus     String    @default("ON_DUTY") @map("work_status") @db.VarChar(12) // ON_DUTY | BREAK | LEAVE
+  statusUntil    DateTime? @map("status_until") @db.Date
+  joinedAt       DateTime? @map("joined_at") @db.Date
+  photo          Bytes?
+  photoType      String?   @map("photo_type") @db.VarChar(32)
+  photoVersion   Int       @default(0) @map("photo_version")
+  banner         Bytes?
+  bannerType     String?   @map("banner_type") @db.VarChar(32)
+  bannerVersion  Int       @default(0) @map("banner_version")
+  notify         Json?
+  /// M7: store head's 6-digit PIN for cashier overrides (argon2), locked 15 min after 5 misses.
+  pinHash        String?   @map("pin_hash") @db.VarChar(200)
+  pinFailed      Int       @default(0) @map("pin_failed")
+  pinLockedUntil DateTime? @map("pin_locked_until") @db.Timestamptz(6)
+  pinSetAt       DateTime? @map("pin_set_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_profiles")
   @@schema("core")
@@ -1881,4 +1886,384 @@ model OfflineOp {
   @@index([tripId])
   @@map("offline_ops")
   @@schema("distribution")
+}
+
+// ─── M7: POS kasir (spec m7-pos, ADR-025/026/027) ──────────────────────────
+
+/// A registered cashier device in a store (ADR-025 §3): activation code once, then a device token.
+model PosTerminal {
+  id                  String    @id @db.Uuid
+  companyId           String    @map("company_id") @db.Uuid
+  code                String    @db.VarChar(24)
+  name                String    @db.VarChar(80)
+  branchId            String    @map("branch_id") @db.Uuid // store
+  warehouseId         String    @map("warehouse_id") @db.Uuid
+  locationId          String    @map("location_id") @db.Uuid // sale rack (RAK-DISPLAY)
+  receiptWidth        Int       @default(80) @map("receipt_width") // 58 | 80 mm
+  deviceProfile       Json?     @map("device_profile")
+  activationCodeHash  String?   @map("activation_code_hash") @db.VarChar(200)
+  activationExpiresAt DateTime? @map("activation_expires_at") @db.Timestamptz(6)
+  deviceTokenHash     String?   @map("device_token_hash") @db.VarChar(128)
+  activatedAt         DateTime? @map("activated_at") @db.Timestamptz(6)
+  lastSeenAt          DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  isActive            Boolean   @default(true) @map("is_active")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@index([branchId])
+  @@map("terminals")
+  @@schema("pos")
+}
+
+/// Non-cash payment providers (QRIS BRI, EDC BCA, ...): MDR and the bank the money settles to (ADR-026).
+model PosPaymentProvider {
+  id                String   @id @db.Uuid
+  companyId         String   @map("company_id") @db.Uuid
+  code              String   @db.VarChar(16)
+  name              String   @db.VarChar(80)
+  method            String   @db.VarChar(12) // QRIS | DEBIT | CREDIT_CARD | EWALLET | TRANSFER
+  mdrPct            Decimal  @default(0) @map("mdr_pct") @db.Decimal(6, 4)
+  bankCashAccountId String?  @map("bank_cash_account_id") @db.Uuid
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("payment_providers")
+  @@schema("pos")
+}
+
+model PosTerminalDay {
+  id           String    @id @db.Uuid
+  companyId    String    @map("company_id") @db.Uuid
+  clientId     String    @unique @map("client_id") @db.Uuid
+  terminalId   String    @map("terminal_id") @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  businessDate DateTime  @map("business_date") @db.Date
+  status       String    @db.VarChar(8) // OPEN | CLOSED
+  openedBy     String    @map("opened_by") @db.Uuid
+  openedAt     DateTime  @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedBy     String?   @map("closed_by") @db.Uuid
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  zReport      Json?     @map("z_report")
+
+  @@unique([terminalId, businessDate])
+  @@map("terminal_days")
+  @@schema("pos")
+}
+
+/// One cashier's drawer (POS-R01/R05/R13): opening float, counted cash, expected, variance.
+model PosDrawerSession {
+  id           String    @id @db.Uuid
+  companyId    String    @map("company_id") @db.Uuid
+  clientId     String    @unique @map("client_id") @db.Uuid
+  docNo        String    @map("doc_no") @db.VarChar(48)
+  terminalId   String    @map("terminal_id") @db.Uuid
+  dayId        String    @map("day_id") @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  cashierId    String    @map("cashier_id") @db.Uuid
+  status       String    @db.VarChar(10) // OPEN | CLOSED | VERIFIED
+  openingFloat Decimal   @map("opening_float") @db.Decimal(18, 2)
+  openingCount Json?     @map("opening_count")
+  openedAt     DateTime  @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  closingCount Json?     @map("closing_count")
+  countedCash  Decimal?  @map("counted_cash") @db.Decimal(18, 2)
+  expectedCash Decimal?  @map("expected_cash") @db.Decimal(18, 2)
+  variance     Decimal?  @db.Decimal(18, 2) // counted - expected
+  varianceNote String?   @map("variance_note") @db.VarChar(300)
+  needsVerify  Boolean   @default(false) @map("needs_verify")
+  verifiedBy   String?   @map("verified_by") @db.Uuid
+  verifiedAt   DateTime? @map("verified_at") @db.Timestamptz(6)
+  summary      Json?
+  journalId    String?   @map("journal_id") @db.Uuid
+  version      Int       @default(1)
+
+  @@unique([companyId, docNo])
+  @@index([terminalId, status])
+  @@index([cashierId, status])
+  @@index([dayId])
+  @@map("drawer_sessions")
+  @@schema("pos")
+}
+
+model PosSale {
+  id               String           @id @db.Uuid
+  companyId        String           @map("company_id") @db.Uuid
+  clientId         String           @unique @map("client_id") @db.Uuid
+  docNo            String           @map("doc_no") @db.VarChar(48)
+  terminalId       String           @map("terminal_id") @db.Uuid
+  sessionId        String           @map("session_id") @db.Uuid
+  branchId         String           @map("branch_id") @db.Uuid
+  warehouseId      String           @map("warehouse_id") @db.Uuid
+  locationId       String           @map("location_id") @db.Uuid
+  cashierId        String           @map("cashier_id") @db.Uuid
+  customerId       String?          @map("customer_id") @db.Uuid // wholesale customer (POS-R08)
+  priceListId      String           @map("price_list_id") @db.Uuid
+  saleDate         DateTime         @map("sale_date") @db.Date
+  occurredAt       DateTime         @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  vatRate          Decimal          @map("vat_rate") @db.Decimal(5, 2)
+  pricesIncludeVat Boolean          @map("prices_include_vat")
+  grossAmount      Decimal          @map("gross_amount") @db.Decimal(18, 2) // list x qty
+  discountAmount   Decimal          @map("discount_amount") @db.Decimal(18, 2) // promo + manual
+  subtotal         Decimal          @db.Decimal(18, 2) // excl. VAT
+  vatAmount        Decimal          @map("vat_amount") @db.Decimal(18, 2)
+  total            Decimal          @db.Decimal(18, 2)
+  paidAmount       Decimal          @map("paid_amount") @db.Decimal(18, 2) // tendered (incl. change)
+  changeAmount     Decimal          @default(0) @map("change_amount") @db.Decimal(18, 2)
+  creditAmount     Decimal          @default(0) @map("credit_amount") @db.Decimal(18, 2) // bon (AR)
+  costAmount       Decimal          @default(0) @map("cost_amount") @db.Decimal(18, 2)
+  returnedAmount   Decimal          @default(0) @map("returned_amount") @db.Decimal(18, 2)
+  creditJournalId  String?          @map("credit_journal_id") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines            PosSaleLine[]
+  payments         PosSalePayment[]
+
+  @@unique([companyId, docNo])
+  @@index([sessionId])
+  @@index([companyId, branchId, saleDate(sort: Desc)])
+  @@index([customerId])
+  @@map("sales")
+  @@schema("pos")
+}
+
+model PosSaleLine {
+  id           String  @id @db.Uuid
+  saleId       String  @map("sale_id") @db.Uuid
+  lineNo       Int     @map("line_no")
+  productId    String  @map("product_id") @db.Uuid
+  uomCode      String  @map("uom_code") @db.VarChar(8)
+  factor       Decimal @db.Decimal(18, 4)
+  qty          Decimal @db.Decimal(18, 4)
+  listPrice    Decimal @map("list_price") @db.Decimal(18, 2)
+  promoPct     Decimal @default(0) @map("promo_pct") @db.Decimal(6, 2)
+  discPct      Decimal @default(0) @map("disc_pct") @db.Decimal(6, 2)
+  netPrice     Decimal @map("net_price") @db.Decimal(18, 4)
+  amount       Decimal @db.Decimal(18, 2)
+  promotionId  String? @map("promotion_id") @db.Uuid
+  isBonus      Boolean @default(false) @map("is_bonus")
+  overrideId   String? @map("override_id") @db.Uuid
+  unitCostBase Decimal @default(0) @map("unit_cost_base") @db.Decimal(18, 4)
+  qtyReturned  Decimal @default(0) @map("qty_returned") @db.Decimal(18, 4)
+  sale         PosSale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@unique([saleId, lineNo])
+  @@map("sale_lines")
+  @@schema("pos")
+}
+
+model PosSalePayment {
+  id           String  @id @db.Uuid
+  saleId       String  @map("sale_id") @db.Uuid
+  method       String  @db.VarChar(12) // CASH | QRIS | DEBIT | CREDIT_CARD | EWALLET | TRANSFER | VOUCHER
+  providerId   String? @map("provider_id") @db.Uuid
+  reference    String? @db.VarChar(60)
+  amount       Decimal @db.Decimal(18, 2)
+  voucherId    String? @map("voucher_id") @db.Uuid
+  settlementId String? @map("settlement_id") @db.Uuid
+  sale         PosSale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, settlementId])
+  @@map("sale_payments")
+  @@schema("pos")
+}
+
+model PosReturn {
+  id               String          @id @db.Uuid
+  companyId        String          @map("company_id") @db.Uuid
+  clientId         String          @unique @map("client_id") @db.Uuid
+  docNo            String          @map("doc_no") @db.VarChar(48)
+  terminalId       String          @map("terminal_id") @db.Uuid
+  sessionId        String          @map("session_id") @db.Uuid
+  branchId         String          @map("branch_id") @db.Uuid
+  warehouseId      String          @map("warehouse_id") @db.Uuid
+  cashierId        String          @map("cashier_id") @db.Uuid
+  saleId           String          @map("sale_id") @db.Uuid
+  customerId       String?         @map("customer_id") @db.Uuid
+  exchangeSaleId   String?         @map("exchange_sale_id") @db.Uuid
+  returnDate       DateTime        @map("return_date") @db.Date
+  refundMethod     String          @map("refund_method") @db.VarChar(12) // CASH | VOUCHER | ORIGINAL | CREDIT_NOTE | EXCHANGE
+  refundProviderId String?         @map("refund_provider_id") @db.Uuid
+  refundReference  String?         @map("refund_reference") @db.VarChar(60)
+  subtotal         Decimal         @db.Decimal(18, 2)
+  vatAmount        Decimal         @map("vat_amount") @db.Decimal(18, 2)
+  total            Decimal         @db.Decimal(18, 2)
+  refundAmount     Decimal         @map("refund_amount") @db.Decimal(18, 2)
+  costAmount       Decimal         @default(0) @map("cost_amount") @db.Decimal(18, 2)
+  voucherId        String?         @map("voucher_id") @db.Uuid // issued voucher
+  overrideId       String?         @map("override_id") @db.Uuid
+  reason           String          @db.VarChar(300)
+  settlementId     String?         @map("settlement_id") @db.Uuid
+  creditJournalId  String?         @map("credit_journal_id") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines            PosReturnLine[]
+
+  @@unique([companyId, docNo])
+  @@index([sessionId])
+  @@index([saleId])
+  @@map("returns")
+  @@schema("pos")
+}
+
+model PosReturnLine {
+  id           String    @id @db.Uuid
+  returnId     String    @map("return_id") @db.Uuid
+  lineNo       Int       @map("line_no")
+  saleLineId   String    @map("sale_line_id") @db.Uuid
+  productId    String    @map("product_id") @db.Uuid
+  uomCode      String    @map("uom_code") @db.VarChar(8)
+  factor       Decimal   @db.Decimal(18, 4)
+  qty          Decimal   @db.Decimal(18, 4)
+  netPrice     Decimal   @map("net_price") @db.Decimal(18, 4)
+  amount       Decimal   @db.Decimal(18, 2)
+  condition    String    @db.VarChar(8) // GOOD | DAMAGED
+  unitCostBase Decimal   @default(0) @map("unit_cost_base") @db.Decimal(18, 4)
+  ret          PosReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+
+  @@unique([returnId, lineNo])
+  @@map("return_lines")
+  @@schema("pos")
+}
+
+/// Store vouchers (POS-R11): issued from refunds, spent (partly) as a payment; liability 2-1600.
+model PosVoucher {
+  id        String          @id @db.Uuid
+  companyId String          @map("company_id") @db.Uuid
+  code      String          @db.VarChar(20)
+  branchId  String          @map("branch_id") @db.Uuid
+  amount    Decimal         @db.Decimal(18, 2)
+  balance   Decimal         @db.Decimal(18, 2)
+  status    String          @db.VarChar(8) // ACTIVE | USED | EXPIRED
+  source    String          @db.VarChar(8) // REFUND
+  sourceId  String          @map("source_id") @db.Uuid
+  expiresOn DateTime        @map("expires_on") @db.Date
+  createdBy String          @map("created_by") @db.Uuid
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  uses      PosVoucherUse[]
+
+  @@unique([companyId, code])
+  @@index([companyId, status])
+  @@map("vouchers")
+  @@schema("pos")
+}
+
+model PosVoucherUse {
+  id        String     @id @db.Uuid
+  voucherId String     @map("voucher_id") @db.Uuid
+  saleId    String     @map("sale_id") @db.Uuid
+  sessionId String     @map("session_id") @db.Uuid
+  amount    Decimal    @db.Decimal(18, 2)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  voucher   PosVoucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+
+  @@index([voucherId])
+  @@map("voucher_uses")
+  @@schema("pos")
+}
+
+/// Money in/out of a drawer besides sales: cash drop to the safe, petty cash, float top-up (POS-R14).
+model PosCashMovement {
+  id           String   @id @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  clientId     String   @unique @map("client_id") @db.Uuid
+  sessionId    String   @map("session_id") @db.Uuid
+  terminalId   String   @map("terminal_id") @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  kind         String   @db.VarChar(8) // DROP | PETTY | FLOAT_IN
+  category     String?  @db.VarChar(16) // petty: SUPPLIES | UTILITIES | TRANSPORT | OTHER
+  amount       Decimal  @db.Decimal(18, 2)
+  notes        String?  @db.VarChar(300)
+  attachmentId String?  @map("attachment_id") @db.Uuid
+  overrideId   String?  @map("override_id") @db.Uuid
+  createdBy    String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([sessionId])
+  @@map("cash_movements")
+  @@schema("pos")
+}
+
+model PosAttachment {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  kind      String   @db.VarChar(10) // RECEIPT
+  mime      String   @db.VarChar(32)
+  size      Int
+  data      Bytes
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("attachments")
+  @@schema("pos")
+}
+
+/// Every store-head PIN approval (spec m7 Keamanan): who asked, who approved, what, how much.
+model PosOverride {
+  id         String    @id @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  terminalId String    @map("terminal_id") @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  kind       String    @db.VarChar(16) // DISCOUNT | CREDIT_LIMIT | RETURN | CASH_DROP | PETTY_CASH | VARIANCE
+  cashierId  String    @map("cashier_id") @db.Uuid
+  approverId String    @map("approver_id") @db.Uuid
+  value      String?   @db.VarChar(40)
+  context    String?   @db.VarChar(200)
+  tokenHash  String    @map("token_hash") @db.VarChar(128)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(6)
+  usedFor    String?   @map("used_for") @db.Uuid
+  offline    Boolean   @default(false)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([companyId, branchId, createdAt(sort: Desc)])
+  @@map("overrides")
+  @@schema("pos")
+}
+
+/// Store cash (safe) to the bank (ADR-026 §6).
+model PosStoreDeposit {
+  id                 String   @id @db.Uuid
+  companyId          String   @map("company_id") @db.Uuid
+  docNo              String   @map("doc_no") @db.VarChar(48)
+  branchId           String   @map("branch_id") @db.Uuid
+  storeCashAccountId String   @map("store_cash_account_id") @db.Uuid
+  bankCashAccountId  String   @map("bank_cash_account_id") @db.Uuid
+  depositDate        DateTime @map("deposit_date") @db.Date
+  amountTaken        Decimal  @map("amount_taken") @db.Decimal(18, 2)
+  amountReceived     Decimal  @map("amount_received") @db.Decimal(18, 2)
+  difference         Decimal  @db.Decimal(18, 2) // received - taken
+  reference          String?  @db.VarChar(60)
+  reason             String?  @db.VarChar(300)
+  journalId          String?  @map("journal_id") @db.Uuid
+  createdBy          String   @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, docNo])
+  @@map("store_deposits")
+  @@schema("pos")
+}
+
+/// A provider pays out card/QRIS sales minus MDR (ADR-026 §5, POS-R15).
+model PosProviderSettlement {
+  id                String   @id @db.Uuid
+  companyId         String   @map("company_id") @db.Uuid
+  docNo             String   @map("doc_no") @db.VarChar(48)
+  providerId        String   @map("provider_id") @db.Uuid
+  bankCashAccountId String   @map("bank_cash_account_id") @db.Uuid
+  settleDate        DateTime @map("settle_date") @db.Date
+  dateFrom          DateTime @map("date_from") @db.Date
+  dateTo            DateTime @map("date_to") @db.Date
+  grossAmount       Decimal  @map("gross_amount") @db.Decimal(18, 2) // payments - refunds
+  mdrAmount         Decimal  @map("mdr_amount") @db.Decimal(18, 2)
+  expectedNet       Decimal  @map("expected_net") @db.Decimal(18, 2)
+  receivedAmount    Decimal  @map("received_amount") @db.Decimal(18, 2)
+  difference        Decimal  @db.Decimal(18, 2) // received - expected
+  reason            String?  @db.VarChar(300)
+  journalId         String?  @map("journal_id") @db.Uuid
+  createdBy         String   @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, docNo])
+  @@map("provider_settlements")
+  @@schema("pos")
 }

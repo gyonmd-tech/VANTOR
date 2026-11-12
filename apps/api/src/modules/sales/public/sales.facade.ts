@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money } from '@vantor/domain-kit';
+import { DomainError, Money, uuidv7 } from '@vantor/domain-kit';
 import type { ReceiptMethod } from '@vantor/contracts';
 import type { PrismaService, Tx } from '../../../platform/prisma/prisma.service.js';
 import type { Actor } from '../../../platform/auth/actor.js';
 import { DeliveriesService, type PickPlanLine } from '../application/deliveries.service.js';
 import { ReceivablesService } from '../application/receivables.service.js';
+import { OrdersService } from '../application/orders.service.js';
+import { dueDate } from '../domain/sales.js';
 
 type Db = Tx | PrismaService;
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
@@ -52,7 +54,27 @@ export class SalesFacade {
   constructor(
     private readonly deliveries: DeliveriesService,
     private readonly receivables: ReceivablesService,
+    private readonly orders: OrdersService,
   ) {}
+
+  // ── POS bon (M7, ADR-026 §3) ──
+  /** Exposure (open AR + confirmed SOs not invoiced) and the oldest overdue days — SAL-R02/R03. */
+  creditExposure(db: Db, companyId: string, customerId: string): Promise<{ exposure: string; overdueDays: number }> {
+    return this.orders.credit(db, companyId, customerId);
+  }
+
+  /** The unpaid part of a register sale becomes an AR invoice item (journal comes with the session summary). */
+  async recordPosCredit(tx: Tx, input: { companyId: string; customerId: string; saleId: string; docNo: string; date: string; termDays: number; amount: string; branchId: string; salesmanId: string | null }): Promise<{ dueDate: string }> {
+    const due = dueDate(input.date, input.termDays);
+    await tx.arItem.create({ data: { id: uuidv7(), companyId: input.companyId, customerId: input.customerId, kind: 'INVOICE', sourceId: input.saleId, docNo: input.docNo, docDate: new Date(`${input.date}T00:00:00Z`), dueDate: new Date(`${due}T00:00:00Z`), amount: Money.of(input.amount).round().toString(), branchId: input.branchId, salesmanId: input.salesmanId } });
+    return { dueDate: due };
+  }
+
+  /** A return of goods taken on bon reduces the customer's AR (credit note, ADR-020). */
+  async recordPosCreditNote(tx: Tx, input: { companyId: string; customerId: string; returnId: string; docNo: string; date: string; amount: string; branchId: string }): Promise<void> {
+    const d = new Date(`${input.date}T00:00:00Z`);
+    await tx.arItem.create({ data: { id: uuidv7(), companyId: input.companyId, customerId: input.customerId, kind: 'CREDIT_NOTE', sourceId: input.returnId, docNo: input.docNo, docDate: d, dueDate: d, amount: Money.zero().minus(Money.of(input.amount).round()).toString(), branchId: input.branchId } });
+  }
 
   /** AR sub-ledger outstanding as of a date: Σ AR items dated ≤ asOf − Σ receipts dated ≤ asOf. */
   async arOutstanding(db: Db, companyId: string, asOf: string): Promise<string> {

@@ -57,7 +57,7 @@
 | Setoran toko | Dr Bank / Cr Kas Brankas Toko (selisih → Selisih Kas) |
 | Pencairan | Dr Bank + Dr Beban MDR / Cr Piutang EDC/QRIS |
 
-Akun (ADR-026): Kas Laci Toko 1-1150.nn, Kas Brankas Toko 1-1140.nn, Piutang EDC/QRIS 1-1260.nn, Utang Voucher 2-1600, Penjualan Retail 4-1200, Retur 4-1900, Beban MDR 6-1900.
+Akun (ADR-026): Kas Laci 1-1150 (dimensi cabang toko), Kas Brankas Toko = rekening Kas Toko yang ada (KAS-BKS/CBT/TMB), Piutang EDC/QRIS 1-1350 (+ sub-ledger penyedia di POS), Utang Voucher 2-1600 (baru), Penjualan Retail 4-1200, Retur 4-1900, Beban MDR 6-1900 (baru), kas kecil ke beban toko 6-1600/6-1300/6-1400/8-1900.
 
 ## Izin & peran
 | Izin | Peran |

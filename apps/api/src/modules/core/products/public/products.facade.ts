@@ -110,6 +110,24 @@ export class ProductsFacade {
     return new Map(rows.map((r) => [r.id, r]));
   }
 
+  /** M7: what a cashier register caches for scanning — active products with units & barcodes. */
+  async catalog(db: Db, companyId: string): Promise<{ id: string; code: string; name: string; categoryId: string | null; baseUom: string; uoms: { code: string; factor: string }[]; barcodes: { code: string; uom: string }[] }[]> {
+    const rows = await db.product.findMany({
+      where: { companyId, isActive: true },
+      select: { id: true, code: true, name: true, categoryId: true, baseUom: true, uoms: { select: { uomCode: true, factorToBase: true } }, barcodes: { select: { code: true, uomCode: true } } },
+      orderBy: { code: 'asc' },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      name: r.name,
+      categoryId: r.categoryId,
+      baseUom: r.baseUom,
+      uoms: [{ code: r.baseUom, factor: '1' }, ...r.uoms.filter((u) => u.uomCode !== r.baseUom).map((u) => ({ code: u.uomCode, factor: u.factorToBase.toString() }))],
+      barcodes: r.barcodes.map((b) => ({ code: b.code, uom: b.uomCode })),
+    }));
+  }
+
   /** Resolve a scanned barcode (or a product code) to the product and the unit it stands for. */
   async byBarcode(db: Db, companyId: string, code: string): Promise<{ productId: string; uomCode: string } | null> {
     const value = code.trim();

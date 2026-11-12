@@ -96,6 +96,8 @@ export type MyProfileDto = {
   notify: NotifyPrefs;
   stats: { docsThisMonth: number; docsLastMonth: number; approvalsDecided: number; approvalAvgHours: number | null; activeDays: number; lastLoginAt: string | null };
   sessions: { id: string; ip: string | null; userAgent: string | null; createdAt: string; current: boolean }[];
+  /** M7: cashier-override PIN (only for users who may approve overrides). */
+  pin: { allowed: boolean; set: boolean; setAt: string | null };
 };
 
 export type ActivityDto = { id: string; at: string; action: string; entity: string; label: string; docNo: string | null };

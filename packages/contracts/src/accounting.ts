@@ -44,6 +44,15 @@ export const MAPPING_KEYS = {
   DELIVERY_TOLL: 'Beban tol & parkir pengiriman',
   DELIVERY_OTHER: 'Beban pengiriman lain-lain',
   OTHER_INCOME: 'Pendapatan lain-lain',
+  SALES_RETAIL: 'Penjualan retail',
+  DRAWER_CASH: 'Kas laci kasir',
+  CARD_RECEIVABLE: 'Piutang EDC/QRIS',
+  VOUCHER_LIABILITY: 'Utang voucher',
+  MDR_FEE: 'Beban MDR',
+  STORE_SUPPLIES: 'Beban ATK & perlengkapan toko',
+  STORE_UTILITIES: 'Beban listrik, air & telepon toko',
+  STORE_TRANSPORT: 'Beban transport toko',
+  STORE_OTHER: 'Beban lain-lain toko',
 } as const;
 export type MappingKey = keyof typeof MAPPING_KEYS;
 
@@ -64,6 +73,9 @@ export const JOURNAL_SOURCE_TYPES = {
   SALESMAN_DEPOSIT: 'Setoran salesman',
   TRIP_ADVANCE: 'Uang jalan trip',
   TRIP_SETTLEMENT: 'Tutup trip',
+  POS_SESSION: 'Ringkasan sesi kasir',
+  POS_DEPOSIT: 'Setoran toko',
+  POS_SETTLEMENT: 'Pencairan EDC/QRIS',
 } as const;
 export type JournalSourceType = keyof typeof JOURNAL_SOURCE_TYPES;
 
