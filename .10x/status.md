@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M6 Distribusi — implementasi & verifikasi selesai di `feat/m6-distribution`, menunggu persetujuan pemilik untuk merge/tag v0.7.0
+**Fase saat ini:** M6 Distribusi selesai — v0.7.0 di main (CI hijau). Berikutnya: M7 POS Kasir (mulai dari brainstorming)
 **Terakhir diupdate:** 2026-11-12
 
 ## Lingkungan
@@ -113,4 +113,4 @@
 - [x] Implementasi tugas 1–11 di branch `feat/m6-distribution` (API, web, `/driver` offline, `seed-distribution`; checklist dev: Kas Sopir, piutang, utang selisih Rp 0)
 - [x] Verifikasi — review `.10x/reviews/2026-11-12-m6-review.md`
 - [x] Verifikasi: 204 unit · 103 integration · 12 E2E · 17 pytest · typecheck, lint, ruff, boundaries bersih
-- [ ] Merge ke main + tag v0.7.0 + push (menunggu persetujuan pemilik)
+- [x] Merge ke main + tag v0.7.0 (disetujui pemilik 2026-11-12); CI hijau (run 43174882273)
