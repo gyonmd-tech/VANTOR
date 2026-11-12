@@ -128,7 +128,7 @@ function PartnerForm({ partner, readOnly, onSaved }: { partner: PartnerDto | nul
           notes: partner.notes ?? '',
           isActive: partner.isActive,
           customer: partner.customer
-            ? { customerClass: partner.customer.customerClass, priceListId: partner.customer.priceList?.id ?? '', creditLimit: partner.customer.creditLimit, paymentTermDays: partner.customer.paymentTermDays, salesmanId: partner.customer.salesman?.id ?? '' }
+            ? { customerClass: partner.customer.customerClass, priceListId: partner.customer.priceList?.id ?? '', creditLimit: partner.customer.creditLimit, paymentTermDays: partner.customer.paymentTermDays, salesmanId: partner.customer.salesman?.id ?? '', cod: partner.customer.cod }
             : null,
           supplier: partner.supplier,
         }
@@ -214,6 +214,9 @@ function PartnerForm({ partner, readOnly, onSaved }: { partner: PartnerDto | nul
             <Field label="Termin (hari)" htmlFor={`${uid}-term`} error={e.customer?.paymentTermDays?.message}>
               <Input id={`${uid}-term`} type="number" min={0} {...form.register('customer.paymentTermDays')} />
             </Field>
+            <div className="sm:col-span-2">
+              <Checkbox label="Pelanggan COD — barang hanya diserahkan bila dibayar saat diterima (tanpa cek limit kredit)" {...form.register('customer.cod')} />
+            </div>
             {canSeeSales ? (
               <Field label="Salesman" htmlFor={`${uid}-sm`}>
                 <FormDropdown id={`${uid}-sm`} control={form.control} name="customer.salesmanId" options={[{ value: '', label: 'Tanpa salesman' }, ...(salesmen.data ?? []).map((s) => ({ value: s.id, label: s.name, description: s.username }))]} />

@@ -18,6 +18,8 @@ export const DEFAULT_COA: CoaRow[] = [
   L('1-1100.04', 'Kas Toko Tambun', 'CURRENT_ASSET', '1-1100'),
   L('1-1150', 'Kas Dalam Perjalanan Kasir', 'CURRENT_ASSET', '1-1000'),
   H('1-1160', 'Kas Salesman', 'CURRENT_ASSET', '1-1000'),
+  H('1-1170', 'Kas Sopir', 'CURRENT_ASSET', '1-1000'),
+  L('1-1180', 'Piutang Karyawan', 'CURRENT_ASSET', '1-1000'),
   H('1-1200', 'Bank', 'CURRENT_ASSET', '1-1000'),
   L('1-1200.01', 'Bank BCA Operasional', 'CURRENT_ASSET', '1-1200'),
   L('1-1200.02', 'Bank Mandiri Operasional', 'CURRENT_ASSET', '1-1200'),
@@ -64,6 +66,10 @@ export const DEFAULT_COA: CoaRow[] = [
   L('6-1600', 'Beban ATK & Perlengkapan', 'OPEX', '6-0000'),
   L('6-1700', 'Beban Pemasaran', 'OPEX', '6-0000'),
   L('6-1800', 'Beban Penyusutan', 'OPEX', '6-0000'),
+  H('6-2100', 'Beban Pengiriman', 'OPEX', '6-0000'),
+  L('6-2110', 'BBM Pengiriman', 'OPEX', '6-2100'),
+  L('6-2120', 'Tol & Parkir Pengiriman', 'OPEX', '6-2100'),
+  L('6-2190', 'Beban Pengiriman Lain-lain', 'OPEX', '6-2100'),
   L('6-9100', 'Beban Selisih Persediaan', 'OPEX', '6-0000'),
   L('6-9200', 'Beban Selisih Kas', 'OPEX', '6-0000'),
   H('7-0000', 'Pendapatan Lain-lain', 'OTHER_INCOME'),
@@ -91,6 +97,11 @@ export const DEFAULT_MAPPINGS: Record<MappingKey, string> = {
   VAT_OUT: '2-1300',
   COGS: '5-1000',
   CASH_VARIANCE: '6-9200',
+  EMPLOYEE_RECEIVABLE: '1-1180',
+  DELIVERY_FUEL: '6-2110',
+  DELIVERY_TOLL: '6-2120',
+  DELIVERY_OTHER: '6-2190',
+  OTHER_INCOME: '7-1900',
 };
 
 /** Default cash & bank accounts: [code, name, kind, branch code, GL code, bank]. */

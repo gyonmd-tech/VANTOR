@@ -6,6 +6,8 @@ import { AuditService } from '../../../platform/audit/audit.service.js';
 import type { Actor } from '../../../platform/auth/actor.js';
 import { InventoryFacade } from '../../inventory/public/inventory.facade.js';
 import { SalesFacade } from '../../sales/public/sales.facade.js';
+import { DistributionFacade } from '../../distribution/public/distribution.facade.js';
+import { AccountingFacade } from '../public/accounting.facade.js';
 import { compareYm, lastDay, periodLabel, prevPeriod, type Ym } from '../domain/periods.js';
 import { LedgerService } from './ledger.service.js';
 import { type Db, toDate } from './support.js';
@@ -24,6 +26,8 @@ export class PeriodsService {
     private readonly ledger: LedgerService,
     private readonly inventory: InventoryFacade,
     private readonly sales: SalesFacade,
+    private readonly distribution: DistributionFacade,
+    private readonly facade: AccountingFacade,
   ) {}
 
   async list(actor: Actor): Promise<PeriodDto[]> {
@@ -88,6 +92,12 @@ export class PeriodsService {
     const arSub = Money.of(await this.sales.arOutstanding(db, companyId, end));
     const arDiff = arGl.minus(arSub);
     items.push({ key: 'ar', label: 'Piutang usaha = total sisa faktur', ok: Math.abs(Number(arDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${arGl.format()} · sub-ledger ${arSub.format()} · selisih ${arDiff.format()}` });
+
+    // DST-R12 (ADR-024): what the Kas Sopir accounts hold = advance + cash collected of trips not closed yet.
+    const kasGl = Money.of(await this.facade.driverCashBalance(db, companyId, end));
+    const kasSub = Money.of(await this.distribution.driverCashOutstanding(db, companyId, end));
+    const kasDiff = kasGl.minus(kasSub);
+    items.push({ key: 'driverCash', label: 'Kas Sopir = uang di trip yang belum ditutup', ok: Math.abs(Number(kasDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${kasGl.format()} · trip belum ditutup ${kasSub.format()} · selisih ${kasDiff.format()}` });
 
     const grni = Money.zero().minus(await this.keyBalance(db, companyId, 'GRNI', end));
     items.push({ key: 'grni', label: 'Barang diterima belum ditagih (GRNI)', ok: true, blocking: false, detail: `Saldo ${grni.format()}` });

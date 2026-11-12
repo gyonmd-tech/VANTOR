@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import {
   branchInputSchema,
+  employeeInputSchema,
+  vehicleInputSchema,
   locationInputSchema,
   P,
   warehouseInputSchema,
@@ -11,12 +13,16 @@ import {
 } from '@vantor/contracts';
 import { CurrentActor, RequirePermission, type Actor } from '../../../../platform/auth/actor.js';
 import { OrganizationService } from '../application/organization.service.js';
+import { FleetService } from '../application/fleet.service.js';
 
 const id = { schema: z.uuid('ID tidak valid') };
 
 @Controller()
 export class OrganizationController {
-  constructor(private readonly org: OrganizationService) {}
+  constructor(
+    private readonly org: OrganizationService,
+    private readonly fleet: FleetService,
+  ) {}
 
   @Get('branches')
   @RequirePermission(P.branch.view)
@@ -64,5 +70,48 @@ export class OrganizationController {
   @RequirePermission(P.branch.manage)
   updateLocation(@CurrentActor() a: Actor, @Param('id', id) lid: string, @Body({ schema: locationInputSchema }) dto: LocationInputDto) {
     return this.org.updateLocation(a, lid, dto);
+  }
+
+  // ── M6: fleet & crew ──
+  @Get('vehicles')
+  @RequirePermission(P.branch.view)
+  listVehicles(@CurrentActor() a: Actor) {
+    return this.fleet.listVehicles(a);
+  }
+
+  @Post('vehicles')
+  @RequirePermission(P.vehicle.manage)
+  createVehicle(@CurrentActor() a: Actor, @Body({ schema: vehicleInputSchema }) dto: z.output<typeof vehicleInputSchema>) {
+    return this.fleet.saveVehicle(a, null, dto);
+  }
+
+  @Patch('vehicles/:id')
+  @RequirePermission(P.vehicle.manage)
+  updateVehicle(@CurrentActor() a: Actor, @Param('id', id) vid: string, @Body({ schema: vehicleInputSchema }) dto: z.output<typeof vehicleInputSchema>) {
+    return this.fleet.saveVehicle(a, vid, dto);
+  }
+
+  @Get('employees')
+  @RequirePermission(P.branch.view)
+  listEmployees(@CurrentActor() a: Actor, @Query({ schema: z.object({ position: z.enum(['DRIVER', 'HELPER', 'OTHER']).optional() }) }) q: { position?: string }) {
+    return this.fleet.listEmployees(a, q.position);
+  }
+
+  @Get('employees/driver-users')
+  @RequirePermission(P.employee.manage)
+  driverUsers(@CurrentActor() a: Actor) {
+    return this.fleet.driverUsers(a);
+  }
+
+  @Post('employees')
+  @RequirePermission(P.employee.manage)
+  createEmployee(@CurrentActor() a: Actor, @Body({ schema: employeeInputSchema }) dto: z.output<typeof employeeInputSchema>) {
+    return this.fleet.saveEmployee(a, null, dto);
+  }
+
+  @Patch('employees/:id')
+  @RequirePermission(P.employee.manage)
+  updateEmployee(@CurrentActor() a: Actor, @Param('id', id) eid: string, @Body({ schema: employeeInputSchema }) dto: z.output<typeof employeeInputSchema>) {
+    return this.fleet.saveEmployee(a, eid, dto);
   }
 }

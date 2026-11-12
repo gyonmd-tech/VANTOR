@@ -12,6 +12,7 @@ import { useInventorySummary } from '@/features/dashboard/api';
 import { usePurchasingSummary } from '@/features/purchasing/api';
 import { useAccountingSummary } from '@/features/accounting/api';
 import { useSalesSummary } from '@/features/sales/api';
+import { useDistributionSummary } from '@/features/distribution/api';
 import { roleLabel } from '@/features/dashboard/roles';
 import { StatusBadge, WarehouseSelect } from '@/features/inventory/ui';
 import { formatQty, formatRupiah, formatRupiahShort, timeAgo } from '@/lib/format';
@@ -74,6 +75,7 @@ export function Dashboard() {
         <p className="px-1 text-sm text-muted">Memuat ringkasan…</p>
       ) : null}
 
+      {perms.has(P.trip.view) ? <DistributionStrip /> : null}
       {perms.has(P.salesOrder.view) ? <SalesStrip /> : null}
       {perms.has(P.ap.view) ? <FinanceStrip /> : null}
       {perms.has(P.purchaseOrder.view) ? <PurchasingStrip /> : null}
@@ -406,6 +408,23 @@ function SalesStrip() {
         <MiniStat label="Piutang lewat tempo" value={formatRupiahShort(s.ar.overdue)} href="/sales/receivables" danger={Number(s.ar.overdue) > 0} />
         <MiniStat label="Belum disetor salesman" value={formatRupiahShort(s.undeposited)} href="/sales/deposits" warn={Number(s.undeposited) > 0} />
         <MiniStat label="Giro jatuh tempo ≤ 7 hari" value={s.girosDue7} hint={formatRupiahShort(s.girosDue7Value)} href="/sales/receivables" />
+      </div>
+    </Panel>
+  );
+}
+
+function DistributionStrip() {
+  const { data: s } = useDistributionSummary(true);
+  if (!s) return null;
+  return (
+    <Panel title="Distribusi" subtitle="Picking, trip di jalan, setoran sopir" href="/distribution/trips" hrefLabel="Trip">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <MiniStat label="Pick list berjalan" value={s.pickOpen} href="/distribution/pick-lists" />
+        <MiniStat label="Surat jalan siap muat" value={s.readyToLoad} href="/distribution/trips" warn={s.readyToLoad > 0} />
+        <MiniStat label="Trip direncanakan" value={s.tripsPlanned} href="/distribution/trips" />
+        <MiniStat label="Trip di jalan" value={s.tripsOnRoad} href="/distribution/trips" />
+        <MiniStat label="Menunggu tutup trip" value={s.tripsToSettle} hint={`Kas sopir ${formatRupiahShort(s.driverCash)}`} href="/distribution/trips" warn={s.tripsToSettle > 0} />
+        <MiniStat label="Perlu dicek" value={s.conflicts} href="/distribution/trips" danger={s.conflicts > 0} />
       </div>
     </Panel>
   );

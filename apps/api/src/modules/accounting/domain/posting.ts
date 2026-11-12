@@ -71,6 +71,8 @@ const STOCK_SOURCES: Record<string, { source: JournalSourceType; counter: Mappin
   TRF_OUT: { source: 'STOCK_TRANSFER', counter: null, label: 'Transfer stok keluar' },
   TRF_IN: { source: 'STOCK_TRANSFER', counter: null, label: 'Transfer stok masuk' },
   MOVE: { source: 'STOCK_TRANSFER', counter: null, label: 'Pindah rak' },
+  // M6 (ADR-022): rack → STAGING inside one warehouse, same value → no journal.
+  PCK: { source: 'STOCK_TRANSFER', counter: null, label: 'Picking ke staging' },
   // M5 (ADR-019): goods to customers & back — stock side only; money side comes from sales events.
   DO: { source: 'SALES_DELIVERY', counter: 'COGS', label: 'Pengiriman' },
   RTW: { source: 'SALES_DELIVERY', counter: 'COGS', label: 'Barang ditolak kembali' },

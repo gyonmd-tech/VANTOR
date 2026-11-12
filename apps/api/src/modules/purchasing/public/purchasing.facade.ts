@@ -32,6 +32,8 @@ export type ReturnForPosting = {
   invoicedDpp: string;
 };
 
+export type PickupOrder = { id: string; docNo: string; status: string; supplierId: string; warehouseId: string; pickupByFleet: boolean; orderDate: string; lines: { productId: string; uomCode: string; factor: string; qty: string }[] };
+
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
@@ -92,6 +94,28 @@ export class PurchasingFacade {
       uninvoicedGrValue: grni.round().toString(),
       invoicedDpp: dpp.round().toString(),
     };
+  }
+
+  /** M6: POs our own truck collects — by id, or the open ones flagged "dijemput armada" for a warehouse. */
+  async pickupOrders(db: Db, companyId: string, filter: { ids?: string[]; warehouseId?: string }): Promise<PickupOrder[]> {
+    const rows = await db.purchaseOrder.findMany({
+      where: { companyId, ...(filter.ids ? { id: { in: filter.ids } } : { warehouseId: filter.warehouseId, pickupByFleet: true, status: { in: ['APPROVED', 'PARTIAL'] } }) },
+      include: { lines: { orderBy: { lineNo: 'asc' } } },
+      orderBy: { orderDate: 'asc' },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      docNo: r.docNo,
+      status: r.status,
+      supplierId: r.supplierId,
+      warehouseId: r.warehouseId,
+      pickupByFleet: r.pickupByFleet,
+      orderDate: dateOnly(r.orderDate),
+      lines: r.lines.map((l) => {
+        const open = Quantity.of(l.qty.toString()).plus(l.bonusQty.toString()).minus(l.qtyReceived.toString()).minus(l.bonusReceived.toString());
+        return { productId: l.productId, uomCode: l.uomCode, factor: l.factor.toString(), qty: open.isNegative() ? '0.0000' : open.toString() };
+      }),
+    }));
   }
 
   /** Accounting marks an invoice PAID when its AP item is fully settled (and back to READY on reversal). */

@@ -49,6 +49,13 @@ export const SALES_PAGES: NavLeaf[] = [
   { href: '/sales/reports', label: 'Laporan penjualan', perm: P.ar.view, caption: 'Lainnya' },
 ];
 
+export const DISTRIBUTION_PAGES: NavLeaf[] = [
+  { href: '/distribution/pick-lists', label: 'Pick list', perm: P.picklist.view, caption: 'Gudang' },
+  { href: '/distribution/trips', label: 'Trip pengiriman', perm: P.trip.view, caption: 'Pengiriman' },
+  { href: '/distribution/fleet', label: 'Armada & kru', perm: P.trip.view, caption: 'Pengiriman' },
+  { href: '/distribution/reports', label: 'Laporan distribusi', perm: P.distReport.view, caption: 'Lainnya' },
+];
+
 export const ACCOUNTING_PAGES: NavLeaf[] = [
   { href: '/accounting/payables', label: 'Utang & jatuh tempo', perm: P.ap.view, caption: 'Utang' },
   { href: '/accounting/payments', label: 'Pembayaran supplier', perm: P.ap.view, caption: 'Utang' },
@@ -94,6 +101,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
   const purchasing = PURCHASING_PAGES.filter(can);
   const accounting = ACCOUNTING_PAGES.filter(can);
   const sales = perms.has(P.salesOrder.view) ? SALES_PAGES.filter(can) : [];
+  const distribution = DISTRIBUTION_PAGES.filter(can);
 
   const sections: NavSection[] = [
     {
@@ -110,7 +118,8 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
         ...(purchasing.length ? [{ key: 'purchasing', label: 'Purchasing', icon: 'cart' as const, children: purchasing }] : []),
         ...(accounting.length ? [{ key: 'accounting', label: 'Keuangan', icon: 'calc' as const, children: accounting }] : []),
         ...(sales.length ? [{ key: 'sales', label: 'Penjualan', icon: 'store' as const, children: sales }] : []),
-        { key: 'distribution', label: 'Distribusi', icon: 'truck', soon: 'M6' },
+        ...(distribution.length ? [{ key: 'distribution', label: 'Distribusi', icon: 'truck' as const, children: distribution }] : []),
+        ...(perms.has(P.trip.drive) ? [{ key: 'driver', label: 'Halaman sopir', icon: 'truck' as const, href: '/driver' }] : []),
         { key: 'pos', label: 'POS Kasir', icon: 'pos', soon: 'M7' },
       ],
     },

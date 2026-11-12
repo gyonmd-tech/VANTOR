@@ -18,6 +18,8 @@ export type WarehouseInfo = {
   branchKind: string;
 };
 export type LocationInfo = { id: string; code: string; type: string; isActive: boolean; warehouseId: string };
+export type VehicleInfo = { id: string; code: string; plateNo: string; kind: string; branchId: string; capacityCartons: string; capacityKg: string; isActive: boolean };
+export type EmployeeInfo = { id: string; code: string; name: string; phone: string | null; position: string; branchId: string; userId: string | null; isActive: boolean };
 
 const WAREHOUSE_SELECT = {
   id: true,
@@ -52,6 +54,13 @@ export class OrganizationFacade {
       where: { companyId, id: { in: branchIds } },
       select: { id: true, code: true, name: true },
     });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  /** Address & phone of branches (M6: where a transfer is dropped). */
+  async branchContacts(tx: Db, companyId: string, branchIds: string[]): Promise<Map<string, { id: string; code: string; name: string; address: string | null; phone: string | null }>> {
+    if (branchIds.length === 0) return new Map();
+    const rows = await tx.branch.findMany({ where: { companyId, id: { in: [...new Set(branchIds)] } }, select: { id: true, code: true, name: true, address: true, phone: true } });
     return new Map(rows.map((r) => [r.id, r]));
   }
 
@@ -103,6 +112,27 @@ export class OrganizationFacade {
       select: { id: true, code: true, type: true, isActive: true, warehouseId: true },
       orderBy: [{ warehouseId: 'asc' }, { code: 'asc' }],
     });
+  }
+
+  /** M6: vehicles by id (trip planning, reports). */
+  async vehicles(db: Db, companyId: string, ids: string[]): Promise<Map<string, VehicleInfo>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await db.vehicle.findMany({ where: { companyId, id: { in: unique } } });
+    return new Map(rows.map((r) => [r.id, { id: r.id, code: r.code, plateNo: r.plateNo, kind: r.kind, branchId: r.branchId, capacityCartons: r.capacityCartons.toFixed(2), capacityKg: r.capacityKg.toFixed(2), isActive: r.isActive }]));
+  }
+
+  /** M6: crew by id. */
+  async employees(db: Db, companyId: string, ids: (string | null)[]): Promise<Map<string, EmployeeInfo>> {
+    const unique = [...new Set(ids.filter((x): x is string => !!x))];
+    if (unique.length === 0) return new Map();
+    const rows = await db.employee.findMany({ where: { companyId, id: { in: unique } } });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  /** DST-R08: the employee record behind a login (a driver only works his own trips). */
+  async employeeOfUser(db: Db, companyId: string, userId: string): Promise<EmployeeInfo | null> {
+    return db.employee.findFirst({ where: { companyId, userId, isActive: true } });
   }
 
   /** The system TRANSIT location of a warehouse, created on first use (INV-R09). */

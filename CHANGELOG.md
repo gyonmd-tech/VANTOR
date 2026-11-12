@@ -25,6 +25,28 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 - File statis (logo, ikon, manifest) tidak lagi dialihkan ke halaman masuk oleh proxy.
 - Statistik profil membaca tabel `core.audit_log` (sebelumnya salah nama → 500).
 
+## [0.7.0] — 2026-11-12 — M6 Distribusi
+
+### Ditambahkan
+- Menu **Distribusi**: Pick list, Trip pengiriman, Armada & kru, Laporan distribusi; strip Distribusi di dashboard (Dispatcher, Kepala Gudang, Manajer Ops, Direktur, keuangan).
+- **Armada & kru**: kendaraan (nopol, jenis, cabang, kapasitas dus & kg), sopir & kenek, akun sopir untuk `/driver`. Peran baru **Dispatcher** dan **Sopir**; user demo `dispatcher`, `sopir.1`, `sopir.2`; 4 armada, 6 sopir, 3 kenek.
+- **Pick list**: surat jalan draf dari satu gudang → baris urut rak; **Diambil** memindah stok & reservasi ke STAGING, **Ganti** batch/rak (produk & gudang sama, belum ED, stok tersedia, alasan wajib), **Kurang** (qty surat jalan dikurangi, sisa SO tetap terbuka), **Batal** (barang kembali ke rak). Layar besar untuk HP gudang + cetak.
+- **Trip**: armada, sopir, kenek, uang jalan; drop berupa surat jalan siap muat, **transfer ke toko**, **jemput retur penjualan**, **jemput PO** (tanda "Dijemput armada" di PO); urutan drop bisa diubah; peringatan muatan melebihi kapasitas.
+- **Berangkat** satu transaksi: surat jalan keluar dari STAGING (HPP), transfer jadi dalam perjalanan, uang jalan dari kas kantor ke **Kas Sopir**.
+- **Konfirmasi drop** oleh sopir atau Dispatcher (atas nama sopir): penuh / sebagian / ditolak dengan alasan, nama penerima, **foto**, **tanda tangan**, **GPS** (bila diizinkan); faktur otomatis dari qty diterima; barang ditolak kembali ke STAGING saat trip pulang.
+- **Pelanggan COD**: barang hanya diserahkan bila dibayar sebesar faktur (tunai/giro); SO pelanggan COD tidak dicek limit kredit. Sopir bisa **menagih faktur** pelanggan di drop (tunai → Kas Sopir, giro → Giro Diterima).
+- **Halaman sopir `/driver`** (HP, tanpa sidebar): trip saya, Berangkat, drop berurutan (alamat, telepon, total, COD), konfirmasi, tagih, biaya, Sudah pulang. **Mode offline**: konfirmasi, tagihan, dan biaya disimpan di HP dan dikirim ulang otomatis ("3 aksi menunggu sinyal"); server idempoten per `clientOpId`; bentrok masuk daftar **Perlu dicek** Dispatcher.
+- **Biaya perjalanan** (BBM, tol & parkir, lainnya) dengan foto struk; ≥ Rp 500.000 (bisa diubah di Pengaturan) perlu approval Manajer Operasional; ditolak = tanggungan sopir.
+- **Tutup trip** (Staf/Manajer Keuangan): wajib setor = uang jalan − biaya sah + tagihan tunai; selisih wajib alasan → kurang ke **Piutang Karyawan**, lebih ke Pendapatan Lain-lain; jurnal biaya pengiriman per jenis.
+- Checklist tutup buku: **Kas Sopir = uang di trip yang belum ditutup**. Akun baru: Kas Sopir (1-1170.nn), Piutang Karyawan, BBM / Tol & Parkir / Beban Pengiriman Lain-lain.
+- Laporan: **ketepatan kirim** per sopir & pelanggan, **utilisasi armada** (trip, km, muatan rata-rata, biaya), **biaya per trip** dengan selisih setoran.
+- Data dummy `uv run seed-distribution`: ± 2 minggu trip (ganti batch, kurang, sebagian/ditolak, COD, tagihan, transfer, jemput retur, biaya disetujui/ditolak, setoran kurang); 3 trip dibiarkan terbuka untuk demo.
+
+### Diubah
+- **Surat jalan harus di-pick ke STAGING sebelum berangkat** (juga tanpa trip). Surat jalan yang dibawa trip berangkat & dikonfirmasi lewat trip.
+- Akun dengan peran Sopir saja langsung masuk ke `/driver`.
+- `seed-sales` menyertakan langkah pick.
+
 ## [0.6.0] — 2026-11-11 — M5 Sales Grosir + Piutang
 
 ### Ditambahkan

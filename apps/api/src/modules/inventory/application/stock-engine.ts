@@ -293,6 +293,27 @@ export class StockEngine {
     }
   }
 
+  /**
+   * ADR-022: a reservation changes rack/batch (the picker takes another batch). No stock moves; the
+   * new rack must have enough free stock. Balances are locked in key order.
+   */
+  async swapReservation(tx: Tx, input: { productId: string; from: { locationId: string; batchId: string }; to: { locationId: string; batchId: string }; qtyBase: string }): Promise<void> {
+    const rows = await tx.$queryRaw<BalanceRow[]>`
+      SELECT id, product_id, location_id, batch_id, qty_on_hand, qty_reserved FROM inventory.stock_balances
+      WHERE product_id = ${input.productId}::uuid
+        AND ((location_id = ${input.from.locationId}::uuid AND batch_id = ${input.from.batchId}::uuid)
+          OR (location_id = ${input.to.locationId}::uuid AND batch_id = ${input.to.batchId}::uuid))
+      ORDER BY product_id, location_id, batch_id
+      FOR UPDATE`;
+    const from = rows.find((r) => r.location_id === input.from.locationId && r.batch_id === input.from.batchId);
+    const to = rows.find((r) => r.location_id === input.to.locationId && r.batch_id === input.to.batchId);
+    if (!from || Quantity.of(from.qty_reserved.toString()).lessThan(input.qtyBase)) throw new DomainError('INV_RESERVATION_MISMATCH', 'Stok yang dipesan untuk dokumen ini sudah tidak ada');
+    const free = to ? Quantity.of(to.qty_on_hand.toString()).minus(to.qty_reserved.toString()) : Quantity.zero();
+    if (!to || free.lessThan(input.qtyBase)) throw new DomainError('INV_INSUFFICIENT_STOCK', `Stok tersedia di rak pengganti ${free.toString()}, perlu ${Quantity.of(input.qtyBase).toString()}`);
+    await tx.$executeRaw`UPDATE inventory.stock_balances SET qty_reserved = qty_reserved - ${input.qtyBase}::numeric, updated_at = now() WHERE id = ${from.id}::uuid`;
+    await tx.$executeRaw`UPDATE inventory.stock_balances SET qty_reserved = qty_reserved + ${input.qtyBase}::numeric, updated_at = now() WHERE id = ${to.id}::uuid`;
+  }
+
   /** Find or create a batch; an existing batch keeps its expiry (a different one is an error). */
   async ensureBatch(tx: Tx, companyId: string, productId: string, batchNo: string, expiryDate: string | null): Promise<string> {
     const existing = await tx.batch.findUnique({ where: { productId_batchNo: { productId, batchNo } } });

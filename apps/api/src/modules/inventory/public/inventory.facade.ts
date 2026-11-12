@@ -5,6 +5,7 @@ import type { PrismaService, Tx } from '../../../platform/prisma/prisma.service.
 import type { Actor } from '../../../platform/auth/actor.js';
 import { OrganizationFacade } from '../../core/organization/public/organization.facade.js';
 import { StockEngine, type PostLine, type PostResult, type ReservedPick } from '../application/stock-engine.js';
+import { TransfersService } from '../application/transfers.service.js';
 export type { ReservedPick } from '../application/stock-engine.js';
 import { jakartaToday, pickDefaultLocation, warehouseKind } from '../domain/stock.js';
 
@@ -21,6 +22,7 @@ export type IssueExactInput = Source & {
   /** Out of exactly this rack & batch (e.g. a purchase return from quarantine). */
   lines: { productId: string; locationId: string; batchId: string | null; qtyBase: string }[];
 };
+export type TransferBrief = { id: string; docNo: string; status: string; fromWarehouseId: string; toWarehouseId: string; createdAt: Date; lines: { productId: string; uomCode: string; factor: string; qty: string }[] };
 export type IssueInput = Source & {
   warehouseId: string;
   /** Store: rack to take from (default display → storage). Warehouse: ignored, FEFO decides. */
@@ -38,6 +40,7 @@ export class InventoryFacade {
   constructor(
     private readonly engine: StockEngine,
     private readonly org: OrganizationFacade,
+    private readonly transfers: TransfersService,
   ) {}
 
   /** Goods in (purchase receipt, sales return). Costed lines update the moving average. */
@@ -99,6 +102,81 @@ export class InventoryFacade {
       ...input,
       lines: input.picks.map((p) => ({ productId: p.productId, locationId: p.locationId, batchId: p.batchId, qtyBase: Quantity.of(p.qtyBase).negate().toString(), fromReserved: true })),
     });
+  }
+
+  /**
+   * ADR-022: picked goods move rack → rack (STAGING) together with their reservation. Internal
+   * movement at the current average (same value in and out → no journal).
+   */
+  async moveReserved(tx: Tx, actor: Actor, input: Omit<Source, 'movementType'> & { toLocationId: string; picks: ReservedPick[] }): Promise<PostResult> {
+    const lines: PostLine[] = [];
+    for (const p of input.picks) {
+      if (!Quantity.of(p.qtyBase).isPositive() || p.locationId === input.toLocationId) continue;
+      lines.push({ productId: p.productId, locationId: p.locationId, batchId: p.batchId, qtyBase: Quantity.of(p.qtyBase).negate().toString(), fromReserved: true });
+      lines.push({ productId: p.productId, locationId: input.toLocationId, batchId: p.batchId, qtyBase: Quantity.of(p.qtyBase).toString(), fromReserved: true });
+    }
+    return this.engine.post(tx, actor, { movementType: 'PCK', sourceType: input.sourceType, sourceId: input.sourceId, sourceNo: input.sourceNo, lines });
+  }
+
+  /** ADR-022: the reservation moves to another rack/batch of the same product (no stock movement). */
+  async swapReservation(tx: Tx, input: { productId: string; from: { locationId: string; batchId: string }; to: { locationId: string; batchId: string }; qtyBase: string }): Promise<void> {
+    await this.engine.swapReservation(tx, input);
+  }
+
+  /** Free stock (on hand − reserved) of one product per rack & batch in a warehouse — substitution candidates (DST-R02). */
+  async freeStock(db: Tx | PrismaService, companyId: string, warehouseId: string, productId: string): Promise<{ locationId: string; locationCode: string; locationType: string; locationActive: boolean; batchId: string; batchNo: string | null; expiryDate: string | null; availableBase: string }[]> {
+    const locs = new Map((await this.org.locationsOf(db, companyId, [warehouseId])).map((l) => [l.id, l]));
+    const rows = await db.$queryRaw<{ location_id: string; batch_id: string; free: string; batch_no: string | null; expiry_date: Date | null }[]>`
+      SELECT b.location_id, b.batch_id, (b.qty_on_hand - b.qty_reserved)::text AS free, bt.batch_no, bt.expiry_date
+      FROM inventory.stock_balances b LEFT JOIN inventory.batches bt ON bt.id = b.batch_id
+      WHERE b.company_id = ${companyId}::uuid AND b.warehouse_id = ${warehouseId}::uuid AND b.product_id = ${productId}::uuid AND b.qty_on_hand > b.qty_reserved`;
+    return rows
+      .filter((r) => locs.has(r.location_id))
+      .map((r) => {
+        const l = locs.get(r.location_id)!;
+        return { locationId: r.location_id, locationCode: l.code, locationType: l.type, locationActive: l.isActive, batchId: r.batch_id, batchNo: r.batch_no, expiryDate: r.expiry_date ? r.expiry_date.toISOString().slice(0, 10) : null, availableBase: Quantity.of(r.free).toString() };
+      })
+      .sort((a, b) => (a.expiryDate ?? '9999').localeCompare(b.expiryDate ?? '9999') || a.locationCode.localeCompare(b.locationCode));
+  }
+
+  /** Batch numbers & expiry by id (documents of other modules show them). */
+  async batches(db: Tx | PrismaService, ids: string[]): Promise<Map<string, { id: string; batchNo: string; expiryDate: string | null }>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await db.batch.findMany({ where: { id: { in: unique } }, select: { id: true, batchNo: true, expiryDate: true } });
+    return new Map(rows.map((r) => [r.id, { id: r.id, batchNo: r.batchNo, expiryDate: r.expiryDate ? r.expiryDate.toISOString().slice(0, 10) : null }]));
+  }
+
+  /** The STAGING rack of a warehouse where picked goods wait for loading (ADR-022). */
+  async stagingLocation(tx: Tx | PrismaService, companyId: string, warehouseId: string): Promise<string> {
+    const locs = await this.org.locationsOf(tx, companyId, [warehouseId]);
+    const loc = pickDefaultLocation(locs, ['STAGING']);
+    if (!loc) throw new DomainError('INV_LOCATION_NOT_FOUND', 'Gudang belum punya rak STAGING untuk barang siap muat');
+    return loc.id;
+  }
+
+  // ── M6: transfers carried by a trip ──
+  /** Transfers by id, or the APPROVED ones leaving a warehouse (trip candidates). */
+  async transferBriefs(db: Tx | PrismaService, companyId: string, filter: { ids?: string[]; fromWarehouseId?: string }): Promise<TransferBrief[]> {
+    const rows = await db.stockTransfer.findMany({
+      where: { companyId, ...(filter.ids ? { id: { in: filter.ids } } : { status: 'APPROVED', fromWarehouseId: filter.fromWarehouseId }) },
+      include: { lines: { orderBy: { lineNo: 'asc' } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      docNo: r.docNo,
+      status: r.status,
+      fromWarehouseId: r.fromWarehouseId,
+      toWarehouseId: r.toWarehouseId,
+      createdAt: r.createdAt,
+      lines: r.lines.map((l) => ({ productId: l.productId, uomCode: l.uomCode, factor: l.factor.toString(), qty: (l.qtyApproved ?? l.qtyRequested).toString() })),
+    }));
+  }
+
+  /** APPROVED → SHIPPED inside the caller's transaction (the trip departs). */
+  async shipTransfer(tx: Tx, actor: Actor, transferId: string): Promise<void> {
+    await this.transfers.shipTx(tx, actor, transferId, null);
   }
 
   /** Goods back in at a known cost (rejected delivery, sales return) — keeps the average (cost = issue cost). */

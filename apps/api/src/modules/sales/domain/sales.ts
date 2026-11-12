@@ -40,13 +40,15 @@ export type CreditCheck = {
   overdueThreshold: number;
   maxDiscountPct: number;
   discounts: { label: string; pct: string }[];
+  /** M6: pays on delivery — nothing is sold on credit, so the limit does not apply. */
+  cod?: boolean;
 };
 
 /** SAL-R02..R04: why an SO needs the sales manager (empty → confirm at once). */
 export function approvalReasons(c: CreditCheck): { code: SoApprovalReason; detail: string }[] {
   const out: { code: SoApprovalReason; detail: string }[] = [];
   const after = Money.of(c.exposure).plus(c.orderTotal);
-  if (c.termDays > 0 && after.greaterThan(c.creditLimit)) {
+  if (!c.cod && c.termDays > 0 && after.greaterThan(c.creditLimit)) {
     out.push({ code: 'CREDIT_LIMIT', detail: `Eksposur ${after.format()} > limit ${Money.of(c.creditLimit).format()}` });
   }
   if (c.oldestOverdueDays > c.overdueThreshold) {

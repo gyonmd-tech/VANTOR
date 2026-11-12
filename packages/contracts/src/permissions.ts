@@ -41,7 +41,15 @@ export const P = {
   salesReturn: { manage: 'sales.return.manage' },
   ar: { view: 'sales.ar.view' },
   promo: { manage: 'core.promo.manage' },
+  vehicle: { manage: 'core.vehicle.manage' },
+  employee: { manage: 'core.employee.manage' },
+  picklist: { view: 'distribution.picklist.view', manage: 'distribution.picklist.manage' },
+  trip: { view: 'distribution.trip.view', manage: 'distribution.trip.manage', drive: 'distribution.trip.drive', settle: 'distribution.trip.settle' },
+  distReport: { view: 'distribution.report.view' },
 } as const;
+
+/** Permissions that grant entry to the Distribution area (any one of them). */
+export const DISTRIBUTION_AREA_PERMISSIONS = [P.picklist.view, P.picklist.manage, P.trip.view, P.trip.manage, P.trip.settle, P.distReport.view, P.vehicle.manage, P.employee.manage] as const;
 
 /** Permissions that grant entry to the Sales area (any one of them). */
 export const SALES_AREA_PERMISSIONS = [P.salesOrder.view, P.salesOrder.manage, P.delivery.manage, P.customerReceipt.manage, P.collect.field, P.salesReturn.manage, P.ar.view, P.promo.manage] as const;
@@ -127,4 +135,9 @@ export const PERMISSION_GROUPS: { module: string; label: string }[] = [
   { module: 'sales.return', label: 'Retur penjualan' },
   { module: 'sales.ar', label: 'Piutang' },
   { module: 'core.promo', label: 'Promo' },
+  { module: 'core.vehicle', label: 'Armada' },
+  { module: 'core.employee', label: 'Kru (sopir & kenek)' },
+  { module: 'distribution.picklist', label: 'Pick list' },
+  { module: 'distribution.trip', label: 'Trip pengiriman' },
+  { module: 'distribution.report', label: 'Laporan distribusi' },
 ];

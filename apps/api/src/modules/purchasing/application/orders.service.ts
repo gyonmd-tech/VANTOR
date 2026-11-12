@@ -154,6 +154,19 @@ export class OrdersService {
     });
   }
 
+  /** M6: mark a PO as "dijemput armada" so the Dispatcher can put it on a trip (stock still comes in by GR). */
+  setPickup(actor: Actor, id: string, pickup: boolean): Promise<OrderDto> {
+    return this.prisma.tx(async (tx) => {
+      const o = await tx.purchaseOrder.findFirst({ where: { id, companyId: actor.companyId }, select: { id: true, docNo: true, status: true, warehouseId: true } });
+      if (!o) throw new DomainError('PUR_ORDER_NOT_FOUND', 'PO tidak ditemukan');
+      await this.scope.warehouse(tx, actor, o.warehouseId);
+      if (['RECEIVED', 'CLOSED', 'CANCELLED'].includes(o.status)) throw new DomainError('PUR_ORDER_STATE_CONFLICT', 'PO sudah selesai');
+      await tx.purchaseOrder.update({ where: { id }, data: { pickupByFleet: pickup } });
+      await this.audit.record(tx, actor, { action: 'UPDATE', entity: 'purchasing.order', entityId: id, after: { docNo: o.docNo, pickupByFleet: pickup } });
+      return this.load(tx, actor, id);
+    });
+  }
+
   /** PUR-R01: last price & discounts per product from this supplier's approved POs. */
   lastPrices(actor: Actor, supplierId: string, productIds: string[]): Promise<LastPriceDto[]> {
     return this.lastPricesTx(this.prisma, actor, supplierId, productIds);
@@ -376,6 +389,7 @@ export class OrdersService {
       vatRate: o.vatRate.toString(),
       pricesIncludeVat: o.pricesIncludeVat,
       isPkp: o.isPkp,
+      pickupByFleet: o.pickupByFleet,
       subtotal: o.subtotal.toFixed(2),
       vatAmount: o.vatAmount.toFixed(2),
       total: o.total.toFixed(2),

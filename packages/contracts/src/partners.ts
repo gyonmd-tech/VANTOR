@@ -35,6 +35,8 @@ export const customerProfileSchema = z.object({
     .union([z.uuid(), z.literal(''), z.null()])
     .optional()
     .transform((v) => (v ? v : null)),
+  /** M6 (DST-R07): pays on delivery; the drop is only accepted together with its payment. */
+  cod: z.boolean().default(false),
 });
 
 export const supplierProfileSchema = z.object({
@@ -124,6 +126,7 @@ export type PartnerDto = {
     creditLimit: string;
     paymentTermDays: number;
     salesman: { id: string; name: string } | null;
+    cod: boolean;
   } | null;
   supplier: { paymentTermDays: number; leadTimeDays: number; overReceiptPct: string } | null;
   addresses: AddressDto[];

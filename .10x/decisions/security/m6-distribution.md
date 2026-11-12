@@ -1,0 +1,14 @@
+# Security — M6 Distribusi (2026-11-12)
+- **DST-R08 di server per aksi:** setiap rute `/driver/*` butuh `distribution.trip.drive` DAN trip dengan `driver_id` = karyawan yang terhubung ke login. Sopir lain → 403 (diuji: lihat, berangkat, lampiran). Rute kantor `/distribution/*` butuh izin trip + akses cabang gudang; sopir tidak punya `trip.view`.
+- **Akun sopir dibatasi:** peran Sopir hanya punya `distribution.trip.drive`; tindakan sopir ke modul lain (faktur, RCV, stok) berjalan lewat facade dengan cabang trip, bukan izin langsung.
+- **Idempotensi (ADR-023):** `client_op_id` adalah PK `offline_ops`; dipakai ulang oleh trip/pengguna lain → 422 `DST_OP_ID_MISMATCH` (tidak bisa memutar ulang atau mengintip aksi orang lain); kiriman ganda serentak → hasil tersimpan; bentrok bisnis disimpan `CONFLICT` untuk Dispatcher.
+- **COD tidak bisa diakali dari HP:** nominal bayar diambil dari faktur server, bukan dari klien; drop ditolak tidak boleh membawa pembayaran; pembayaran saat terima hanya untuk pelanggan COD.
+- **Lampiran:** data URL JPEG/PNG/WebP, ukuran ≤ 400 KB (foto) / 100 KB (TTD) dicek di Zod & server, **magic bytes** harus cocok dengan jenis, CHECK ukuran di DB ≤ 450 KB; disajikan hanya lewat endpoint ber-izin dengan `X-Content-Type-Options: nosniff`, `Cache-Control: private`, `Content-Disposition: inline`.
+- **GPS** hanya sekali saat konfirmasi dengan izin browser; ditolak/timeout → "tanpa lokasi" (tidak memblokir).
+- **Uang:** uang jalan & tagihan tunai masuk Kas Sopir per orang; Tutup trip memindahkan semuanya keluar dari Kas Sopir; selisih wajib alasan (audit) dan kekurangan menjadi Piutang Karyawan; biaya ≥ batas perlu approval Manajer Operasional (pembuat bukan penyetuju); trip tidak bisa ditutup selama ada biaya menunggu.
+- **Audit:** buat/ubah/batal trip & pick list, ganti batch, kurang, berangkat, konfirmasi (via, GPS ada/tidak, dibayar), tagihan, biaya, pulang, Tutup trip, penyelesaian "perlu dicek".
+- **Redirect login:** tujuan `/driver` hanya untuk akun yang semua perannya Sopir; parameter `next` tetap dibatasi ke path relatif.
+- Izin baru: `core.vehicle.manage`, `core.employee.manage`, `distribution.picklist.view|manage`, `distribution.trip.view|manage|drive|settle`, `distribution.report.view`.
+- Kredensial demo baru (`dispatcher`, `sopir.1`, `sopir.2`) hanya lewat `SEED_DEMO_PASSWORD` di `.env`.
+- Salinan trip di `localStorage` (alamat & telepon pelanggan) dihapus saat sopir keluar; keluar dengan aksi belum terkirim minta konfirmasi.
+- Sisa risiko (TD-30): antrean IndexedDB menyimpan foto/TTD di HP sampai terkirim — HP hilang sebelum ada sinyal = bukti bisa terbaca. Diterima untuk prototipe (bukan data finansial).

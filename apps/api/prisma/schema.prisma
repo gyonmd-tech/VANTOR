@@ -10,7 +10,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["core", "inventory", "purchasing", "accounting", "sales"]
+  schemas  = ["core", "inventory", "purchasing", "accounting", "sales", "distribution"]
 }
 
 model Company {
@@ -153,6 +153,7 @@ model Product {
   brandId    String?  @map("brand_id") @db.Uuid
   baseUom    String   @map("base_uom") @db.VarChar(8)
   trackBatch Boolean  @default(false) @map("track_batch")
+  weightKg   Decimal  @default(0) @map("weight_kg") @db.Decimal(10, 3) // per base unit (M6: load vs vehicle capacity)
   isActive   Boolean  @default(true) @map("is_active")
   version    Int      @default(1)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -451,6 +452,7 @@ model CustomerProfile {
   creditLimit     Decimal    @default(0) @map("credit_limit") @db.Decimal(18, 2)
   paymentTermDays Int        @default(0) @map("payment_term_days")
   salesmanId      String?    @map("salesman_id") @db.Uuid // M5: field salesman (user)
+  cod             Boolean    @default(false) // M6: must pay on delivery (DST-R07)
   partner         Partner    @relation(fields: [partnerId], references: [id], onDelete: Cascade)
   priceList       PriceList? @relation(fields: [priceListId], references: [id])
 
@@ -818,6 +820,7 @@ model PurchaseOrder {
   vatRate          Decimal             @map("vat_rate") @db.Decimal(5, 2)
   pricesIncludeVat Boolean             @map("prices_include_vat")
   isPkp            Boolean             @map("is_pkp")
+  pickupByFleet    Boolean             @default(false) @map("pickup_by_fleet") // M6: our own truck collects it (trip stop)
   subtotal         Decimal             @default(0) @db.Decimal(18, 2) // DPP after line discounts
   vatAmount        Decimal             @default(0) @map("vat_amount") @db.Decimal(18, 2)
   total            Decimal             @default(0) @db.Decimal(18, 2)
@@ -1100,18 +1103,19 @@ model JournalLine {
 }
 
 model CashAccount {
-  id          String   @id @db.Uuid
-  companyId   String   @map("company_id") @db.Uuid
-  code        String   @db.VarChar(16)
-  name        String   @db.VarChar(100)
-  kind        String   @db.VarChar(8) // CASH | BANK | GIRO | SALESMAN (last two: system accounts, ADR-020)
-  ownerUserId String?  @map("owner_user_id") @db.Uuid // SALESMAN: whose cash
-  accountId   String   @unique @map("account_id") @db.Uuid
-  branchId    String   @map("branch_id") @db.Uuid
-  bankName    String?  @map("bank_name") @db.VarChar(60)
-  accountNo   String?  @map("account_no") @db.VarChar(40)
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id              String   @id @db.Uuid
+  companyId       String   @map("company_id") @db.Uuid
+  code            String   @db.VarChar(16)
+  name            String   @db.VarChar(100)
+  kind            String   @db.VarChar(8) // CASH | BANK | GIRO | SALESMAN (last two: system accounts, ADR-020)
+  ownerUserId     String?  @map("owner_user_id") @db.Uuid // SALESMAN: whose cash
+  ownerEmployeeId String?  @map("owner_employee_id") @db.Uuid // DRIVER: whose cash (core.employees, ADR-024)
+  accountId       String   @unique @map("account_id") @db.Uuid
+  branchId        String   @map("branch_id") @db.Uuid
+  bankName        String?  @map("bank_name") @db.VarChar(60)
+  accountNo       String?  @map("account_no") @db.VarChar(40)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@unique([companyId, code])
   @@map("cash_accounts")
@@ -1351,14 +1355,17 @@ model SalesOrderLine {
 
 /// Stock reserved for an SO line, per rack & batch (ADR-019).
 model SoReservation {
-  id          String         @id @db.Uuid
-  orderLineId String         @map("order_line_id") @db.Uuid
-  locationId  String         @map("location_id") @db.Uuid
-  batchId     String         @map("batch_id") @db.Uuid
-  qtyBase     Decimal        @map("qty_base") @db.Decimal(18, 4) // still reserved
-  line        SalesOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+  id             String         @id @db.Uuid
+  orderLineId    String         @map("order_line_id") @db.Uuid
+  locationId     String         @map("location_id") @db.Uuid
+  batchId        String         @map("batch_id") @db.Uuid
+  qtyBase        Decimal        @map("qty_base") @db.Decimal(18, 4) // still reserved
+  /// M6 (ADR-022): set once the stock is planned/picked for one delivery line.
+  deliveryLineId String?        @map("delivery_line_id") @db.Uuid
+  line           SalesOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
 
   @@index([orderLineId])
+  @@index([deliveryLineId])
   @@map("so_reservations")
   @@schema("sales")
 }
@@ -1377,6 +1384,11 @@ model Delivery {
   receiverName String?        @map("receiver_name") @db.VarChar(100)
   notes        String?        @db.VarChar(500)
   invoiceId    String?        @map("invoice_id") @db.Uuid
+  /// M6 (ADR-022): active pick list, picked ("siap muat"), trip, and rejected goods still on the truck.
+  pickListId   String?        @map("pick_list_id") @db.Uuid
+  pickedAt     DateTime?      @map("picked_at") @db.Timestamptz(6)
+  tripId       String?        @map("trip_id") @db.Uuid
+  rtwPending   Boolean        @default(false) @map("rtw_pending")
   createdBy    String         @map("created_by") @db.Uuid
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   lines        DeliveryLine[]
@@ -1482,26 +1494,27 @@ model ArItem {
 }
 
 model CustomerReceipt {
-  id            String              @id @db.Uuid
-  companyId     String              @map("company_id") @db.Uuid
-  docNo         String              @map("doc_no") @db.VarChar(48)
-  customerId    String              @map("customer_id") @db.Uuid
-  method        String              @db.VarChar(10) // CASH | TRANSFER | GIRO
-  collectorId   String?             @map("collector_id") @db.Uuid // salesman who collected in the field
-  cashAccountId String              @map("cash_account_id") @db.Uuid // where the money went
-  receiptDate   DateTime            @map("receipt_date") @db.Date
-  amount        Decimal             @db.Decimal(18, 2)
-  reference     String?             @db.VarChar(60)
-  giroNo        String?             @map("giro_no") @db.VarChar(40)
-  giroBank      String?             @map("giro_bank") @db.VarChar(60)
-  giroDueDate   DateTime?           @map("giro_due_date") @db.Date
-  giroClearedAt DateTime?           @map("giro_cleared_at") @db.Timestamptz(6)
-  depositId     String?             @map("deposit_id") @db.Uuid
-  journalId     String?             @map("journal_id") @db.Uuid
-  notes         String?             @db.VarChar(500)
-  createdBy     String              @map("created_by") @db.Uuid
-  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  allocations   ReceiptAllocation[]
+  id                  String              @id @db.Uuid
+  companyId           String              @map("company_id") @db.Uuid
+  docNo               String              @map("doc_no") @db.VarChar(48)
+  customerId          String              @map("customer_id") @db.Uuid
+  method              String              @db.VarChar(10) // CASH | TRANSFER | GIRO
+  collectorId         String?             @map("collector_id") @db.Uuid // salesman who collected in the field
+  collectorEmployeeId String?             @map("collector_employee_id") @db.Uuid // M6: driver who collected (ADR-024)
+  cashAccountId       String              @map("cash_account_id") @db.Uuid // where the money went
+  receiptDate         DateTime            @map("receipt_date") @db.Date
+  amount              Decimal             @db.Decimal(18, 2)
+  reference           String?             @db.VarChar(60)
+  giroNo              String?             @map("giro_no") @db.VarChar(40)
+  giroBank            String?             @map("giro_bank") @db.VarChar(60)
+  giroDueDate         DateTime?           @map("giro_due_date") @db.Date
+  giroClearedAt       DateTime?           @map("giro_cleared_at") @db.Timestamptz(6)
+  depositId           String?             @map("deposit_id") @db.Uuid
+  journalId           String?             @map("journal_id") @db.Uuid
+  notes               String?             @db.VarChar(500)
+  createdBy           String              @map("created_by") @db.Uuid
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  allocations         ReceiptAllocation[]
 
   @@unique([companyId, docNo])
   @@index([companyId, receiptDate(sort: Desc)])
@@ -1616,4 +1629,256 @@ model UserProfile {
 
   @@map("user_profiles")
   @@schema("core")
+}
+
+// ─── M6: fleet & crew (core/organization) ──────────────────────────────────
+
+model Vehicle {
+  id              String   @id @db.Uuid
+  companyId       String   @map("company_id") @db.Uuid
+  code            String   @db.VarChar(16)
+  plateNo         String   @map("plate_no") @db.VarChar(16)
+  kind            String   @db.VarChar(16) // TRUCK | BOX | PICKUP | MOTOR
+  branchId        String   @map("branch_id") @db.Uuid
+  capacityCartons Decimal  @default(0) @map("capacity_cartons") @db.Decimal(18, 2)
+  capacityKg      Decimal  @default(0) @map("capacity_kg") @db.Decimal(18, 2)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("vehicles")
+  @@schema("core")
+}
+
+model Employee {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  code      String   @db.VarChar(16)
+  name      String   @db.VarChar(120)
+  phone     String?  @db.VarChar(32)
+  position  String   @db.VarChar(16) // DRIVER | HELPER | OTHER
+  branchId  String   @map("branch_id") @db.Uuid
+  userId    String?  @unique @map("user_id") @db.Uuid // login for /driver (optional)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@index([companyId, position, isActive])
+  @@map("employees")
+  @@schema("core")
+}
+
+// ─── M6: distribution (ADR-022/023/024) ────────────────────────────────────
+
+model PickList {
+  id          String         @id @db.Uuid
+  companyId   String         @map("company_id") @db.Uuid
+  docNo       String         @map("doc_no") @db.VarChar(48)
+  warehouseId String         @map("warehouse_id") @db.Uuid
+  status      String         @db.VarChar(12) // OPEN | PICKING | PICKED | CANCELLED
+  notes       String?        @db.VarChar(500)
+  createdBy   String         @map("created_by") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  pickedAt    DateTime?      @map("picked_at") @db.Timestamptz(6)
+  version     Int            @default(1)
+  lines       PickListLine[]
+
+  @@unique([companyId, docNo])
+  @@index([companyId, status, createdAt(sort: Desc)])
+  @@map("pick_lists")
+  @@schema("distribution")
+}
+
+model PickListLine {
+  id             String    @id @db.Uuid
+  pickListId     String    @map("pick_list_id") @db.Uuid
+  lineNo         Int       @map("line_no")
+  deliveryId     String    @map("delivery_id") @db.Uuid
+  deliveryLineId String    @map("delivery_line_id") @db.Uuid
+  productId      String    @map("product_id") @db.Uuid
+  locationId     String    @map("location_id") @db.Uuid // rack to take from
+  batchId        String    @map("batch_id") @db.Uuid
+  qtyBase        Decimal   @map("qty_base") @db.Decimal(18, 4)
+  status         String    @db.VarChar(8) // PENDING | PICKED | SHORT
+  pickedQtyBase  Decimal   @default(0) @map("picked_qty_base") @db.Decimal(18, 4)
+  shortQtyBase   Decimal   @default(0) @map("short_qty_base") @db.Decimal(18, 4)
+  /// Substitution trail (DST-R02): { locationId, batchId } the line was planned on before.
+  replacedFrom   Json?     @map("replaced_from")
+  reason         String?   @db.VarChar(200)
+  pickedBy       String?   @map("picked_by") @db.Uuid
+  pickedAt       DateTime? @map("picked_at") @db.Timestamptz(6)
+  pickList       PickList  @relation(fields: [pickListId], references: [id], onDelete: Cascade)
+
+  @@unique([pickListId, lineNo])
+  @@index([deliveryId])
+  @@map("pick_list_lines")
+  @@schema("distribution")
+}
+
+model Trip {
+  id                  String        @id @db.Uuid
+  companyId           String        @map("company_id") @db.Uuid
+  docNo               String        @map("doc_no") @db.VarChar(48)
+  branchId            String        @map("branch_id") @db.Uuid
+  warehouseId         String        @map("warehouse_id") @db.Uuid
+  vehicleId           String        @map("vehicle_id") @db.Uuid
+  driverId            String        @map("driver_id") @db.Uuid // core.employees
+  helperId            String?       @map("helper_id") @db.Uuid
+  tripDate            DateTime      @map("trip_date") @db.Date
+  status              String        @db.VarChar(12) // PLANNED | DEPARTED | RETURNED | SETTLED | CANCELLED
+  cashAdvance         Decimal       @default(0) @map("cash_advance") @db.Decimal(18, 2)
+  advanceAccountId    String?       @map("advance_account_id") @db.Uuid // office cash account paying the advance
+  driverCashAccountId String?       @map("driver_cash_account_id") @db.Uuid // Kas Sopir (set on departure)
+  kmStart             Int?          @map("km_start")
+  kmEnd               Int?          @map("km_end")
+  notes               String?       @db.VarChar(500)
+  departedAt          DateTime?     @map("departed_at") @db.Timestamptz(6)
+  returnedAt          DateTime?     @map("returned_at") @db.Timestamptz(6)
+  settledAt           DateTime?     @map("settled_at") @db.Timestamptz(6)
+  createdBy           String        @map("created_by") @db.Uuid
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  version             Int           @default(1)
+  stops               TripStop[]
+  expenses            TripExpense[]
+
+  @@unique([companyId, docNo])
+  @@index([companyId, status, tripDate(sort: Desc)])
+  @@index([driverId, tripDate])
+  @@map("trips")
+  @@schema("distribution")
+}
+
+model TripStop {
+  id           String    @id @db.Uuid
+  tripId       String    @map("trip_id") @db.Uuid
+  seq          Int
+  kind         String    @db.VarChar(16) // DELIVERY | TRANSFER | RETURN_PICKUP | PO_PICKUP
+  docId        String    @map("doc_id") @db.Uuid
+  docNo        String    @map("doc_no") @db.VarChar(48)
+  partnerId    String?   @map("partner_id") @db.Uuid
+  partnerName  String    @map("partner_name") @db.VarChar(150)
+  address      String?   @db.VarChar(300)
+  phone        String?   @db.VarChar(32)
+  status       String    @db.VarChar(10) // PENDING | DONE | PARTIAL | REJECTED | FAILED
+  reason       String?   @db.VarChar(300)
+  receiverName String?   @map("receiver_name") @db.VarChar(100)
+  /// Pickups: [{ label, qty }] as noted by the driver (stock moves when the warehouse receives).
+  pickedUp     Json?     @map("picked_up")
+  confirmedVia String?   @map("confirmed_via") @db.VarChar(12) // DRIVER | DISPATCHER
+  confirmedBy  String?   @map("confirmed_by") @db.Uuid
+  confirmedAt  DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  occurredAt   DateTime? @map("occurred_at") @db.Timestamptz(6) // device time
+  gpsLat       Decimal?  @map("gps_lat") @db.Decimal(9, 6)
+  gpsLng       Decimal?  @map("gps_lng") @db.Decimal(9, 6)
+  gpsAccuracy  Int?      @map("gps_accuracy") // metres
+  invoiceId    String?   @map("invoice_id") @db.Uuid
+  trip         Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, kind, docId])
+  @@index([tripId, seq])
+  @@index([kind, docId])
+  @@map("trip_stops")
+  @@schema("distribution")
+}
+
+model TripCollection {
+  id         String   @id @db.Uuid
+  tripId     String   @map("trip_id") @db.Uuid
+  stopId     String?  @map("stop_id") @db.Uuid
+  receiptId  String   @unique @map("receipt_id") @db.Uuid // sales.customer_receipts
+  receiptNo  String   @map("receipt_no") @db.VarChar(48)
+  customerId String   @map("customer_id") @db.Uuid
+  method     String   @db.VarChar(10) // CASH | GIRO
+  amount     Decimal  @db.Decimal(18, 2)
+  isCod      Boolean  @default(false) @map("is_cod")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tripId])
+  @@map("trip_collections")
+  @@schema("distribution")
+}
+
+model TripExpense {
+  id           String   @id @db.Uuid
+  tripId       String   @map("trip_id") @db.Uuid
+  kind         String   @db.VarChar(12) // BBM | TOL_PARKIR | LAINNYA
+  amount       Decimal  @db.Decimal(18, 2)
+  notes        String?  @db.VarChar(300)
+  status       String   @db.VarChar(20) // APPROVED | PENDING_APPROVAL | REJECTED
+  attachmentId String?  @map("attachment_id") @db.Uuid
+  occurredAt   DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdBy    String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  trip         Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@map("trip_expenses")
+  @@schema("distribution")
+}
+
+model TripSettlement {
+  id              String   @id @db.Uuid
+  companyId       String   @map("company_id") @db.Uuid
+  tripId          String   @unique @map("trip_id") @db.Uuid
+  docNo           String   @map("doc_no") @db.VarChar(48)
+  settleDate      DateTime @map("settle_date") @db.Date
+  cashAdvance     Decimal  @map("cash_advance") @db.Decimal(18, 2)
+  expenseApproved Decimal  @map("expense_approved") @db.Decimal(18, 2)
+  expenseRejected Decimal  @default(0) @map("expense_rejected") @db.Decimal(18, 2)
+  cashCollected   Decimal  @map("cash_collected") @db.Decimal(18, 2)
+  giroCollected   Decimal  @default(0) @map("giro_collected") @db.Decimal(18, 2)
+  expectedDeposit Decimal  @map("expected_deposit") @db.Decimal(18, 2)
+  actualDeposit   Decimal  @map("actual_deposit") @db.Decimal(18, 2)
+  difference      Decimal  @db.Decimal(18, 2) // actual − expected (negative = short → employee receivable)
+  reason          String?  @db.VarChar(300)
+  cashAccountId   String   @map("cash_account_id") @db.Uuid // office account receiving the deposit
+  journalId       String?  @map("journal_id") @db.Uuid
+  settledBy       String   @map("settled_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, docNo])
+  @@map("trip_settlements")
+  @@schema("distribution")
+}
+
+/// Proof of delivery & expense receipts: compressed in the browser, magic bytes checked (spec m6 Keamanan).
+model TripAttachment {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  tripId    String   @map("trip_id") @db.Uuid
+  stopId    String?  @map("stop_id") @db.Uuid
+  expenseId String?  @map("expense_id") @db.Uuid
+  kind      String   @db.VarChar(10) // PHOTO | SIGNATURE | RECEIPT
+  mime      String   @db.VarChar(32)
+  size      Int
+  data      Bytes
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tripId])
+  @@index([stopId])
+  @@map("attachments")
+  @@schema("distribution")
+}
+
+/// ADR-023: every field action carries a client UUID; replays return the stored result.
+model OfflineOp {
+  clientOpId String    @id @map("client_op_id") @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  tripId     String    @map("trip_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  kind       String    @db.VarChar(16) // STOP_CONFIRM | COLLECTION | EXPENSE
+  status     String    @db.VarChar(10) // APPLIED | CONFLICT
+  payload    Json
+  result     Json?
+  error      String?   @db.VarChar(300)
+  occurredAt DateTime  @map("occurred_at") @db.Timestamptz(6)
+  receivedAt DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
+  resolvedBy String?   @map("resolved_by") @db.Uuid
+
+  @@index([companyId, status, receivedAt(sort: Desc)])
+  @@index([tripId])
+  @@map("offline_ops")
+  @@schema("distribution")
 }

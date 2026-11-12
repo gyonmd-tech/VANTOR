@@ -94,6 +94,14 @@ export class ProductsFacade {
     return new Map(rows.map((r) => [r.id, { ...toStockRef(r), categoryId: r.categoryId }]));
   }
 
+  /** M6: weight per base unit (kg) for load vs vehicle capacity; 0 when not recorded. */
+  async weights(db: Db, companyId: string, ids: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await db.product.findMany({ where: { companyId, id: { in: unique } }, select: { id: true, weightKg: true } });
+    return new Map(rows.map((r) => [r.id, r.weightKg.toString()]));
+  }
+
   /** Category names by id. */
   async categories(db: Db, companyId: string, ids: string[]): Promise<Map<string, { id: string; code: string; name: string }>> {
     const unique = [...new Set(ids)].filter(Boolean);

@@ -13,6 +13,8 @@ export const ROLE_LABELS: Record<string, string> = {
   WAREHOUSE_HEAD: 'Kepala Gudang',
   STORE_HEAD: 'Kepala Toko',
   CASHIER: 'Kasir',
+  DISPATCHER: 'Dispatcher',
+  DRIVER: 'Sopir',
 };
 
 export const roleLabel = (codes: string[]) => codes.map((c) => ROLE_LABELS[c] ?? c).join(', ');

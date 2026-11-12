@@ -15,6 +15,7 @@ export const APPROVAL_DOC_TYPES = {
   PAY: 'Pembayaran supplier',
   CB: 'Bukti kas/bank',
   SRT: 'Retur penjualan',
+  TRIP_EXPENSE: 'Biaya perjalanan (di atas batas)',
   TEST: 'Uji aturan (simulasi)',
 } as const;
 export type ApprovalDocType = keyof typeof APPROVAL_DOC_TYPES;

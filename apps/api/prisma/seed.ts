@@ -46,26 +46,31 @@ const AP_VIEW = 'accounting.ap.view';
 // M5 sales (spec m5-sales).
 const SO_VIEW = 'sales.order.view';
 const AR_VIEW = 'sales.ar.view';
+// M6 distribution (spec m6-distribution).
+const PICK_VIEW = 'distribution.picklist.view';
+const TRIP_VIEW = 'distribution.trip.view';
+const DIST_REPORT = 'distribution.report.view';
+const FLEET = ['core.vehicle.manage', 'core.employee.manage'];
 const INV_MANAGE = [STOCK, COST, 'inventory.transfer.request', 'inventory.transfer.manage', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'inventory.reorder.manage'];
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
     code: 'DIRECTOR',
     name: 'Direktur',
-    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, SO_VIEW, AR_VIEW],
+    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, SO_VIEW, AR_VIEW, TRIP_VIEW, DIST_REPORT],
   },
-  { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, PO_VIEW, 'purchasing.request.create'] },
+  { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, PO_VIEW, 'purchasing.request.create', ...FLEET, PICK_VIEW, TRIP_VIEW, DIST_REPORT] },
   { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.partner.manage', 'core.price.manage', 'core.datahub.import', 'core.datahub.export', STOCK, 'core.branch.view', SO_VIEW, 'sales.order.manage', 'sales.return.manage', AR_VIEW, 'core.promo.manage'] },
-  { code: 'SALES_ADMIN', name: 'Admin Sales', permissions: [...VIEW, ...MASTER_VIEW, STOCK, 'core.branch.view', SO_VIEW, 'sales.order.manage', 'sales.delivery.manage', 'sales.return.manage', AR_VIEW] },
+  { code: 'SALES_ADMIN', name: 'Admin Sales', permissions: [...VIEW, ...MASTER_VIEW, STOCK, 'core.branch.view', SO_VIEW, 'sales.order.manage', 'sales.delivery.manage', 'sales.return.manage', AR_VIEW, PICK_VIEW] },
   { code: 'SALESMAN', name: 'Salesman', permissions: [...VIEW, ...MASTER_VIEW, STOCK, SO_VIEW, 'sales.order.manage', 'sales.collection.create', 'sales.return.manage'] },
-  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST, PO_VIEW, 'purchasing.invoice.manage', 'core.branch.view', REPORT, AP_VIEW, 'accounting.payment.manage', 'accounting.period.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage'] },
+  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST, PO_VIEW, 'purchasing.invoice.manage', 'core.branch.view', REPORT, AP_VIEW, 'accounting.payment.manage', 'accounting.period.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage', TRIP_VIEW, 'distribution.trip.settle'] },
   { code: 'ACCOUNTANT', name: 'Akuntan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, 'accounting.coa.manage', 'accounting.journal.manage', 'accounting.cash.manage', SO_VIEW, AR_VIEW] },
-  { code: 'FINANCE_STAFF', name: 'Staf Keuangan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', PO_VIEW, AP_VIEW, 'accounting.payment.manage', 'accounting.cash.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage'] },
+  { code: 'FINANCE_STAFF', name: 'Staf Keuangan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', PO_VIEW, AP_VIEW, 'accounting.payment.manage', 'accounting.cash.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage', TRIP_VIEW, 'distribution.trip.settle'] },
   { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, ...MASTER_VIEW, 'core.product.create', 'core.product.update', 'core.category.manage', 'core.partner.manage', 'core.datahub.import', 'core.datahub.export', STOCK, COST, 'inventory.reorder.manage', PO_VIEW, 'purchasing.order.manage', 'purchasing.return.manage', 'purchasing.invoice.manage'] },
   {
     code: 'WAREHOUSE_HEAD',
     name: 'Kepala Gudang',
-    permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, 'core.datahub.import', 'core.datahub.export', PO_VIEW, 'purchasing.request.create', 'purchasing.receipt.create', 'purchasing.return.manage', SO_VIEW, 'sales.delivery.manage', 'sales.return.manage'],
+    permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, 'core.datahub.import', 'core.datahub.export', PO_VIEW, 'purchasing.request.create', 'purchasing.receipt.create', 'purchasing.return.manage', SO_VIEW, 'sales.delivery.manage', 'sales.return.manage', PICK_VIEW, 'distribution.picklist.manage', TRIP_VIEW, DIST_REPORT],
   },
   {
     code: 'STORE_HEAD',
@@ -73,6 +78,12 @@ const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSyst
     permissions: [...VIEW, DECIDE, STOCK, 'inventory.transfer.request', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create'],
   },
   { code: 'CASHIER', name: 'Kasir', permissions: [...VIEW, STOCK] },
+  {
+    code: 'DISPATCHER',
+    name: 'Dispatcher',
+    permissions: [...VIEW, 'core.partner.view', 'core.branch.view', STOCK, SO_VIEW, 'sales.delivery.manage', ...FLEET, PICK_VIEW, 'distribution.picklist.manage', TRIP_VIEW, 'distribution.trip.manage', DIST_REPORT],
+  },
+  { code: 'DRIVER', name: 'Sopir', permissions: ['distribution.trip.drive'] },
 ];
 
 /** Warehouses and rack locations per branch (docs/foundation/02 §2). */
@@ -121,6 +132,9 @@ const FORMATS: [docType: string, name: string, pattern: string, reset: 'MONTHLY'
   ['CB', 'Bukti Kas/Bank', STD, 'MONTHLY'],
   ['SRT', 'Retur Penjualan', STD, 'MONTHLY'],
   ['DEP', 'Setoran Salesman', STD, 'MONTHLY'],
+  ['PCK', 'Pick List', STD, 'MONTHLY'],
+  ['TRP', 'Trip Pengiriman', STD, 'MONTHLY'],
+  ['STL', 'Tutup Trip', STD, 'MONTHLY'],
   ['TEST', 'Uji Aturan Approval', 'UJI/{BRANCH}/{YYYY}/{SEQ:4}', 'YEARLY'],
 ];
 
@@ -265,6 +279,35 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     }
   }
 
+  // ─── M6: a trip expense at/above the limit (setting `distribution`) goes to the operations manager ─
+  if ((await db.approvalRule.count({ where: { companyId: company.id, docType: 'TRIP_EXPENSE' } })) === 0) {
+    await db.approvalRule.create({ data: { id: uuidv7(), companyId: company.id, docType: 'TRIP_EXPENSE', level: 1, approverRoleId: roleIds.OPS_MANAGER!, minAmount: null } });
+  }
+
+  // ─── M6: fleet & crew of the case study (never overwritten) ─
+  const dc = branchByCode['DC-CKR']!;
+  for (const [code, plateNo, kind, cartons, kg] of [
+    ['TRK-01', 'B 9123 KXA', 'TRUCK', '450', '4000'],
+    ['TRK-02', 'B 9457 KXB', 'TRUCK', '450', '4000'],
+    ['BOX-01', 'B 1782 FKC', 'BOX', '180', '1500'],
+    ['PKP-01', 'B 9034 FAD', 'PICKUP', '80', '800'],
+  ] as const) {
+    await db.vehicle.upsert({ where: { companyId_code: { companyId: company.id, code } }, create: { id: uuidv7(), companyId: company.id, code, plateNo, kind, branchId: dc, capacityCartons: cartons, capacityKg: kg }, update: {} });
+  }
+  for (const [code, name, position, phone] of [
+    ['SPR-01', 'Asep Saepudin', 'DRIVER', '0813-2000-0001'],
+    ['SPR-02', 'Joko Prasetyo', 'DRIVER', '0813-2000-0002'],
+    ['SPR-03', 'Ujang Sutisna', 'DRIVER', '0813-2000-0003'],
+    ['SPR-04', 'Wawan Hermawan', 'DRIVER', '0813-2000-0004'],
+    ['SPR-05', 'Slamet Riyadi', 'DRIVER', '0813-2000-0005'],
+    ['SPR-06', 'Maman Suherman', 'DRIVER', '0813-2000-0006'],
+    ['KNK-01', 'Dani Ramdani', 'HELPER', '0813-2000-0011'],
+    ['KNK-02', 'Eko Purnomo', 'HELPER', '0813-2000-0012'],
+    ['KNK-03', 'Yanto Sugiarto', 'HELPER', '0813-2000-0013'],
+  ] as const) {
+    await db.employee.upsert({ where: { companyId_code: { companyId: company.id, code } }, create: { id: uuidv7(), companyId: company.id, code, name, position, phone, branchId: dc }, update: {} });
+  }
+
   // ─── M4: chart of accounts (SAK EP), posting keys and cash/bank accounts (never overwritten) ─
   const accountIds: Record<string, string> = {};
   for (const a of DEFAULT_COA) {
@@ -307,6 +350,9 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       ['admin.sales', 'Yuni Kartika', 'SALES_ADMIN', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
       ['salesman.1', 'Dedi Kurniawan', 'SALESMAN', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
       ['salesman.2', 'Rudi Hartono', 'SALESMAN', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
+      ['dispatcher', 'Nanang Kosim', 'DISPATCHER', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
+      ['sopir.1', 'Asep Saepudin', 'DRIVER', [dc]],
+      ['sopir.2', 'Joko Prasetyo', 'DRIVER', [dc]],
     ];
     for (const [username, fullName, role, branches] of demo) {
       const u = await db.user.upsert({
@@ -316,6 +362,12 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       });
       await db.userRole.createMany({ data: [{ userId: u.id, roleId: roleIds[role]! }], skipDuplicates: true });
       await db.userBranchAccess.createMany({ data: branches.map((branchId) => ({ userId: u.id, branchId })), skipDuplicates: true });
+    }
+    // The two demo drivers log in at /driver as their employee record (DST-R08).
+    for (const [username, code] of [['sopir.1', 'SPR-01'], ['sopir.2', 'SPR-02']] as const) {
+      const u = await db.user.findUnique({ where: { username }, select: { id: true } });
+      const e = await db.employee.findUnique({ where: { companyId_code: { companyId: company.id, code } } });
+      if (u && e && !e.userId && !(await db.employee.findUnique({ where: { userId: u.id } }))) await db.employee.update({ where: { id: e.id }, data: { userId: u.id } });
     }
   }
 
@@ -334,6 +386,9 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     'admin.sales': { motif: 'KEMASAN', color: 'LIMAU', motto: 'SO masuk, barang keluar, faktur rapi.', skills: ['Sales order', 'Surat jalan', 'Faktur'], joined: '2022-07-04', phone: '0812-1000-0011' },
     'salesman.1': { motif: 'JALUR', color: 'MALAM', motto: 'Pelanggan pulang senyum, faktur pulang lunas.', skills: ['Bekasi–Cikarang', 'Penagihan', 'Agen'], joined: '2022-01-17', phone: '0812-1000-0012' },
     'salesman.2': { motif: 'KONTUR', color: 'DAUN', motto: 'Satu kunjungan, satu solusi.', skills: ['Tambun–Cibitung', 'Warung', 'Minimarket'], joined: '2023-04-03', phone: '0812-1000-0013' },
+    dispatcher: { motif: 'JALUR', color: 'LANGIT', motto: 'Truk penuh berangkat, truk kosong tidak pulang.', skills: ['Rute', 'Pick list', 'Armada'], joined: '2020-03-02', phone: '0812-1000-0014' },
+    'sopir.1': { motif: 'JALUR', color: 'PASIR', motto: 'Barang sampai, pelanggan senyum.', skills: ['SIM B1', 'Bekasi–Cikarang', 'COD'], joined: '2019-09-16', phone: '0813-2000-0001' },
+    'sopir.2': { motif: 'KONTUR', color: 'BATA', motto: 'Pelan asal selamat, tepat asal lengkap.', skills: ['SIM B1', 'Tambun–Cibitung'], joined: '2021-02-08', phone: '0813-2000-0002' },
   };
   const profileUsers = await db.user.findMany({ where: { companyId: company.id, username: { in: Object.keys(PROFILES) } }, select: { id: true, username: true } });
   for (const u of profileUsers) {

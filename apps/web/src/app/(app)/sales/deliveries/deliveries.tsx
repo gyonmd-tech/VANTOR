@@ -30,7 +30,7 @@ export function Deliveries() {
   };
   return (
     <>
-      <PageHeader title="Surat jalan" description="Dibuat dari SO terkonfirmasi. Berangkat = stok keluar dari rak & batch yang dipesan. Setelah pelanggan menerima, isi qty diterima — yang ditolak kembali ke gudang dan faktur dibuat otomatis." />
+      <PageHeader title="Surat jalan" description="Dibuat dari SO terkonfirmasi, lalu di-pick ke STAGING (pick list). Berangkat = stok keluar dari STAGING — sendiri atau lewat trip. Setelah pelanggan menerima, isi qty diterima; yang ditolak kembali ke gudang dan faktur dibuat otomatis." />
       <div className="flex flex-wrap gap-2">
         <Dropdown label="Status" variant="filter" prefix="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={statusOptions('delivery')} />
         <CustomerSelect variant="filter" allowAll value={customerId} onChange={(v) => { setCustomerId(v); setPage(1); }} />
@@ -94,7 +94,7 @@ function DeliveryDetail({ id, onMessage }: { id: string; onMessage: (m: string) 
               {l.picks.length ? <span className="block text-xs text-muted">{l.picks.map((p) => `${p.location}${p.batchNo ? ` · ${p.batchNo}` : ''}${p.expiryDate ? ` (ED ${day(p.expiryDate)})` : ''} × ${formatQty(p.qtyBase)}`).join('; ')}</span> : null}
             </span>
             <span className="tabular">{formatQty(l.qty)} {l.uomCode}</span>
-            {d.status === 'IN_TRANSIT' && canShip ? (
+            {d.status === 'IN_TRANSIT' && canShip && !d.inTrip ? (
               <Input aria-label={`Diterima ${l.product.code}${l.isBonus ? ' bonus' : ''}`} inputMode="decimal" className="h-10 w-24 text-right tabular" value={accepted[l.id] ?? String(Number(l.qty))} onChange={(e) => setAccepted({ ...accepted, [l.id]: e.target.value })} />
             ) : d.status !== 'DRAFT' && d.status !== 'IN_TRANSIT' ? (
               <span className="text-xs text-muted">diterima {formatQty(l.qtyAccepted)}{Number(l.qtyRejected) ? ` · ditolak ${formatQty(l.qtyRejected)}` : ''}</span>
@@ -103,13 +103,25 @@ function DeliveryDetail({ id, onMessage }: { id: string; onMessage: (m: string) 
         ))}
       </ul>
       {d.receiverName ? <p className="text-muted">Diterima oleh {d.receiverName}</p> : null}
-      {canShip && d.status === 'DRAFT' ? (
-        <div className="flex gap-2">
-          <Button disabled={act.isPending} onClick={() => void run('depart')}>Berangkat</Button>
-          <Button variant="ghost" disabled={act.isPending} onClick={() => void run('cancel')}>Batalkan</Button>
+      {d.status === 'DRAFT' && !d.pickedAt ? (
+        <p className="rounded-card bg-surface-2 px-3 py-2 text-muted">
+          {d.inPickList ? 'Sedang di-pick — selesaikan pick list-nya supaya siap muat.' : 'Belum di-pick. Barang harus dipindah ke STAGING dulu lewat pick list.'}{' '}
+          <Link href="/distribution/pick-lists" className="text-primary hover:underline">Pick list ›</Link>
+        </p>
+      ) : null}
+      {d.inTrip && (d.status === 'DRAFT' || d.status === 'IN_TRANSIT') ? (
+        <p className="rounded-card bg-surface-2 px-3 py-2 text-muted">
+          Surat jalan ini dibawa trip — berangkat dan konfirmasi dilakukan di <Link href="/distribution/trips" className="text-primary hover:underline">Trip pengiriman ›</Link>
+        </p>
+      ) : null}
+      {canShip && d.status === 'DRAFT' && !d.inTrip ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {d.pickedAt ? <Badge tone="success">Siap muat</Badge> : null}
+          <Button disabled={act.isPending || !d.pickedAt} onClick={() => void run('depart')}>Berangkat</Button>
+          {!d.inPickList ? <Button variant="ghost" disabled={act.isPending} onClick={() => void run('cancel')}>Batalkan</Button> : null}
         </div>
       ) : null}
-      {canShip && d.status === 'IN_TRANSIT' ? (
+      {canShip && d.status === 'IN_TRANSIT' && !d.inTrip ? (
         <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
           <Field label="Nama penerima" htmlFor={`${uid}-r`}><Input id={`${uid}-r`} value={receiver} onChange={(e) => setReceiver(e.target.value)} /></Field>
           <Button disabled={act.isPending || receiver.trim().length < 2} onClick={() => void run('confirm', { receiverName: receiver, lines: d.lines.map((l) => ({ deliveryLineId: l.id, qtyAccepted: accepted[l.id] ?? l.qty })) })}>

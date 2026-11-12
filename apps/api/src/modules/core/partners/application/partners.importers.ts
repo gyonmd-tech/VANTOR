@@ -144,7 +144,7 @@ export class PartnersImporter implements DataImporter, OnModuleInit {
           notes: dto.notes,
           isActive: dto.isActive,
           customer: dto.customer
-            ? { customerClass: dto.customer.customerClass, priceList: listCode ? { id: '', code: listCode, name: '' } : null, creditLimit: dto.customer.creditLimit, paymentTermDays: dto.customer.paymentTermDays, salesman: null }
+            ? { customerClass: dto.customer.customerClass, priceList: listCode ? { id: '', code: listCode, name: '' } : null, creditLimit: dto.customer.creditLimit, paymentTermDays: dto.customer.paymentTermDays, salesman: null, cod: dto.customer.cod ?? false }
             : null,
           supplier: dto.supplier,
         }, dto.customer ? salesmanName : null);

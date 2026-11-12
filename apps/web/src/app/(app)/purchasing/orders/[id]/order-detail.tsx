@@ -81,6 +81,11 @@ export function OrderDetail() {
           Cetak PO
         </Link>
         {open && canManage ? (
+          <Button variant="secondary" onClick={() => void run('pickup', { pickup: !o.pickupByFleet }, o.pickupByFleet ? 'PO diantar supplier (tidak dijemput).' : 'PO ditandai dijemput armada — Dispatcher bisa memasukkannya ke trip.')}>
+            {o.pickupByFleet ? 'Batal dijemput armada' : 'Dijemput armada'}
+          </Button>
+        ) : null}
+        {open && canManage ? (
           <Button
             variant="ghost"
             onClick={() => {
@@ -93,6 +98,7 @@ export function OrderDetail() {
         ) : null}
       </div>
       {o.status === 'PENDING_APPROVAL' ? <Notice>Menunggu approval. Penyetuju melihatnya di menu Approval.</Notice> : null}
+      {o.pickupByFleet && open ? <Notice>Dijemput armada sendiri — masuk daftar muatan balik di Trip pengiriman.</Notice> : null}
       {o.closeReason ? <Notice tone="danger">Ditutup: {o.closeReason}</Notice> : null}
 
       <Panel title="Barang" subtitle={`Tanggal ${day(o.orderDate)} · perkiraan datang ${day(o.expectedDate)}`}>
