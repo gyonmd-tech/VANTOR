@@ -124,8 +124,15 @@ describe('surat jalan → faktur (ADR-019)', () => {
     const bonus = so.lines.find((l) => l.isBonus)!;
     await post(gh, '/api/v1/sales/deliveries', { orderId: so.id, deliveryDate: today, lines: [{ orderLineId: main.id, qty: '13' }] }).expect(422);
     const d = await post(gh, '/api/v1/sales/deliveries', { orderId: so.id, deliveryDate: today, lines: [{ orderLineId: main.id, qty: '10' }, { orderLineId: bonus.id, qty: '1' }] }).expect(201);
+    // M6 (DST-R03): a delivery departs only after its pick list is done (rack → STAGING).
+    const early = await post(gh, `/api/v1/sales/deliveries/${d.body.id}/depart`).expect(422);
+    expect(early.body.code).toBe('SAL_DELIVERY_NOT_PICKED');
+    const pl = await post(gh, '/api/v1/distribution/pick-lists', { warehouseId: ids.wh, deliveryIds: [d.body.id] }).expect(201);
+    for (const l of pl.body.lines as { id: string }[]) await post(gh, `/api/v1/distribution/pick-lists/${pl.body.id}/lines/${l.id}/pick`).expect(200);
+    expect(await balance(ids.bat, ids.stg)).toEqual({ onHand: 132, reserved: 132 });
     const dep = await post(gh, `/api/v1/sales/deliveries/${d.body.id}/depart`).expect(200);
     expect(dep.body.status).toBe('IN_TRANSIT');
+    expect(await balance(ids.bat, ids.stg)).toEqual({ onHand: 0, reserved: 0 });
     expect(await balance(ids.bat, ids.a01)).toEqual({ onHand: 108, reserved: 24 });
     const conf = await post(gh, `/api/v1/sales/deliveries/${d.body.id}/confirm`, {
       receiverName: 'Pak Budi',

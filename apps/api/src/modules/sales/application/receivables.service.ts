@@ -182,11 +182,28 @@ export class ReceivablesService {
    * the salesman (CASH/GIRO → his Kas Salesman). Posted at once: Dr account / Cr AR.
    */
   record(actor: Actor, dto: CustomerReceiptInput & { method: ReceiptMethod; amount: string; allocations: { arItemId: string; amount: string }[] }, field: boolean): Promise<CustomerReceiptDto> {
-    return this.prisma.tx(async (tx) => {
+    return this.prisma.tx((tx) => this.recordTx(tx, actor, dto, field, null));
+  }
+
+  /**
+   * M6 (ADR-024): `driver` = collected by a driver during a trip — cash to his Kas Sopir account,
+   * a giro straight to Giro Diterima. Runs inside the caller's transaction.
+   */
+  async recordTx(
+    tx: Tx,
+    actor: Actor,
+    dto: { customerId: string; method: ReceiptMethod; amount: string; receiptDate: string; allocations: { arItemId: string; amount: string }[]; cashAccountId?: string | null; reference?: string | null; giroNo?: string | null; giroBank?: string | null; giroDueDate?: string | null; notes?: string | null },
+    field: boolean,
+    driver: { employeeId: string; name: string; cashAccountId: string } | null,
+  ): Promise<CustomerReceiptDto> {
+    {
       const c = await this.scope.customer(tx, actor, dto.customerId);
       await this.scope.accounting.assertPeriodOpen(tx, actor.companyId, dto.receiptDate);
       let account;
-      if (field) {
+      if (driver) {
+        if (dto.method === 'TRANSFER') throw new DomainError('SAL_FIELD_METHOD', 'Transfer dicatat oleh kantor, bukan sopir');
+        account = dto.method === 'GIRO' ? await this.scope.accounting.giroAccount(tx, actor.companyId) : await this.scope.accounting.cashAccount(tx, actor.companyId, driver.cashAccountId);
+      } else if (field) {
         if (dto.method === 'TRANSFER') throw new DomainError('SAL_FIELD_METHOD', 'Transfer dicatat oleh kantor, bukan salesman');
         if (c.salesmanId !== actor.userId) throw new DomainError('SAL_CUSTOMER_FORBIDDEN', `${c.code} bukan pelanggan Anda`);
         const ho = (await this.scope.org.branchIdsByCode(tx, actor.companyId)).get('HO') ?? actor.branchIds[0]!;
@@ -221,7 +238,7 @@ export class ReceivablesService {
           sourceType: 'CUSTOMER_RECEIPT',
           sourceId: id,
           sourceNo: docNo,
-          description: `Pelunasan ${docNo} — ${c.name}${field ? ` (ditagih ${actor.fullName})` : ''}`,
+          description: `Pelunasan ${docNo} — ${c.name}${driver ? ` (ditagih sopir ${driver.name})` : field ? ` (ditagih ${actor.fullName})` : ''}`,
           lines: [
             { accountId: account.accountId, branchId: account.branchId, debit: Money.of(dto.amount).round().toString(), credit: '0.00', memo: dto.method === 'GIRO' ? `Giro ${dto.giroNo}` : (dto.reference ?? null) },
             { key: 'AR', branchId: account.branchId, partnerId: c.id, debit: '0.00', credit: Money.of(dto.amount).round().toString() },
@@ -236,7 +253,8 @@ export class ReceivablesService {
           docNo,
           customerId: c.id,
           method: dto.method,
-          collectorId: field ? actor.userId : null,
+          collectorId: field && !driver ? actor.userId : null,
+          collectorEmployeeId: driver?.employeeId ?? null,
           cashAccountId: account.id,
           receiptDate: toDate(dto.receiptDate),
           amount: Money.of(dto.amount).round().toString(),
@@ -250,9 +268,9 @@ export class ReceivablesService {
           allocations: { create: allocs.map((a) => ({ id: uuidv7(), arItemId: a.arItemId, amount: a.amount })) },
         },
       });
-      await this.audit.record(tx, actor, { action: 'CREATE', entity: 'sales.receipt', entityId: id, after: { docNo, amount: dto.amount, method: dto.method, field } });
+      await this.audit.record(tx, actor, { action: 'CREATE', entity: 'sales.receipt', entityId: id, after: { docNo, amount: dto.amount, method: dto.method, field, driver: driver?.employeeId ?? null } });
       return this.loadReceipt(tx, actor, id);
-    });
+    }
   }
 
   /** A giro in the Giro Diterima account is cleared into a bank account (ADR-020 §4). */

@@ -165,6 +165,13 @@ export class PurchasingController {
     return this.orders.cancel(a, oid, dto.version);
   }
 
+  @Post('orders/:id/pickup')
+  @HttpCode(200)
+  @RequirePermission(P.purchaseOrder.manage)
+  setPickup(@CurrentActor() a: Actor, @Param('id', id) oid: string, @Body({ schema: z.object({ pickup: z.boolean() }) }) dto: { pickup: boolean }) {
+    return this.orders.setPickup(a, oid, dto.pickup);
+  }
+
   // ── Receipts ─────────────────────────────────────────────────────────────
   @Get('receipts')
   @RequirePermission(P.purchaseOrder.view)

@@ -153,10 +153,16 @@ describe('biaya & tutup trip (DST-R10, DST-R11)', () => {
   });
 
   it('selisih wajib alasan; kurang → piutang karyawan, lebih → pendapatan lain', () => {
-    expect(settle(pos, '590134.40', null)).toEqual({ difference: '0.00', shortage: '0.00', excess: '0.00' });
+    expect(settle(pos, '590134.40', null)).toEqual({ difference: '0.00', shortage: '0.00', excess: '0.00', reimburse: '0.00' });
     expect(code(() => settle(pos, '580000', null))).toBe('DST_SETTLE_REASON_REQUIRED');
-    expect(settle(pos, '580134.40', 'Uang kembalian kurang')).toEqual({ difference: '-10000.00', shortage: '10000.00', excess: '0.00' });
-    expect(settle(pos, '591000', 'Pembulatan pelanggan')).toEqual({ difference: '865.60', shortage: '0.00', excess: '865.60' });
+    expect(settle(pos, '580134.40', 'Uang kembalian kurang')).toEqual({ difference: '-10000.00', shortage: '10000.00', excess: '0.00', reimburse: '0.00' });
+    expect(settle(pos, '591000', 'Pembulatan pelanggan')).toEqual({ difference: '865.60', shortage: '0.00', excess: '865.60', reimburse: '0.00' });
+  });
+
+  it('biaya sah melebihi uang jalan + tagihan: tidak ada setoran, kantor mengganti sopir', () => {
+    const over = cashPosition({ cashAdvance: '100000', expenses: [{ amount: '130000', status: 'APPROVED' }], collections: [] });
+    expect(over.expectedDeposit).toBe('-30000.00');
+    expect(settle(over, '0', null)).toEqual({ difference: '0.00', shortage: '0.00', excess: '0.00', reimburse: '30000.00' });
   });
 
   it('biaya yang masih menunggu approval menahan penutupan', () => {

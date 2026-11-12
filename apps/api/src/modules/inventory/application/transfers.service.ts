@@ -90,7 +90,12 @@ export class TransfersService {
 
   /** SHIPPED: FEFO out of the origin into the destination's TRANSIT (stock "in transit"). */
   ship(actor: Actor, id: string, dto: VersionNoteDto): Promise<TransferDto> {
-    return this.act(actor, id, dto.version, 'ship', 'from', async (tx, t, from, to) => {
+    return this.prisma.tx((tx) => this.shipTx(tx, actor, id, dto.version));
+  }
+
+  /** Same as `ship`, inside the caller's transaction (M6: a trip departs with its transfers). */
+  shipTx(tx: Tx, actor: Actor, id: string, version: number | null): Promise<TransferDto> {
+    return this.actTx(tx, actor, id, version, 'ship', 'from', async (tx, t, from, to) => {
       const lines = t.lines.filter((l) => l.qtyApproved && Quantity.of(l.qtyApproved.toString()).isPositive());
       const items = lines.map((l) => ({ productId: l.productId, qtyBase: Quantity.of(l.qtyApproved!.toString()).toBase(l.factor.toString()).toString() }));
       const picks = await this.engine.allocate(tx, actor, { warehouseId: from.id, items, today: jakartaToday() });
@@ -271,7 +276,19 @@ export class TransfersService {
     side: 'from' | 'to' | 'either',
     apply: (tx: Tx, t: TransferRow, from: WarehouseInfo, to: WarehouseInfo) => Promise<Prisma.StockTransferUpdateInput>,
   ): Promise<TransferDto> {
-    return this.prisma.tx(async (tx) => {
+    return this.prisma.tx((tx) => this.actTx(tx, actor, id, version, action, side, apply));
+  }
+
+  private async actTx(
+    tx: Tx,
+    actor: Actor,
+    id: string,
+    version: number | null,
+    action: TransferAction,
+    side: 'from' | 'to' | 'either',
+    apply: (tx: Tx, t: TransferRow, from: WarehouseInfo, to: WarehouseInfo) => Promise<Prisma.StockTransferUpdateInput>,
+  ): Promise<TransferDto> {
+    {
       const locked = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM inventory.stock_transfers WHERE id = ${id}::uuid AND company_id = ${actor.companyId}::uuid FOR UPDATE`;
       if (locked.length === 0) throw new DomainError('INV_TRANSFER_NOT_FOUND', 'Transfer tidak ditemukan');
@@ -282,14 +299,14 @@ export class TransfersService {
       const allowed =
         side === 'from' ? canAccessBranch(actor, from.branchId) : side === 'to' ? canAccessBranch(actor, to.branchId) : canAccessBranch(actor, from.branchId) || canAccessBranch(actor, to.branchId);
       if (!allowed) throw new DomainError('INV_TRANSFER_FORBIDDEN', `Anda tidak punya akses ke gudang ${side === 'to' ? to.code : from.code}`);
-      if (t.version !== version) throw new DomainError('INV_TRANSFER_VERSION_CONFLICT', 'Transfer sudah diubah orang lain. Muat ulang halaman.');
+      if (version !== null && t.version !== version) throw new DomainError('INV_TRANSFER_VERSION_CONFLICT', 'Transfer sudah diubah orang lain. Muat ulang halaman.');
       assertTransferAction(t.status as TransferStatus, action);
 
       const data = await apply(tx, t, from, to);
       await tx.stockTransfer.update({ where: { id }, data: { ...data, version: { increment: 1 } } });
       await this.audit.record(tx, actor, { action: action.toUpperCase(), entity: 'inventory.stock_transfer', entityId: id, before: { status: t.status }, after: { docNo: t.docNo, status: data.status } });
       return this.load(tx, actor, id);
-    });
+    }
   }
 
   private async load(db: Tx | PrismaService, actor: Actor, id: string): Promise<TransferDto> {

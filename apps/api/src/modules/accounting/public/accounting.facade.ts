@@ -36,6 +36,11 @@ export class AccountingFacade {
     return c;
   }
 
+  /** Active office cash & bank accounts (M6: where a trip advance comes from / a deposit goes to). */
+  async officeCashAccounts(db: Db, companyId: string): Promise<{ id: string; code: string; name: string; kind: string }[]> {
+    return db.cashAccount.findMany({ where: { companyId, isActive: true, kind: { in: ['CASH', 'BANK'] } }, select: { id: true, code: true, name: true, kind: true }, orderBy: { code: 'asc' } });
+  }
+
   /** The system account for received giros not cleared yet (1-1250). */
   async giroAccount(db: Db, companyId: string): Promise<CashAccountRef> {
     const c = await db.cashAccount.findFirst({ where: { companyId, kind: 'GIRO' } });

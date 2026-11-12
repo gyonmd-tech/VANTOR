@@ -150,6 +150,7 @@ export class OrdersService {
     const policy = await this.scope.salesPolicy(db, actor.companyId);
     const reasons = approvalReasons({
       creditLimit: c.creditLimit,
+      cod: c.cod,
       termDays: c.paymentTermDays,
       exposure: cr.exposure,
       orderTotal,

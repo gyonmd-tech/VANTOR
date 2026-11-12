@@ -171,19 +171,27 @@ export function cashPosition(input: { cashAdvance: string; expenses: { amount: s
   };
 }
 
-/** Closing a trip: every expense decided, a difference needs a reason. Returns actual − expected. */
-export function settle(pos: CashPosition, actualDeposit: string, reason: string | null): { difference: string; shortage: string; excess: string } {
+/**
+ * Closing a trip: every expense decided, a difference needs a reason. `difference` = actual − what was
+ * due. When the approved expenses exceed the advance + cash collected, nothing is due and the office
+ * reimburses the driver (`reimburse`).
+ */
+export function settle(pos: CashPosition, actualDeposit: string, reason: string | null): { difference: string; shortage: string; excess: string; reimburse: string } {
   if (Money.of(pos.expensePending).greaterThan(0)) throw new DomainError('DST_EXPENSE_PENDING', 'Masih ada biaya yang menunggu approval Manajer Operasional');
   const actual = Money.of(actualDeposit).round();
   if (actual.isNegative()) throw new DomainError('DST_DEPOSIT_INVALID', 'Setoran tidak boleh minus');
-  const diff = actual.minus(pos.expectedDeposit);
+  const expected = Money.of(pos.expectedDeposit);
+  const due = expected.isNegative() ? Money.zero() : expected;
+  const diff = actual.minus(due);
+  const abs = diff.isNegative() ? Money.zero().minus(diff) : diff;
   if (!diff.isZero() && (!reason || reason.trim().length < 3)) {
-    throw new DomainError('DST_SETTLE_REASON_REQUIRED', `Setoran ${diff.isNegative() ? 'kurang' : 'lebih'} ${Money.of(diff.isNegative() ? Money.zero().minus(diff).toString() : diff.toString()).format()} — tulis alasannya`);
+    throw new DomainError('DST_SETTLE_REASON_REQUIRED', `Setoran ${diff.isNegative() ? 'kurang' : 'lebih'} ${abs.format()} — tulis alasannya`);
   }
   return {
     difference: diff.toString(),
-    shortage: diff.isNegative() ? Money.zero().minus(diff).toString() : '0.00',
+    shortage: diff.isNegative() ? abs.toString() : '0.00',
     excess: diff.greaterThan(0) ? diff.toString() : '0.00',
+    reimburse: expected.isNegative() ? Money.zero().minus(expected).toString() : '0.00',
   };
 }
 

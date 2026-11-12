@@ -239,6 +239,8 @@ export type OrderDto = {
   vatRate: string;
   pricesIncludeVat: boolean;
   isPkp: boolean;
+  /** M6: collected by our own truck (a trip stop). */
+  pickupByFleet: boolean;
   subtotal: string;
   vatAmount: string;
   total: string;

@@ -162,6 +162,10 @@ export type DeliveryDto = {
   receiverName: string | null;
   notes: string | null;
   invoice: { id: string; docNo: string } | null;
+  /** M6: ready to load (pick list done), on an active pick list, planned on a trip. */
+  pickedAt: string | null;
+  inPickList: boolean;
+  inTrip: boolean;
   createdBy: string;
   createdAt: string;
   lines: { id: string; lineNo: number; product: Ref & { baseUom: string }; uomCode: string; qty: string; qtyAccepted: string; qtyRejected: string; isBonus: boolean; picks: { location: string; batchNo: string | null; expiryDate: string | null; qtyBase: string }[] }[];
