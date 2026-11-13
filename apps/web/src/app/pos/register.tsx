@@ -11,7 +11,7 @@ import { posApi, posKeys, setDevice, useCatalog, useDevice, usePosContext, type 
 import { DenominationCounter, countTotal } from '@/features/pos/count';
 import { CashDialog, CustomerDialog, PayDialog, PinDialog, ReturnDialog, SearchDialog } from '@/features/pos/dialogs';
 import { Receipt } from '@/features/pos/receipt';
-import { signOut, start, useOffline } from '@/features/pos/offline/engine';
+import { signOut, start, useOffline, wipe } from '@/features/pos/offline/engine';
 import { registerPosWorker } from '@/features/pos/offline/sw';
 import { OfflineRegister, SyncStatus } from './offline-register';
 import { SessionSummary } from '@/features/pos/session-summary';
@@ -170,11 +170,24 @@ function Gate({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
             </p>
           </div>
           <SyncStatus off={off} />
+          <Button
+            variant="ghost"
+            disabled={off.queue.length > 0}
+            title={off.queue.length > 0 ? 'Tunggu semua transaksi offline terkirim dulu' : undefined}
+            onClick={() => {
+              // Leaves this terminal on this device only (the terminal stays usable elsewhere with a new code).
+              if (!window.confirm(`Lepas perangkat ini dari ${ctx.terminal.code} dan aktifkan dengan terminal lain? Anda perlu kode aktivasi baru dari Kepala Toko.`)) return;
+              void wipe().then(() => setDevice(null));
+            }}
+          >
+            Ganti terminal
+          </Button>
           <Button variant="ghost" onClick={() => router.push('/dashboard')}>
             Keluar kasir
           </Button>
         </header>
         {e ? <Alert>{e}</Alert> : null}
+        {e === 'Hari ini sudah ditutup di terminal ini' ? <Notice tone="danger">Terminal ini sudah dipakai dan ditutup hari ini. Pakai terminal lain: klik Ganti terminal, lalu masukkan kode terminal & kode aktivasi baru dari Kepala Toko (Toko › Terminal kasir).</Notice> : null}
         {z ? <ZPanel z={z} /> : null}
         {!ctx.day ? (
           <section className="space-y-3 rounded-panel bg-surface p-5">
