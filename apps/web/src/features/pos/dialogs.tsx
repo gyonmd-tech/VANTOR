@@ -507,7 +507,7 @@ export function ReturnDialog({
 }
 
 // ── Cash drop / petty cash / float ──
-async function compress(file: File): Promise<string> {
+export async function compress(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((ok, no) => {

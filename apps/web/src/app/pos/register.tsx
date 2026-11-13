@@ -11,6 +11,8 @@ import { posApi, posKeys, setDevice, useCatalog, useDevice, usePosContext, type 
 import { DenominationCounter, countTotal } from '@/features/pos/count';
 import { CashDialog, CustomerDialog, PayDialog, PinDialog, ReturnDialog, SearchDialog } from '@/features/pos/dialogs';
 import { Receipt } from '@/features/pos/receipt';
+import { signOut, start, useOffline } from '@/features/pos/offline/engine';
+import { OfflineRegister, SyncStatus } from './offline-register';
 import { SessionSummary } from '@/features/pos/session-summary';
 import { api, ApiError } from '@/lib/api';
 import { formatQty, formatRupiah } from '@/lib/format';
@@ -28,7 +30,31 @@ type PinAsk = { kind: OverrideKind; value: string; cb: (token: string) => void }
 export function Register() {
   const device = useDevice();
   const ctx = usePosContext(device);
+  const off = useOffline();
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (device) void start(device);
+  }, [device]);
   if (!device) return <Activate />;
+  // M7b (ADR-025/028): without internet, without a valid login, with events still waiting, or once a
+  // cashier signed in with their PIN, the register runs on the offline pack.
+  const netDown = !!ctx.error && !(ctx.error instanceof ApiError);
+  const unauth = ctx.error instanceof ApiError && ctx.error.status === 401;
+  const offline = off.ready && !!off.pack && (off.queue.length > 0 || !off.online || netDown || unauth || !!off.signedIn);
+  if (offline)
+    return (
+      <OfflineRegister
+        device={device}
+        onOnline={
+          off.online && off.queue.length === 0 && !unauth
+            ? () => {
+                signOut();
+                void qc.invalidateQueries({ queryKey: posKeys.all });
+              }
+            : null
+        }
+      />
+    );
   if (ctx.isLoading) return <p className="p-6 text-sm text-muted">Menghubungkan terminal…</p>;
   if (ctx.error) {
     const forbidden = ctx.error instanceof ApiError && ctx.error.status === 403;
@@ -108,6 +134,7 @@ function Activate() {
 // ── Day & session gate ──
 function Gate({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
   const qc = useQueryClient();
+  const off = useOffline();
   const router = useRouter();
   const [count, setCount] = useState<DenominationCount>({});
   const [e, setE] = useState<string | null>(null);
@@ -136,6 +163,7 @@ function Gate({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
               {ctx.store.name} · <span className="font-mono">{ctx.terminal.code}</span> · {ctx.cashier.fullName}
             </p>
           </div>
+          <SyncStatus off={off} />
           <Button variant="ghost" onClick={() => router.push('/dashboard')}>
             Keluar kasir
           </Button>
@@ -192,6 +220,7 @@ function Gate({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
 // ── The register ──
 function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
   const qc = useQueryClient();
+  const off = useOffline();
   const router = useRouter();
   const catalog = useCatalog(device);
   const [lines, setLines] = useState<Line[]>([]);
@@ -337,6 +366,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
               {ctx.cashier.fullName} · {ctx.store.name} · {s.totals.sales} struk · {formatRupiah(s.totals.salesTotal)}
             </p>
           </div>
+          <SyncStatus off={off} />
           <Button variant="ghost" size="sm" onClick={() => setDialog('return')}>
             Retur
           </Button>

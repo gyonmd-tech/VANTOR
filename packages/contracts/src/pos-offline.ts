@@ -83,6 +83,8 @@ const positiveQty = qtyString.refine((v) => Number(v) > 0, 'Harus lebih dari 0')
 const lineIn = z.object({ productId: uuid, uomCode: z.string().trim().min(1).max(8), qty: positiveQty, discPct: moneyString });
 /** The register's own figures for a line (kept as-is when they differ from the server, POS-R17). */
 const pricedIn = lineIn.extend({
+  /** The line id the register gave it (offline returns refer to it before any sync). */
+  id: uuid,
   listPrice: moneyString,
   promoPct: moneyString,
   netPrice: z.string().regex(/^-?\d+(\.\d+)?$/),

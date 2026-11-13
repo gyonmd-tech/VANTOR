@@ -57,7 +57,7 @@ function basket(lines: { productId: string; uomCode: string; qty: string; discPc
   const products = new Map(pack.products.map((p) => [p.id, p]));
   const priced = priceLines(lines, { product: (id) => products.get(id), price: (p, u) => pack.snapshot.prices[`${p}|${u}`] ?? null, promos: pack.snapshot.promos });
   const total = receiptTotals(priced.map((l) => l.amount), pack.tax).total;
-  return { lines, priced: priced.map((l) => ({ productId: l.productId, uomCode: l.uomCode, qty: l.qty, discPct: l.discPct, listPrice: l.listPrice, promoPct: l.promoPct, netPrice: l.netPrice, amount: l.amount, isBonus: l.isBonus, promotionId: l.promotionId })), total };
+  return { lines, priced: priced.map((l) => ({ id: uuidv7(), productId: l.productId, uomCode: l.uomCode, qty: l.qty, discPct: l.discPct, listPrice: l.listPrice, promoPct: l.promoPct, netPrice: l.netPrice, amount: l.amount, isBonus: l.isBonus, promotionId: l.promotionId })), total };
 }
 /** Ledger − sub-ledger gap of the POS checklist items (the shared test DB keeps older runs: compare deltas). */
 async function gaps() {
@@ -182,6 +182,8 @@ describe('sync (POS-R17–R22)', () => {
     // 8 % off the 20.000 coffee (store head PIN).
     expect(disc.priced[0]!.amount).toBe('18400.00');
     state.sale1Line = sales[0]!.lines[0]!.id;
+    // The register's line ids are kept, so an offline return can name the line before any sync.
+    expect(state.sale1Line).toBe(cash.priced[0]!.id);
     const o = await prisma.posOverride.findFirstOrThrow({ where: { terminalId: ids.terminal, kind: 'DISCOUNT' } });
     expect(o).toMatchObject({ approverId: head.id, offline: true, cashierId: kasir.id });
     expect(o.usedAt).not.toBeNull();

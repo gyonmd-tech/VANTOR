@@ -27,7 +27,7 @@ export type SalePayIn = { method: PaymentMethod; providerId: string | null; refe
 export type SaleIn = { clientId: string; customerId: string | null; lines: SaleLineIn[]; payments: SalePayIn[]; credit: boolean; creditOverrideToken: string | null; expectedTotal: string; occurredAt?: string };
 type Priced = PricedLineDto & { factor: string; promotionId: string | null; overrideToken: string | null };
 /** The register's own figures of a line (M7b, kept when they differ from the server, POS-R17). */
-export type TerminalLine = { productId: string; uomCode: string; qty: string; discPct: string; listPrice: string; promoPct: string; netPrice: string; amount: string; isBonus: boolean; promotionId: string | null };
+export type TerminalLine = { id: string; productId: string; uomCode: string; qty: string; discPct: string; listPrice: string; promoPct: string; netPrice: string; amount: string; isBonus: boolean; promotionId: string | null };
 /**
  * M7b: a receipt made offline (ADR-028 §5). Priced with the pack's snapshot; when the register's total
  * differs, its own lines are kept and the difference is reported (`onPriceDiff`), never refused.
@@ -212,7 +212,8 @@ export class PosSalesService {
         costAmount: Money.zero().minus(posted.value).round().toString(),
         lines: {
           create: lines.map((l, i) => ({
-            id: uuidv7(),
+            // Offline: the register's own line ids (same order as its priced lines).
+            id: off?.priced[i]?.id ?? uuidv7(),
             lineNo: i + 1,
             productId: l.productId,
             uomCode: l.uomCode,
