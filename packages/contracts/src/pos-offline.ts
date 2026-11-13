@@ -188,3 +188,10 @@ export const syncIssueQuerySchema = z.object({
 });
 export const syncIssueResolveSchema = z.object({ note: z.string().trim().min(3, 'Tulis catatan penyelesaian').max(300) });
 export type SyncIssueResolveInput = z.input<typeof syncIssueResolveSchema>;
+
+/** Offline receipt number from a terminal block: `TK-BKS-K1-000501` (ADR-025 §4). */
+export const rangeDocNo = (prefix: string, n: number) => `${prefix}-${String(n).padStart(6, '0')}`;
+export function parseRangeDocNo(docNo: string): { prefix: string; n: number } | null {
+  const m = /^(.+)-(\d{6})$/.exec(docNo);
+  return m ? { prefix: m[1]!, n: Number(m[2]) } : null;
+}

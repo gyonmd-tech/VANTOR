@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Put, Query, Req, StreamableFile } from '@nestjs/common';
 import { z } from 'zod';
 import {
   P,
@@ -17,17 +17,23 @@ import {
   settlementInputSchema,
   settlementQuerySchema,
   storeDepositSchema,
+  syncBatchSchema,
+  syncIssueQuerySchema,
+  syncIssueResolveSchema,
   terminalActivateSchema,
   terminalInputSchema,
   type SaleListQuery,
 } from '@vantor/contracts';
-import { CurrentActor, RequirePermission, type Actor } from '../../../platform/auth/actor.js';
+import { CurrentActor, Public, RequirePermission, type Actor, type RequestWithActor } from '../../../platform/auth/actor.js';
 import { TerminalsService } from '../application/terminals.service.js';
 import { SessionsService } from '../application/sessions.service.js';
 import { PosSalesService } from '../application/sales.service.js';
 import { PosReturnsService } from '../application/returns.service.js';
 import { PosMoneyService } from '../application/money.service.js';
 import { PosReportsService } from '../application/reports.service.js';
+import { PosOfflineService } from '../application/offline.service.js';
+import { PosSyncService } from '../application/sync.service.js';
+import { PosIssuesService } from '../application/issues.service.js';
 
 const id = { schema: z.uuid('ID tidak valid') };
 type Out<T extends z.ZodType> = z.output<T>;
@@ -45,7 +51,27 @@ export class PosController {
     private readonly sessions: SessionsService,
     private readonly sales: PosSalesService,
     private readonly returns: PosReturnsService,
+    private readonly offline: PosOfflineService,
+    private readonly syncer: PosSyncService,
   ) {}
+
+  /**
+   * M7b (ADR-028): the device token alone authenticates these two — the register may have restarted
+   * offline with no cookie session, and offline events carry each person's own signature instead.
+   */
+  @Get('offline-pack')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  offlinePack(@Req() req: RequestWithActor, @Query({ schema: z.object({ queued: z.coerce.number().int().min(0).max(100_000).default(0) }) }) q: { queued: number }, @Headers(T) t?: string, @Headers(D) d?: string) {
+    return this.offline.pack(t, d, q.queued, String(req.id ?? ''));
+  }
+
+  @Post('sync')
+  @Public()
+  @HttpCode(200)
+  sync(@Req() req: RequestWithActor, @Body({ schema: syncBatchSchema }) dto: Out<typeof syncBatchSchema>, @Headers(T) t?: string, @Headers(D) d?: string) {
+    return this.syncer.sync(t, d, dto, { requestId: String(req.id ?? ''), ip: req.ip ?? null });
+  }
 
   @Post('activate')
   @HttpCode(200)
@@ -176,7 +202,22 @@ export class StoreController {
     private readonly returns: PosReturnsService,
     private readonly money: PosMoneyService,
     private readonly reports: PosReportsService,
+    private readonly issues: PosIssuesService,
   ) {}
+
+  // ── Perlu dicek (M7b, POS-R18) ──
+  @Get('sync-issues')
+  @RequirePermission(P.posReport.view)
+  listIssues(@CurrentActor() a: Actor, @Query({ schema: syncIssueQuerySchema }) q: Out<typeof syncIssueQuerySchema>) {
+    return this.issues.list(a, q);
+  }
+
+  @Post('sync-issues/:id/resolve')
+  @HttpCode(204)
+  @RequirePermission(P.posCash.manage)
+  resolveIssue(@CurrentActor() a: Actor, @Param('id', id) iid: string, @Body({ schema: syncIssueResolveSchema }) dto: Out<typeof syncIssueResolveSchema>) {
+    return this.issues.resolve(a, iid, dto.note);
+  }
 
   @Get('stores')
   @RequirePermission(P.posReport.view)
