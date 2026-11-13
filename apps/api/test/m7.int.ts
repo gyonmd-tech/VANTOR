@@ -56,10 +56,12 @@ async function gaps() {
     SELECT SUM(l.debit - l.credit)::text AS v FROM accounting.journal_lines l JOIN accounting.account_mappings m ON m.account_id = l.account_id AND m.company_id = l.company_id
     WHERE l.company_id = ${seeded.companyId}::uuid AND m.key = ${key}`)[0]?.v ?? 0);
   const asOf = '2099-12-31';
+  // `+ 0` folds -0 into 0 (toEqual tells them apart; a fresh CI database gives -0 here).
+  const r = (n: number) => Math.round(n) + 0;
   return {
-    drawer: Math.round((await all('DRAWER_CASH')) - Number(await pos.openFloats(prisma, seeded.companyId, asOf))),
-    card: Math.round((await all('CARD_RECEIVABLE')) - Number(await pos.cardOutstanding(prisma, seeded.companyId, asOf))),
-    voucher: Math.round(-(await all('VOUCHER_LIABILITY')) - Number(await pos.voucherOutstanding(prisma, seeded.companyId, asOf))),
+    drawer: r((await all('DRAWER_CASH')) - Number(await pos.openFloats(prisma, seeded.companyId, asOf))),
+    card: r((await all('CARD_RECEIVABLE')) - Number(await pos.cardOutstanding(prisma, seeded.companyId, asOf))),
+    voucher: r(-(await all('VOUCHER_LIABILITY')) - Number(await pos.voucherOutstanding(prisma, seeded.companyId, asOf))),
   };
 }
 let gapsBefore: Awaited<ReturnType<typeof gaps>>;
