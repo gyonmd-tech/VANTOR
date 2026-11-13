@@ -4,15 +4,37 @@
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@vantor/api", "start"],
+      "runtimeArgs": [
+        "--filter",
+        "@vantor/api",
+        "start"
+      ],
       "port": 4000,
       "url": "http://localhost:4000"
     },
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@vantor/web", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@vantor/web",
+        "dev"
+      ],
       "port": 3000
+    },
+    {
+      "name": "web-prod",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@vantor/web",
+        "exec",
+        "next",
+        "start",
+        "--port",
+        "3100"
+      ],
+      "port": 3100
     }
   ]
 }
