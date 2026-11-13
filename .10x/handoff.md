@@ -1,3 +1,13 @@
+# Handoff → pemilik (M7a siap rilis v0.8.0) / SDE berikutnya (M7b offline)
+
+Status: M7a selesai di `feat/m7a-pos` — review `.10x/reviews/2026-11-13-m7a-review.md`, keputusan `decisions/{sde,dba,security}/m7-pos.md`, CHANGELOG 0.8.0. Menunggu persetujuan merge + tag v0.8.0 + push.
+
+M7b (v0.8.1, offline penuh, ADR-025): katalog & harga di IndexedDB per terminal, antrean tulisan dengan `clientId` (server sudah idempoten), nomor struk offline per terminal, sinkron + konflik, service worker untuk `/pos`. M7c (v0.8.2): lapisan driver perangkat (ADR-027) + simulator, ESC/POS, laci, display pelanggan, kontrol tambahan.
+
+Catatan demo: `uv run seed-pos` hanya mengisi hari ini; `infra/demo/README.md` untuk Docker Compose (perlu diuji di mesin ber-Docker, TD-35).
+
+---
+
 # Handoff → SDE (M7a POS Kasir online)
 
 Spec: `.10x/specs/2026-11-12-m7-pos-design.md` · ADR-025 (offline-first; M7a sudah memakai `clientId` di semua tulisan), ADR-026 (perantara & jurnal ringkas sesi), ADR-027 (driver perangkat) · rencana: `decisions/engineering-manager/m7-pos.md` (M7a 11 tugas). Branch: `feat/m7a-pos`.

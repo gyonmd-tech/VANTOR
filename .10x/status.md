@@ -1,7 +1,7 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7 POS Kasir — spec & ADR ditulis, menunggu review pemilik (M6 dirilis v0.7.0)
-**Terakhir diupdate:** 2026-11-12
+**Fase saat ini:** M7a POS Kasir online — implementasi & verifikasi selesai di `feat/m7a-pos`, menunggu persetujuan merge & tag v0.8.0
+**Terakhir diupdate:** 2026-11-13
 
 ## Lingkungan
 - Node 26.13 LTS (CI juga 26), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
@@ -126,5 +126,12 @@
 - [x] Q8 **B** tiga rilis: M7a v0.8.0, M7b v0.8.1, M7c v0.8.2
 - [x] Desain 3 bagian disetujui → spec `.10x/specs/2026-11-12-m7-pos-design.md`, ADR-025/026/027, keputusan PM/architect/staff/EM/senior
 - [x] Perbaikan kecil: sinkron izin saat startup timeout 60 dtk (API gagal start di mesin sibuk)
-- [ ] Review spec oleh pemilik
-- [ ] M7a tugas 1–11 → v0.8.0
+- [x] Review spec oleh pemilik ("Setuju, kerjakan")
+
+## M7a POS Kasir online (2026-11-13)
+- [x] Schema `pos` + kontrak + aturan domain + API register & toko + kaitan akuntansi/penjualan/stok
+- [x] Web: `/pos`, menu Toko, PIN di profil, strip dashboard, tutup paksa sesi
+- [x] `uv run seed-pos` (hari ini) + demo Docker Compose `infra/demo/` (belum dijalankan: Docker tidak terpasang)
+- [x] Verifikasi: review `.10x/reviews/2026-11-13-m7a-review.md`
+- [ ] Merge ke main + tag v0.8.0 (menunggu persetujuan)
+- [ ] M7b offline penuh → v0.8.1 · M7c perangkat & kontrol → v0.8.2

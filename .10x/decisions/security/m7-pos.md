@@ -1,0 +1,12 @@
+# Security — M7a POS Kasir (2026-11-13)
+- **Terminal terikat perangkat (ADR-025 §3):** kode aktivasi 8 karakter acak, disimpan argon2, sekali pakai, kedaluwarsa 24 jam; aktivasi menghasilkan token perangkat 32 byte yang disimpan sebagai sha256. Setiap rute register butuh `x-pos-terminal` + `x-pos-device` yang cocok, terminal aktif, dan akses cabang kasir. Cabut terminal = token mati seketika.
+- **PIN Kepala Toko:** 6 digit, argon2 di `core.user_profiles.pin_hash`; menyetel PIN wajib password akun dan izin `pos.override.approve`; 5 salah → kunci 15 menit (diaudit). PIN memberi **token override** sekali pakai (sha256 di `pos.overrides`, 3 menit) terikat jenis, terminal, dan kasir; dipakai sekali di transaksi yang sama (diskon di atas batas kasir, retur ≥ Rp 100.000, cash drop, kas kecil, lewat limit kredit). Penyetuju harus punya akses cabang toko.
+- **Harga dari server:** register mengirim produk/qty/diskon; harga, promo, PPN, total dihitung server; `expectedTotal` berbeda → 409 (layar memuat ulang). Diskon dibatasi `maxDiscountCashier` / `maxDiscountHead`.
+- **Pembayaran:** non-tunai tidak boleh melebihi total, kembalian hanya dari tunai, bon hanya pelanggan grosir dengan cek eksposur + tunggakan; voucher dikunci `FOR UPDATE` dan dicek saldo/kedaluwarsa.
+- **Retur:** jendela hari, qty ≤ terjual − sudah diretur, metode refund dibatasi metode asal; tanpa struk hanya voucher/tunai dengan PIN.
+- **Uang:** setiap selisih laci tercatat dan di atas batas wajib catatan + verifikasi Kepala Toko; tutup paksa wajib alasan dan selalu perlu verifikasi; sesi terbuka memblokir tutup periode.
+- **Lampiran kas kecil:** data URL gambar dicek ukuran & magic bytes, disajikan lewat endpoint ber-izin (`nosniff`, `private`).
+- **Akun kasir:** peran Kasir hanya `pos.sale.create`, `pos.session.manage`, `core.partner.view`; diarahkan ke `/pos` setelah masuk (parameter `next` tetap relatif).
+- **Audit:** aktivasi/cabut terminal, buka/tutup hari & sesi, tutup paksa, verifikasi, override (jenis, nilai, penyetuju), PIN salah/terkunci, struk, retur, uang laci, setoran, pencairan.
+- Kredensial demo kasir (`kasir.bks/cbt/tmb`) hanya lewat `SEED_DEMO_PASSWORD`; `seed-pos` memakai PIN acak per run yang tidak disimpan.
+- Sisa risiko: token perangkat di `localStorage` (bisa dibaca skrip di origin yang sama; belum ada CSP — TD-36); demo Docker memakai HTTP di localhost (cookie `Secure` diterima browser hanya untuk `localhost`).

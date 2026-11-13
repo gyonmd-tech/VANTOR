@@ -34,3 +34,9 @@ Ide ditinjau saat review milestone: dijadwalkan ke milestone tertentu, tetap di 
 | 2026-11-11 | Modul Karyawan/HRD: papan kartu profil karyawan aktif bergaya pipeline (pakai identitas profil) | hr | 2 | 3 | Setelah M8 |
 | 2026-11-11 | Tipografi brand kit (Inter + JetBrains Mono) & radius kecil 6–12 px — palet sudah diterapkan | web | 1 | 2 | Setelah disetujui |
 | 2026-11-11 | Permintaan reset kata sandi dari halaman masuk ke Admin IT (notifikasi) | core | 1 | 2 | Saat modul notifikasi |
+| 2026-11-13 | Deploy demo ke VPS (HTTPS, domain, backup) — M7 Q7 A memilih Docker Compose lokal | devops | 2 | 2 | Setelah M7c |
+| 2026-11-13 | QRIS dinamis (nominal di QR, notifikasi bayar otomatis) | pos | 2 | 3 | Setelah M7c |
+| 2026-11-13 | Adapter EDC vendor (integrasi nominal ke mesin EDC) | pos | 2 | 3 | Setelah M7c |
+| 2026-11-13 | Penjualan voucher/gift card (voucher kini hanya dari refund) | pos | 1 | 2 | Setelah M7 |
+| 2026-11-13 | Pembulatan tunai ke Rp 100 (TD-31) | pos | 2 | 1 | M7b |
+| 2026-11-13 | Program poin/member pelanggan ritel | pos | 2 | 3 | Setelah M8 |
