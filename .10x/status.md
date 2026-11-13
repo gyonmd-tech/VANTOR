@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7b POS offline — implementasi & verifikasi selesai di `feat/m7b-pos-offline`, menunggu persetujuan merge & tag v0.8.1
+**Fase saat ini:** M7b dirilis v0.8.1 — berikutnya M7c perangkat & kontrol (v0.8.2)
 **Terakhir diupdate:** 2026-11-13
 
 ## Lingkungan
@@ -152,4 +152,4 @@
 - [x] Web: mesin offline (IndexedDB), layar kasir offline, service worker, status, back-office
 - [x] `seed-pos --offline`; E2E offline (dev + build produksi); perbaikan build produksi `/admin/audit`
 - [x] Review `.10x/reviews/2026-11-13-m7b-review.md`
-- [ ] Merge ke main + tag v0.8.1 (menunggu persetujuan)
+- [x] Merge ke main + tag v0.8.1; CI hijau (run 43419351471, setelah perbaikan E2E/`navigator.onLine` di run 43417734518)

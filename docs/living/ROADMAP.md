@@ -1,7 +1,7 @@
 # ROADMAP — Vantor ERP
 
 **Dokumen hidup.** Diupdate setiap task atau milestone selesai, dan saat review mingguan.
-**Terakhir diupdate:** 2026-11-13 · **Milestone aktif:** M7b POS offline — implementasi selesai di `feat/m7b-pos-offline`, menunggu persetujuan merge & tag v0.8.1
+**Terakhir diupdate:** 2026-11-13 · **Milestone aktif:** M7c POS perangkat & kontrol (M7b dirilis v0.8.1)
 
 > Estimasi memakai **minggu efektif** dengan asumsi ± 15–20 jam kerja per minggu. Setiap milestone diakhiri dengan **demo yang bisa dijalankan**, bukan sekadar "kode selesai".
 
@@ -19,7 +19,7 @@
 | M4 | Accounting | COA, outbox + jurnal otomatis dari M2/M3, AP, kas/bank, neraca saldo, L/R, neraca | 3 mgg | ✅ v0.5.0 |
 | M5 | Sales Grosir + AR | SO, limit kredit, faktur, pelunasan, retur, umur piutang | 3 mgg | ✅ v0.6.0 |
 | M6 | Distribusi | Pick list → STAGING, trip (DO + transfer + muatan balik), halaman sopir offline, bukti terima, COD, Kas Sopir & Tutup trip | 4–5 mgg (Q7 A) | ✅ v0.7.0 |
-| M7 | POS Kasir | M7a v0.8.0 kasir online (terminal, sesi laci, bon grosir, PIN, retur, voucher, setoran, pencairan, demo Docker) · M7b v0.8.1 offline penuh · M7c v0.8.2 perangkat & kontrol | ± 8 mgg (Q8 B) | 🟦 M7a ✅ v0.8.0 · M7b 🟡 siap rilis v0.8.1 · M7c berikutnya |
+| M7 | POS Kasir | M7a v0.8.0 kasir online (terminal, sesi laci, bon grosir, PIN, retur, voucher, setoran, pencairan, demo Docker) · M7b v0.8.1 offline penuh · M7c v0.8.2 perangkat & kontrol | ± 8 mgg (Q8 B) | 🟦 M7a ✅ v0.8.0 · M7b ✅ v0.8.1 · M7c berikutnya |
 | M8 | Data Platform & Dashboard | Simulator 12 bulan, dbt marts, dashboard per peran, forecast reorder | 3 mgg | ⬜ |
 | M9 | AI Office 3D | Kantor 3D live/replay + asisten AI | 3–4 mgg | ⬜ |
 | | **Total** | | **± 28–31 mgg (± 7 bulan)** | |
