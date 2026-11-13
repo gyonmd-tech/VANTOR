@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { hash, verify } from '@node-rs/argon2';
 import { DomainError } from '@vantor/domain-kit';
 import {
   DEFAULT_NOTIFY,
@@ -8,6 +9,7 @@ import {
   type Motif,
   type MyProfileDto,
   type NotifyPrefs,
+  type PinSetInput,
   type ProfileInput,
   type UserCardDto,
   type WorkStatus,
@@ -37,6 +39,9 @@ const ENTITY_LABELS: Record<string, string> = {
   'core.approval': 'Approval',
   'core.user_profile': 'Profil',
   'core.auth': 'Masuk',
+  'pos.sale': 'Transaksi kasir',
+  'pos.return': 'Retur kasir',
+  'pos.session': 'Sesi kasir',
 };
 const ACTION_LABELS: Record<string, string> = { CREATE: 'Membuat', UPDATE: 'Mengubah', SUBMIT: 'Mengajukan', POST: 'Memposting', APPROVE: 'Menyetujui', REJECT: 'Menolak', DECIDE: 'Memutuskan', CANCEL: 'Membatalkan', CLOSE: 'Menutup', DEPART: 'Memberangkatkan', CONFIRM: 'Mengonfirmasi', RECEIVE: 'Menerima', AUTH_LOGIN: 'Masuk' };
 const MAX_BYTES = { photo: 400_000, banner: 900_000 };
@@ -119,6 +124,7 @@ export class ProfileService {
         lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       },
       sessions: sessions.map((s) => ({ id: s.id.slice(0, 16), ip: s.ip, userAgent: s.userAgent, createdAt: s.createdAt.toISOString(), current: s.id === actor.sessionId })),
+      pin: { allowed: actor.permissions.has('pos.override.approve'), set: !!p?.pinHash, setAt: p?.pinSetAt?.toISOString() ?? null },
     };
   }
 
@@ -188,6 +194,16 @@ export class ProfileService {
   }
 
   /** Sign out one of my other devices (by the id prefix shown in the profile). */
+  /** M7: a store head sets the 6-digit PIN cashiers ask for (re-enter the password first). */
+  async setPin(actor: Actor, dto: PinSetInput): Promise<MyProfileDto> {
+    if (!actor.permissions.has('pos.override.approve')) throw new DomainError('CORE_PIN_FORBIDDEN', 'Hanya Kepala Toko (pemberi persetujuan kasir) yang memakai PIN');
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: actor.userId }, select: { passwordHash: true } });
+    if (!(await verify(u.passwordHash, dto.currentPassword).catch(() => false))) throw new DomainError('CORE_PIN_PASSWORD', 'Kata sandi salah');
+    await this.upsert(actor.userId, { pinHash: await hash(dto.pin), pinFailed: 0, pinLockedUntil: null, pinSetAt: new Date() });
+    await this.prisma.tx((tx) => this.audit.record(tx, actor, { action: 'SET_PIN', entity: 'core.user_profile', entityId: actor.userId }));
+    return this.me(actor);
+  }
+
   async revokeSession(actor: Actor, idPrefix: string): Promise<void> {
     const s = await this.prisma.session.findFirst({ where: { userId: actor.userId, id: { startsWith: idPrefix } } });
     if (!s) throw new DomainError('CORE_SESSION_NOT_FOUND', 'Sesi tidak ditemukan');

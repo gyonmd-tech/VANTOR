@@ -17,3 +17,4 @@ export * from './accounting';
 export * from './sales';
 export * from './profile';
 export * from './distribution';
+export * from './pos';

@@ -43,6 +43,7 @@ export const DEFAULT_COA: CoaRow[] = [
   L('2-1300', 'PPN Keluaran', 'CURRENT_LIABILITY', '2-1000'),
   L('2-1400', 'Utang Pajak Lainnya', 'CURRENT_LIABILITY', '2-1000'),
   L('2-1500', 'Biaya Masih Harus Dibayar', 'CURRENT_LIABILITY', '2-1000'),
+  L('2-1600', 'Utang Voucher Toko', 'CURRENT_LIABILITY', '2-1000'),
   H('2-2000', 'Kewajiban Jangka Panjang', 'LONG_LIABILITY'),
   L('2-2100', 'Utang Bank', 'LONG_LIABILITY', '2-2000'),
   H('3-0000', 'Ekuitas', 'EQUITY'),
@@ -66,6 +67,7 @@ export const DEFAULT_COA: CoaRow[] = [
   L('6-1600', 'Beban ATK & Perlengkapan', 'OPEX', '6-0000'),
   L('6-1700', 'Beban Pemasaran', 'OPEX', '6-0000'),
   L('6-1800', 'Beban Penyusutan', 'OPEX', '6-0000'),
+  L('6-1900', 'Beban MDR & Administrasi Pembayaran', 'OPEX', '6-0000'),
   H('6-2100', 'Beban Pengiriman', 'OPEX', '6-0000'),
   L('6-2110', 'BBM Pengiriman', 'OPEX', '6-2100'),
   L('6-2120', 'Tol & Parkir Pengiriman', 'OPEX', '6-2100'),
@@ -102,6 +104,15 @@ export const DEFAULT_MAPPINGS: Record<MappingKey, string> = {
   DELIVERY_TOLL: '6-2120',
   DELIVERY_OTHER: '6-2190',
   OTHER_INCOME: '7-1900',
+  SALES_RETAIL: '4-1200',
+  DRAWER_CASH: '1-1150',
+  CARD_RECEIVABLE: '1-1350',
+  VOUCHER_LIABILITY: '2-1600',
+  MDR_FEE: '6-1900',
+  STORE_SUPPLIES: '6-1600',
+  STORE_UTILITIES: '6-1300',
+  STORE_TRANSPORT: '6-1400',
+  STORE_OTHER: '8-1900',
 };
 
 /** Default cash & bank accounts: [code, name, kind, branch code, GL code, bank]. */

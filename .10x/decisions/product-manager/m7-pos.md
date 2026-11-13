@@ -1,0 +1,5 @@
+# PM — M7 POS Kasir (2026-11-12)
+- Jawaban pemilik: Q1 C offline penuh; Q2 C retail + pelanggan grosir + bon; Q3 C semua metode + perantara/MDR + voucher; Q4 C hari terminal + sesi laci per kasir + cash drop + kas kecil + setoran + X/Z; Q5 C retur dengan & tanpa struk + tukar + voucher; Q6 C perangkat lengkap + simulator; Q7 A Docker Compose lokal; Q8 B tiga rilis.
+- Spec: `.10x/specs/2026-11-12-m7-pos-design.md`. Estimasi ± 10 minggu: M7a 4 mgg (v0.8.0), M7b 3 mgg (v0.8.1), M7c 3 mgg (v0.8.2).
+- Demo M7a: kasir buka sesi → scan 3 barang (1 promo) → diskon 8% dengan PIN Kepala Toko → bayar tunai + QRIS → struk 80 mm → pelanggan grosir dengan bon (lewat limit, PIN) → retur 1 barang rusak ke voucher → cash drop → serah-terima ke kasir siang → tutup sesi selisih Rp 60 rb → verifikasi → laporan Z → setoran toko → pencairan QRIS (MDR) → laporan penjualan toko; semuanya lewat `docker compose up`.
+- Parking lot: deploy VPS, QRIS dinamis, adaptor EDC vendor, penjualan voucher, member/poin, e-Faktur per struk.

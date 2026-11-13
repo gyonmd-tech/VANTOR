@@ -1,0 +1,744 @@
+'use client';
+
+import { PAYMENT_METHODS, type DenominationCount, type OverrideKind, type PosCatalogItem, type PosContextDto, type PosReturnDto, type PosSessionDto, type SaleDto, type SalePayment, type SalePreviewDto, type ZReportDto } from '@vantor/contracts';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { VantorLogo, VantorSymbol } from '@/components/brand';
+import { Alert, Button, Field, Input } from '@/components/ui';
+import { Modal, Notice } from '@/components/kit';
+import { posApi, posKeys, setDevice, useCatalog, useDevice, usePosContext, type PosDevice } from '@/features/pos/api';
+import { DenominationCounter, countTotal } from '@/features/pos/count';
+import { CashDialog, CustomerDialog, PayDialog, PinDialog, ReturnDialog, SearchDialog } from '@/features/pos/dialogs';
+import { Receipt } from '@/features/pos/receipt';
+import { SessionSummary } from '@/features/pos/session-summary';
+import { api, ApiError } from '@/lib/api';
+import { formatQty, formatRupiah } from '@/lib/format';
+
+const uuid = () => crypto.randomUUID();
+const err = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+type Line = { key: string; productId: string; uomCode: string; qty: string; discPct: string; overrideToken: string | null };
+type Dialog = 'search' | 'customer' | 'pay' | 'return' | 'cash' | 'close' | 'qty' | 'discount' | null;
+type PinAsk = { kind: OverrideKind; value: string; cb: (token: string) => void } | null;
+
+/**
+ * /pos (spec m7 P2–P6): activation → day → drawer session → keyboard-first register.
+ * Prices & promos are always the server's (POS-R08); the screen previews them as the cart changes.
+ */
+export function Register() {
+  const device = useDevice();
+  const ctx = usePosContext(device);
+  if (!device) return <Activate />;
+  if (ctx.isLoading) return <p className="p-6 text-sm text-muted">Menghubungkan terminal…</p>;
+  if (ctx.error) {
+    const forbidden = ctx.error instanceof ApiError && ctx.error.status === 403;
+    return (
+      <Shell>
+        <div className="mx-auto max-w-md space-y-3 py-16">
+          <Alert>{ctx.error.message}</Alert>
+          {forbidden ? (
+            <Button variant="secondary" onClick={() => setDevice(null)}>
+              Aktifkan ulang perangkat
+            </Button>
+          ) : null}
+        </div>
+      </Shell>
+    );
+  }
+  const c = ctx.data!;
+  if (!c.day || !c.session) return <Gate device={device} ctx={c} />;
+  return <Till device={device} ctx={c} />;
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return <main className="min-h-dvh bg-background p-3 print:hidden sm:p-4">{children}</main>;
+}
+
+// ── Activation (ADR-025 §3) ──
+function Activate() {
+  const uid = useId();
+  const router = useRouter();
+  const [terminalCode, setCode] = useState('');
+  const [activationCode, setAct] = useState('');
+  const [e, setE] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Shell>
+      <div className="mx-auto max-w-sm space-y-5 py-16">
+        <VantorLogo height={24} />
+        <div className="space-y-1">
+          <h1 className="text-2xl font-medium">Aktifkan perangkat kasir</h1>
+          <p className="text-sm text-muted">Minta Kepala Toko membuat kode aktivasi di menu Toko › Terminal kasir. Perangkat ini lalu dikenali sebagai terminal tersebut.</p>
+        </div>
+        {e ? <Alert>{e}</Alert> : null}
+        <form
+          className="space-y-3"
+          onSubmit={async (ev) => {
+            ev.preventDefault();
+            setE(null);
+            setBusy(true);
+            try {
+              const r = await api<{ terminalId: string; token: string; terminal: { code: string } }>('/pos/activate', { method: 'POST', body: { terminalCode, activationCode } });
+              setDevice({ terminalId: r.terminalId, token: r.token, code: r.terminal.code });
+            } catch (x) {
+              setE(err(x, 'Aktivasi gagal'));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Field label="Kode terminal" htmlFor={`${uid}-t`}>
+            <Input id={`${uid}-t`} className="font-mono" placeholder="mis. TK-BKS-K1" value={terminalCode} onChange={(x) => setCode(x.target.value.toUpperCase())} />
+          </Field>
+          <Field label="Kode aktivasi" htmlFor={`${uid}-a`}>
+            <Input id={`${uid}-a`} className="font-mono tracking-[0.3em]" maxLength={8} value={activationCode} onChange={(x) => setAct(x.target.value.toUpperCase())} />
+          </Field>
+          <Button type="submit" className="w-full" disabled={busy || terminalCode.length < 2 || activationCode.length !== 8}>
+            Aktifkan
+          </Button>
+        </form>
+        <Button variant="ghost" onClick={() => router.push('/dashboard')}>
+          ← Kembali ke dashboard
+        </Button>
+      </div>
+    </Shell>
+  );
+}
+
+// ── Day & session gate ──
+function Gate({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const [count, setCount] = useState<DenominationCount>({});
+  const [e, setE] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [z, setZ] = useState<ZReportDto | null>(null);
+  const run = async (fn: () => Promise<unknown>) => {
+    setE(null);
+    setBusy(true);
+    try {
+      await fn();
+      await qc.invalidateQueries({ queryKey: posKeys.all });
+    } catch (x) {
+      setE(err(x, 'Gagal'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Shell>
+      <div className="mx-auto max-w-2xl space-y-5 py-8">
+        <header className="flex items-center gap-3">
+          <VantorSymbol height={22} />
+          <div className="flex-1">
+            <h1 className="text-xl font-medium">{ctx.terminal.name}</h1>
+            <p className="text-sm text-muted">
+              {ctx.store.name} · <span className="font-mono">{ctx.terminal.code}</span> · {ctx.cashier.fullName}
+            </p>
+          </div>
+          <Button variant="ghost" onClick={() => router.push('/dashboard')}>
+            Keluar kasir
+          </Button>
+        </header>
+        {e ? <Alert>{e}</Alert> : null}
+        {z ? <ZPanel z={z} /> : null}
+        {!ctx.day ? (
+          <section className="space-y-3 rounded-panel bg-surface p-5">
+            <h2 className="text-lg font-medium">Buka hari</h2>
+            <p className="text-sm text-muted">Hari terminal belum dibuka. Setelah dibuka, setiap kasir membuka sesi lacinya sendiri.</p>
+            <Button disabled={busy} onClick={() => void run(() => posApi(device, '/pos/days/open', { method: 'POST', body: { clientId: uuid() } }))}>
+              Buka hari {new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' }).format(new Date())}
+            </Button>
+          </section>
+        ) : ctx.otherSession ? (
+          <section className="space-y-2 rounded-panel bg-surface p-5">
+            <h2 className="text-lg font-medium">Terminal dipakai {ctx.otherSession.cashier}</h2>
+            <p className="text-sm text-muted">Serah-terima: kasir tersebut menutup sesinya (hitung laci) dulu, lalu Anda membuka sesi baru di sini.</p>
+          </section>
+        ) : (
+          <section className="space-y-3 rounded-panel bg-surface p-5">
+            <h2 className="text-lg font-medium">Buka sesi laci</h2>
+            <p className="text-sm text-muted">Hitung modal di laci per pecahan.</p>
+            <DenominationCounter idPrefix="open" value={count} onChange={setCount} />
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={busy} onClick={() => void run(() => posApi(device, '/pos/sessions/open', { method: 'POST', body: { clientId: uuid(), count } }))}>
+                Buka sesi · modal {formatRupiah(String(countTotal(count)))}
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    setZ(await posApi<ZReportDto>(device, '/pos/days/close', { method: 'POST' }));
+                    setTimeout(() => window.print(), 60);
+                  })
+                }
+              >
+                Tutup hari (laporan Z)
+              </Button>
+            </div>
+          </section>
+        )}
+      </div>
+      {z ? (
+        <div className="hidden print:block">
+          <ZPrint z={z} width={ctx.terminal.receiptWidth} />
+        </div>
+      ) : null}
+    </Shell>
+  );
+}
+
+// ── The register ──
+function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const catalog = useCatalog(device);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [sel, setSel] = useState(0);
+  const [customer, setCustomer] = useState<{ id: string; code: string; name: string } | null>(null);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [pinAsk, setPinAsk] = useState<PinAsk>(null);
+  const [scan, setScan] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [e, setE] = useState<string | null>(null);
+  const [payErr, setPayErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<{ sale?: SaleDto; ret?: PosReturnDto } | null>(null);
+  const scanRef = useRef<HTMLInputElement>(null);
+  const s = ctx.session!;
+
+  // Live preview (debounced): server prices, promos, VAT.
+  const key = JSON.stringify({ customerId: customer?.id ?? null, lines: lines.map((l) => ({ productId: l.productId, uomCode: l.uomCode, qty: l.qty, discPct: l.discPct })) });
+  const [debounced, setDebounced] = useState(key);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(key), 250);
+    return () => clearTimeout(t);
+  }, [key]);
+  const pq = useQuery({
+    queryKey: ['pos', 'preview', device.terminalId, debounced],
+    queryFn: () => posApi<SalePreviewDto>(device, '/pos/sales/preview', { method: 'POST', body: JSON.parse(debounced) }),
+    enabled: lines.length > 0 && debounced === key,
+    retry: false,
+  });
+  const preview = lines.length > 0 && debounced === key ? (pq.data ?? null) : null;
+  const previewErr = lines.length > 0 && pq.error ? err(pq.error, 'Gagal menghitung harga') : null;
+
+  const byCode = useMemo(() => {
+    const m = new Map<string, { p: PosCatalogItem; uom: string }>();
+    for (const p of catalog.data ?? []) {
+      m.set(p.code.toUpperCase(), { p, uom: p.baseUom });
+      for (const b of p.barcodes) m.set(b.code, { p, uom: b.uom });
+    }
+    return m;
+  }, [catalog.data]);
+
+  const focusScan = () => setTimeout(() => scanRef.current?.focus(), 0);
+  const add = useCallback((p: PosCatalogItem, uom: string, qty = 1) => {
+    const price = p.uoms.find((u) => u.code === uom)?.price;
+    if (!price) {
+      setE(`Harga ${p.code} (${uom}) belum ada`);
+      return;
+    }
+    setE(null);
+    setLines((ls) => {
+      const i = ls.findIndex((l) => l.productId === p.productId && l.uomCode === uom && Number(l.discPct) === 0);
+      if (i >= 0) {
+        setSel(i);
+        return ls.map((l, j) => (j === i ? { ...l, qty: String(Number(l.qty) + qty) } : l));
+      }
+      setSel(ls.length);
+      return [...ls, { key: uuid(), productId: p.productId, uomCode: uom, qty: String(qty), discPct: '0', overrideToken: null }];
+    });
+  }, []);
+  const onScan = () => {
+    const raw = scan.trim();
+    if (!raw) return;
+    // "3*CODE" = quantity 3.
+    const m = /^(\d+(?:[.,]\d+)?)\*(.+)$/.exec(raw);
+    const qty = m ? Number(m[1]!.replace(',', '.')) : 1;
+    const code = (m ? m[2]! : raw).trim();
+    const hit = byCode.get(code) ?? byCode.get(code.toUpperCase());
+    if (!hit) {
+      // Maybe a product added after the catalog was cached: reload it for the next scan.
+      setE(`Barcode/kode ${code} tidak dikenal — katalog dimuat ulang, coba scan lagi`);
+      void catalog.refetch();
+    } else add(hit.p, hit.uom, qty);
+    setScan('');
+  };
+  const nameOf = (l: Line) => catalog.data?.find((p) => p.productId === l.productId)?.name ?? '…';
+  const remove = (i: number) => {
+    setLines((ls) => ls.filter((_, j) => j !== i));
+    setSel((x) => Math.max(0, Math.min(x, lines.length - 2)));
+  };
+  const requestPin = (kind: OverrideKind, value: string, cb: (t: string) => void) => setPinAsk({ kind, value, cb });
+
+  // Keyboard-first (spec: F2 cari, F4 qty, F6 pelanggan, F8 diskon, F10 bayar, Esc hapus baris).
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (dialog || pinAsk) return;
+      const map: Record<string, () => void> = {
+        F2: () => setDialog('search'),
+        F4: () => lines.length && setDialog('qty'),
+        F6: () => setDialog('customer'),
+        F8: () => lines.length && setDialog('discount'),
+        F10: () => lines.length && setDialog('pay'),
+        Escape: () => lines.length && remove(sel),
+        ArrowUp: () => setSel((x) => Math.max(0, x - 1)),
+        ArrowDown: () => setSel((x) => Math.min(lines.length - 1, x + 1)),
+      };
+      const fn = map[ev.key];
+      if (fn) {
+        ev.preventDefault();
+        fn();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const print = (r: { sale?: SaleDto; ret?: PosReturnDto }) => {
+    setLast(r);
+    setTimeout(() => window.print(), 80);
+  };
+  const pay = async (p: { payments: SalePayment[]; credit: boolean; creditOverrideToken: string | null }) => {
+    if (!preview) return;
+    setPayErr(null);
+    setBusy(true);
+    try {
+      const sale = await posApi<SaleDto>(device, '/pos/sales', { method: 'POST', body: { clientId: uuid(), customerId: customer?.id ?? null, lines: lines.map(({ productId, uomCode, qty, discPct, overrideToken }) => ({ productId, uomCode, qty, discPct, overrideToken })), ...p, expectedTotal: preview.total } });
+      setLines([]);
+      setCustomer(null);
+      setDialog(null);
+      setMsg(`${sale.docNo} · ${formatRupiah(sale.total)}${Number(sale.changeAmount) > 0 ? ` · kembali ${formatRupiah(sale.changeAmount)}` : ''}`);
+      print({ sale });
+      void qc.invalidateQueries({ queryKey: posKeys.of('context', { t: device.terminalId }) });
+      focusScan();
+    } catch (x) {
+      if (x instanceof ApiError && x.problem.code === 'POS_PRICE_CONFLICT') void pq.refetch();
+      setPayErr(err(x, 'Transaksi gagal'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const total = preview?.total ?? '0';
+  const drawerHigh = Number(s.expectedCash) >= ctx.limits.cashDropAt;
+  return (
+    <>
+      <main className="flex h-dvh flex-col gap-3 bg-background p-3 print:hidden">
+        <header className="flex flex-wrap items-center gap-3 rounded-panel bg-surface px-4 py-2">
+          <VantorSymbol height={18} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">
+              {ctx.terminal.name} · <span className="font-mono text-xs">{s.docNo}</span>
+            </p>
+            <p className="truncate text-xs text-muted">
+              {ctx.cashier.fullName} · {ctx.store.name} · {s.totals.sales} struk · {formatRupiah(s.totals.salesTotal)}
+            </p>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => setDialog('return')}>
+            Retur
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setDialog('cash')}>
+            Uang laci
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setDialog('close')}>
+            Tutup sesi
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => router.push('/dashboard')}>
+            Keluar
+          </Button>
+        </header>
+        {drawerHigh ? <Notice tone="danger">Uang di laci sudah {formatRupiah(s.expectedCash)} — minta Kepala Toko mengambil ke brankas (Uang laci › Ambil ke brankas).</Notice> : null}
+        {msg ? <Notice>{msg}</Notice> : null}
+        {e ? <Alert>{e}</Alert> : null}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+          <section className="flex min-h-0 flex-1 flex-col rounded-panel bg-surface">
+            <form
+              className="flex gap-2 border-b border-border p-3"
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                onScan();
+              }}
+            >
+              <Input ref={scanRef} autoFocus aria-label="Scan barcode" disabled={!catalog.data} placeholder={catalog.data ? 'Scan barcode / ketik kode (3*kode untuk qty 3)' : 'Memuat katalog…'} className="h-12 text-lg" value={scan} onChange={(x) => setScan(x.target.value)} />
+              <Button type="button" variant="secondary" onClick={() => setDialog('search')}>
+                F2 Cari
+              </Button>
+            </form>
+            <div className="min-h-0 flex-1 overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-surface text-left text-xs text-muted">
+                  <tr>
+                    <th className="px-3 py-2">Barang</th>
+                    <th className="px-3 py-2 text-right">Qty</th>
+                    <th className="px-3 py-2 text-right">Harga</th>
+                    <th className="px-3 py-2 text-right">Jumlah</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((l, i) => {
+                    const pv = preview?.lines.filter((x) => !x.isBonus)[i];
+                    return (
+                      <tr key={l.key} aria-selected={i === sel} onClick={() => setSel(i)} className={i === sel ? 'bg-accent/30' : 'border-t border-border'}>
+                        <td className="px-3 py-2">
+                          <span className="block font-medium">{nameOf(l)}</span>
+                          <span className="block text-xs text-muted">
+                            {l.uomCode}
+                            {pv?.promotion ? ` · promo ${pv.promotion.name}` : ''}
+                            {Number(l.discPct) > 0 ? ` · diskon ${Number(l.discPct)}%` : ''}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-right tabular">{formatQty(l.qty)}</td>
+                        <td className="px-3 py-2 text-right tabular">{pv ? formatRupiah(pv.listPrice) : '…'}</td>
+                        <td className="px-3 py-2 text-right tabular font-medium">{pv ? formatRupiah(pv.amount) : '…'}</td>
+                      </tr>
+                    );
+                  })}
+                  {preview?.lines
+                    .filter((x) => x.isBonus)
+                    .map((b) => (
+                      <tr key={`bonus-${b.key}`} className="border-t border-border text-success">
+                        <td className="px-3 py-2">
+                          {b.name} <span className="text-xs">· bonus {b.promotion?.name}</span>
+                        </td>
+                        <td className="px-3 py-2 text-right tabular">{formatQty(b.qty)}</td>
+                        <td className="px-3 py-2 text-right">gratis</td>
+                        <td className="px-3 py-2 text-right tabular">0</td>
+                      </tr>
+                    ))}
+                  {lines.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-16 text-center text-muted">
+                        Scan barang untuk mulai. F2 cari · F4 qty · F6 pelanggan · F8 diskon · F10 bayar · Esc hapus baris
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <aside className="flex w-full flex-col gap-3 lg:w-[360px]">
+            <div className="space-y-1 rounded-panel bg-surface p-4">
+              <button type="button" className="w-full text-left" onClick={() => setDialog('customer')}>
+                <p className="text-xs text-muted">Pelanggan (F6)</p>
+                <p className="text-sm font-medium">{customer ? `${customer.code} · ${customer.name}` : 'Umum — harga retail'}</p>
+              </button>
+            </div>
+            <div className="space-y-2 rounded-panel bg-surface p-4 text-sm">
+              {previewErr ? <Alert>{previewErr}</Alert> : null}
+              <Row l="Harga normal" r={preview ? formatRupiah(preview.grossAmount) : '–'} />
+              <Row l="Hemat (promo + diskon)" r={preview ? `−${formatRupiah(preview.discountAmount)}` : '–'} />
+              <Row l={ctx.tax.pricesIncludeVat ? 'DPP' : 'Subtotal'} r={preview ? formatRupiah(preview.subtotal) : '–'} />
+              <Row l={`PPN ${Number(ctx.tax.vatRate)}%`} r={preview ? formatRupiah(preview.vatAmount) : '–'} />
+            </div>
+            <div className="rounded-panel bg-primary p-4 text-primary-foreground">
+              <p className="text-sm opacity-80">Total</p>
+              <p className="tabular text-4xl font-light" data-testid="till-total">
+                {formatRupiah(total)}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" disabled={!lines.length} onClick={() => setDialog('qty')}>
+                F4 Qty
+              </Button>
+              <Button variant="secondary" disabled={!lines.length} onClick={() => setDialog('discount')}>
+                F8 Diskon
+              </Button>
+              <Button variant="ghost" disabled={!lines.length} onClick={() => remove(sel)}>
+                Esc Hapus baris
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={!lines.length}
+                onClick={() => {
+                  setLines([]);
+                  setCustomer(null);
+                }}
+              >
+                Batalkan
+              </Button>
+            </div>
+            <Button className="h-16 text-lg" disabled={!preview || busy} onClick={() => setDialog('pay')}>
+              F10 Bayar
+            </Button>
+            {last?.sale || last?.ret ? (
+              <Button variant="ghost" onClick={() => window.print()}>
+                Cetak ulang struk terakhir
+              </Button>
+            ) : null}
+          </aside>
+        </div>
+      </main>
+
+      <SearchDialog
+        open={dialog === 'search'}
+        catalog={catalog.data ?? []}
+        onClose={() => {
+          setDialog(null);
+          focusScan();
+        }}
+        onPick={(p, u) => {
+          add(p, u);
+          setDialog(null);
+          focusScan();
+        }}
+      />
+      <CustomerDialog
+        open={dialog === 'customer'}
+        device={device}
+        onClose={() => setDialog(null)}
+        onPick={(c) => {
+          setCustomer(c);
+          setDialog(null);
+          focusScan();
+        }}
+      />
+      <QtyDialog
+        open={dialog === 'qty'}
+        line={lines[sel]}
+        name={lines[sel] ? nameOf(lines[sel]) : ''}
+        onClose={() => setDialog(null)}
+        onSave={(qty) => {
+          setLines((ls) => ls.map((l, j) => (j === sel ? { ...l, qty } : l)));
+          setDialog(null);
+          focusScan();
+        }}
+      />
+      <DiscountDialog
+        open={dialog === 'discount'}
+        ctx={ctx}
+        line={lines[sel]}
+        name={lines[sel] ? nameOf(lines[sel]) : ''}
+        onClose={() => setDialog(null)}
+        requestPin={requestPin}
+        onSave={(discPct, overrideToken) => {
+          setLines((ls) => ls.map((l, j) => (j === sel ? { ...l, discPct, overrideToken } : l)));
+          setDialog(null);
+          focusScan();
+        }}
+      />
+      <PayDialog open={dialog === 'pay'} ctx={ctx} device={device} preview={preview} customer={customer} busy={busy} error={payErr} onClose={() => setDialog(null)} onPay={(p) => void pay(p)} requestPin={requestPin} />
+      <ReturnDialog
+        open={dialog === 'return'}
+        ctx={ctx}
+        device={device}
+        cart={lines.map(({ productId, uomCode, qty, discPct, overrideToken }) => ({ productId, uomCode, qty, discPct, overrideToken }))}
+        cartPreview={preview}
+        onClose={() => setDialog(null)}
+        requestPin={requestPin}
+        onDone={(r) => {
+          setDialog(null);
+          if (r.exchangeSale) {
+            setLines([]);
+            setCustomer(null);
+          }
+          setMsg(`Retur ${r.docNo} · ${formatRupiah(r.total)}${r.voucher ? ` · voucher ${r.voucher.code}` : ''}`);
+          print({ ret: r });
+          void qc.invalidateQueries({ queryKey: posKeys.of('context', { t: device.terminalId }) });
+        }}
+      />
+      <CashDialog
+        open={dialog === 'cash'}
+        device={device}
+        onClose={() => setDialog(null)}
+        requestPin={requestPin}
+        onDone={(m) => {
+          setDialog(null);
+          setMsg(m);
+          void qc.invalidateQueries({ queryKey: posKeys.of('context', { t: device.terminalId }) });
+        }}
+      />
+      <CloseDialog open={dialog === 'close'} device={device} width={ctx.terminal.receiptWidth} onClose={() => setDialog(null)} onDone={() => void qc.invalidateQueries({ queryKey: posKeys.all })} />
+      <PinDialog
+        device={device}
+        kind={pinAsk?.kind ?? null}
+        value={pinAsk?.value}
+        onClose={() => setPinAsk(null)}
+        onGrant={(g) => {
+          const cb = pinAsk?.cb;
+          setPinAsk(null);
+          cb?.(g.token);
+        }}
+      />
+      {last ? (
+        <div className="hidden print:block">
+          <Receipt sale={last.sale} ret={last.ret} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function Row({ l, r }: { l: string; r: string }) {
+  return (
+    <p className="flex justify-between gap-2">
+      <span className="text-muted">{l}</span>
+      <span className="tabular">{r}</span>
+    </p>
+  );
+}
+
+function QtyDialog({ open, line, name, onClose, onSave }: { open: boolean; line?: Line; name: string; onClose: () => void; onSave: (qty: string) => void }) {
+  const uid = useId();
+  const [qty, setQty] = useState('');
+  return (
+    <Modal open={open} onClose={onClose} title={`Qty — ${name}`}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (Number(qty.replace(',', '.')) > 0) onSave(String(Number(qty.replace(',', '.'))));
+          setQty('');
+        }}
+      >
+        <Field label={`Jumlah (${line?.uomCode ?? ''})`} htmlFor={`${uid}-q`}>
+          <Input id={`${uid}-q`} autoFocus inputMode="decimal" placeholder={line?.qty} value={qty} onChange={(e) => setQty(e.target.value)} />
+        </Field>
+        <Button type="submit" className="w-full">
+          Simpan
+        </Button>
+      </form>
+    </Modal>
+  );
+}
+
+function DiscountDialog({ open, ctx, line, name, onClose, onSave, requestPin }: { open: boolean; ctx: PosContextDto; line?: Line; name: string; onClose: () => void; onSave: (pct: string, token: string | null) => void; requestPin: (kind: OverrideKind, value: string, cb: (t: string) => void) => void }) {
+  const uid = useId();
+  const [pct, setPct] = useState('');
+  const v = Number(pct.replace(',', '.')) || 0;
+  const over = v > ctx.limits.maxDiscountCashier;
+  const tooHigh = v > ctx.limits.maxDiscountHead;
+  return (
+    <Modal open={open} onClose={onClose} title={`Diskon — ${name}`}>
+      <div className="space-y-3">
+        <Field label="Diskon (%)" htmlFor={`${uid}-d`} hint={`Kasir s.d. ${ctx.limits.maxDiscountCashier}% · dengan PIN Kepala Toko s.d. ${ctx.limits.maxDiscountHead}%`}>
+          <Input id={`${uid}-d`} autoFocus inputMode="decimal" placeholder={line?.discPct} value={pct} onChange={(e) => setPct(e.target.value)} />
+        </Field>
+        {tooHigh ? <Alert>Melebihi batas Kepala Toko ({ctx.limits.maxDiscountHead}%).</Alert> : null}
+        <Button
+          className="w-full"
+          disabled={tooHigh}
+          onClick={() => {
+            if (over) requestPin('DISCOUNT', `${v}%`, (t) => onSave(String(v), t));
+            else onSave(String(v), null);
+            setPct('');
+          }}
+        >
+          {over ? 'Minta PIN & terapkan' : 'Terapkan'}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+function CloseDialog({ open, device, width, onClose, onDone }: { open: boolean; device: PosDevice; width: number; onClose: () => void; onDone: () => void }) {
+  const uid = useId();
+  const [count, setCount] = useState<DenominationCount>({});
+  const [note, setNote] = useState('');
+  const [e, setE] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<PosSessionDto | null>(null);
+  return (
+    <Modal
+      open={open}
+      onClose={() => {
+        if (done) onDone();
+        setDone(null);
+        setCount({});
+        onClose();
+      }}
+      title={done ? `Sesi ${done.docNo} ditutup` : 'Tutup sesi — hitung laci'}
+      wide
+    >
+      {done ? (
+        <div className="space-y-3">
+          <SessionSummary s={done} />
+          <div className="flex gap-2">
+            <Button onClick={() => window.print()}>Cetak laporan sesi</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onDone();
+                setDone(null);
+                onClose();
+              }}
+            >
+              Selesai
+            </Button>
+          </div>
+          <div className="hidden print:block">
+            <SessionPrint s={done} width={width} />
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-muted">Hitung semua uang di laci tanpa melihat angka sistem. Selisih di atas batas wajib diberi catatan dan diverifikasi Kepala Toko.</p>
+          {e ? <Alert>{e}</Alert> : null}
+          <DenominationCounter idPrefix="close" value={count} onChange={setCount} />
+          <Field label="Catatan (wajib bila selisih besar)" htmlFor={`${uid}-n`}>
+            <Input id={`${uid}-n`} value={note} onChange={(x) => setNote(x.target.value)} />
+          </Field>
+          <Button
+            className="w-full"
+            disabled={busy}
+            onClick={async () => {
+              setE(null);
+              setBusy(true);
+              try {
+                setDone(await posApi<PosSessionDto>(device, '/pos/sessions/close', { method: 'POST', body: { count, note: note || null } }));
+                setNote('');
+              } catch (x) {
+                setE(err(x, 'Gagal menutup sesi'));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Tutup sesi · dihitung {formatRupiah(String(countTotal(count)))}
+          </Button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function SessionPrint({ s, width }: { s: PosSessionDto; width: number }) {
+  return (
+    <div className="mx-auto bg-white p-2 font-mono text-[11px] text-black" style={{ width: `${width}mm` }}>
+      <p className="text-center font-bold">LAPORAN SESI {s.docNo}</p>
+      <p className="text-center">
+        {s.terminal.code} · {s.cashier.fullName} · {s.businessDate}
+      </p>
+      <hr className="my-1 border-dashed border-black" />
+      <SessionSummary s={s} />
+    </div>
+  );
+}
+
+function ZPanel({ z }: { z: ZReportDto }) {
+  return (
+    <section className="space-y-2 rounded-panel bg-surface p-5 text-sm">
+      <h2 className="text-lg font-medium">
+        Laporan Z · {z.terminal.code} · {z.businessDate}
+      </h2>
+      <Row l="Penjualan" r={`${z.totals.sales} struk · ${formatRupiah(z.totals.salesTotal)}`} />
+      <Row l="Retur" r={`${z.totals.returns} · ${formatRupiah(z.totals.returnsTotal)}`} />
+      {z.totals.byMethod.map((m) => (
+        <Row key={`${m.method}-${m.provider}`} l={`${PAYMENT_METHODS[m.method]}${m.provider ? ` · ${m.provider}` : ''}`} r={formatRupiah(m.amount)} />
+      ))}
+      {z.sessions.map((x) => (
+        <Row key={x.docNo} l={`${x.docNo} · ${x.cashier}`} r={`selisih ${formatRupiah(x.variance ?? '0')}`} />
+      ))}
+    </section>
+  );
+}
+
+function ZPrint({ z, width }: { z: ZReportDto; width: number }) {
+  return (
+    <div className="mx-auto bg-white p-2 font-mono text-[11px] text-black" style={{ width: `${width}mm` }}>
+      <ZPanel z={z} />
+    </div>
+  );
+}

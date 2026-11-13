@@ -40,6 +40,13 @@ describe('stock journals (ADR-017)', () => {
     expect(pick(j.lines, 'INVENTORY')[0]!.credit).toBe('15876.00');
   });
 
+  it('M7 register sales/returns are journaled by the session summary (ADR-026); other POS-typed movements still post', () => {
+    const line = [{ warehouseId: 'gd-bks', qtyBase: '-2', unitCost: '3500' }];
+    expect(stockJournal({ movementType: 'POS', sourceType: 'POS', sourceId: 's', sourceNo: 'BKS2611000001', date: '2026-11-12', lines: line }, branchOf)).toBeNull();
+    expect(stockJournal({ movementType: 'PRN', sourceType: 'PRN', sourceId: 's', sourceNo: 'BKSR2611', date: '2026-11-12', lines: [{ ...line[0]!, qtyBase: '1' }] }, branchOf)).toBeNull();
+    expect(stockJournal({ movementType: 'POS', sourceType: 'TEST', sourceId: 's', sourceNo: 'T', date: '2026-11-12', lines: line }, branchOf)).not.toBeNull();
+  });
+
   it('transfer DC → store moves value between branches; inside one branch it is skipped', () => {
     const lines = [
       { warehouseId: 'gd-ckr', qtyBase: '-24', unitCost: '1000' },

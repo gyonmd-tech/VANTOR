@@ -7,6 +7,7 @@ import type { Actor } from '../../../platform/auth/actor.js';
 import { InventoryFacade } from '../../inventory/public/inventory.facade.js';
 import { SalesFacade } from '../../sales/public/sales.facade.js';
 import { DistributionFacade } from '../../distribution/public/distribution.facade.js';
+import { PosFacade } from '../../pos/public/pos.facade.js';
 import { AccountingFacade } from '../public/accounting.facade.js';
 import { compareYm, lastDay, periodLabel, prevPeriod, type Ym } from '../domain/periods.js';
 import { LedgerService } from './ledger.service.js';
@@ -27,6 +28,7 @@ export class PeriodsService {
     private readonly inventory: InventoryFacade,
     private readonly sales: SalesFacade,
     private readonly distribution: DistributionFacade,
+    private readonly pos: PosFacade,
     private readonly facade: AccountingFacade,
   ) {}
 
@@ -98,6 +100,19 @@ export class PeriodsService {
     const kasSub = Money.of(await this.distribution.driverCashOutstanding(db, companyId, end));
     const kasDiff = kasGl.minus(kasSub);
     items.push({ key: 'driverCash', label: 'Kas Sopir = uang di trip yang belum ditutup', ok: Math.abs(Number(kasDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${kasGl.format()} · trip belum ditutup ${kasSub.format()} · selisih ${kasDiff.format()}` });
+
+    // M7 (ADR-026): register sessions journal when they close — none may stay open into the closed period.
+    const openSessions = await this.pos.openSessions(db, companyId, end);
+    items.push({ key: 'posSessions', label: 'Semua sesi kasir sudah ditutup', ok: openSessions === 0, blocking: true, detail: openSessions === 0 ? 'Tidak ada sesi kasir yang berjalan' : `${openSessions} sesi kasir masih berjalan — kasir menutup sesi (hitung laci) dulu` });
+    for (const [key, label, mapping, sub, sign] of [
+      ['drawerCash', 'Kas Laci = modal sesi kasir yang masih berjalan', 'DRAWER_CASH', await this.pos.openFloats(db, companyId, end), 1],
+      ['cardReceivable', 'Piutang EDC/QRIS = transaksi yang belum dicairkan', 'CARD_RECEIVABLE', await this.pos.cardOutstanding(db, companyId, end), 1],
+      ['vouchers', 'Utang voucher = sisa voucher toko', 'VOUCHER_LIABILITY', await this.pos.voucherOutstanding(db, companyId, end), -1],
+    ] as const) {
+      const gl = (await this.keyBalance(db, companyId, mapping, end)).times(sign);
+      const diff = gl.minus(sub);
+      items.push({ key, label, ok: Math.abs(Number(diff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${gl.format()} · sub-ledger ${Money.of(sub).format()} · selisih ${diff.format()}` });
+    }
 
     const grni = Money.zero().minus(await this.keyBalance(db, companyId, 'GRNI', end));
     items.push({ key: 'grni', label: 'Barang diterima belum ditagih (GRNI)', ok: true, blocking: false, detail: `Saldo ${grni.format()}` });

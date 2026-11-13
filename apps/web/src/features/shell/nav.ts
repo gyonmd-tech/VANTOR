@@ -56,6 +56,14 @@ export const DISTRIBUTION_PAGES: NavLeaf[] = [
   { href: '/distribution/reports', label: 'Laporan distribusi', perm: P.distReport.view, caption: 'Lainnya' },
 ];
 
+/** Store back-office (M7, spec m7 P1/P6/P8). */
+export const STORE_PAGES: NavLeaf[] = [
+  { href: '/store/sessions', label: 'Sesi kasir & struk', perm: P.posReport.view, caption: 'Kasir' },
+  { href: '/store/money', label: 'Uang toko', perm: P.posReport.view, caption: 'Uang' },
+  { href: '/store/reports', label: 'Laporan toko', perm: P.posReport.view, caption: 'Uang' },
+  { href: '/store/terminals', label: 'Terminal & pembayaran', perm: P.posReport.view, caption: 'Pengaturan' },
+];
+
 export const ACCOUNTING_PAGES: NavLeaf[] = [
   { href: '/accounting/payables', label: 'Utang & jatuh tempo', perm: P.ap.view, caption: 'Utang' },
   { href: '/accounting/payments', label: 'Pembayaran supplier', perm: P.ap.view, caption: 'Utang' },
@@ -102,6 +110,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
   const accounting = ACCOUNTING_PAGES.filter(can);
   const sales = perms.has(P.salesOrder.view) ? SALES_PAGES.filter(can) : [];
   const distribution = DISTRIBUTION_PAGES.filter(can);
+  const store = STORE_PAGES.filter(can);
 
   const sections: NavSection[] = [
     {
@@ -120,7 +129,8 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
         ...(sales.length ? [{ key: 'sales', label: 'Penjualan', icon: 'store' as const, children: sales }] : []),
         ...(distribution.length ? [{ key: 'distribution', label: 'Distribusi', icon: 'truck' as const, children: distribution }] : []),
         ...(perms.has(P.trip.drive) ? [{ key: 'driver', label: 'Halaman sopir', icon: 'truck' as const, href: '/driver' }] : []),
-        { key: 'pos', label: 'POS Kasir', icon: 'pos', soon: 'M7' },
+        ...(perms.has(P.posSale.create) ? [{ key: 'pos', label: 'Kasir', icon: 'pos' as const, href: '/pos' }] : []),
+        ...(store.length ? [{ key: 'store', label: 'Toko', icon: 'store' as const, children: store }] : []),
       ],
     },
     {

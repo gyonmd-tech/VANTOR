@@ -13,6 +13,7 @@ import { usePurchasingSummary } from '@/features/purchasing/api';
 import { useAccountingSummary } from '@/features/accounting/api';
 import { useSalesSummary } from '@/features/sales/api';
 import { useDistributionSummary } from '@/features/distribution/api';
+import { usePosSummary } from '@/features/pos/api';
 import { roleLabel } from '@/features/dashboard/roles';
 import { StatusBadge, WarehouseSelect } from '@/features/inventory/ui';
 import { formatQty, formatRupiah, formatRupiahShort, timeAgo } from '@/lib/format';
@@ -75,6 +76,7 @@ export function Dashboard() {
         <p className="px-1 text-sm text-muted">Memuat ringkasan…</p>
       ) : null}
 
+      {perms.has(P.posReport.view) ? <StoreStrip /> : null}
       {perms.has(P.trip.view) ? <DistributionStrip /> : null}
       {perms.has(P.salesOrder.view) ? <SalesStrip /> : null}
       {perms.has(P.ap.view) ? <FinanceStrip /> : null}
@@ -425,6 +427,24 @@ function DistributionStrip() {
         <MiniStat label="Trip di jalan" value={s.tripsOnRoad} href="/distribution/trips" />
         <MiniStat label="Menunggu tutup trip" value={s.tripsToSettle} hint={`Kas sopir ${formatRupiahShort(s.driverCash)}`} href="/distribution/trips" warn={s.tripsToSettle > 0} />
         <MiniStat label="Perlu dicek" value={s.conflicts} href="/distribution/trips" danger={s.conflicts > 0} />
+      </div>
+    </Panel>
+  );
+}
+
+function StoreStrip() {
+  const { data: s } = usePosSummary(true);
+  if (!s) return null;
+  const up = Number(s.salesYesterday) > 0 ? Math.round(((Number(s.salesToday) - Number(s.salesYesterday)) / Number(s.salesYesterday)) * 100) : null;
+  return (
+    <Panel title="Toko" subtitle="Kasir hari ini, sesi laci, dana belum cair" href="/store/sessions" hrefLabel="Sesi kasir">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <MiniStat label="Penjualan hari ini" value={formatRupiahShort(s.salesToday)} hint={up === null ? 'kemarin –' : `${up >= 0 ? '+' : ''}${up}% vs kemarin`} href="/store/reports" />
+        <MiniStat label="Transaksi" value={s.transactions} hint={`rata-rata ${formatRupiahShort(s.avgBasket)}`} href="/store/sessions" />
+        <MiniStat label="Sesi berjalan" value={s.openSessions} href="/store/sessions" />
+        <MiniStat label="Selisih perlu verifikasi" value={s.toVerify} href="/store/sessions" warn={s.toVerify > 0} />
+        <MiniStat label="EDC/QRIS belum cair" value={formatRupiahShort(s.unsettled)} href="/store/money" />
+        <MiniStat label="Voucher beredar" value={formatRupiahShort(s.vouchersOutstanding)} href="/store/money" />
       </div>
     </Panel>
   );

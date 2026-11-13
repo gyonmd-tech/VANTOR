@@ -316,7 +316,57 @@ function Security({ p }: { p: MyProfileDto }) {
           </Button>
         </form>
       </section>
+      {p.pin.allowed ? <PinForm p={p} /> : null}
     </div>
+  );
+}
+
+/** M7: the 6-digit PIN a store head types at the register to approve discounts, bon, returns, cash. */
+function PinForm({ p }: { p: MyProfileDto }) {
+  const uid = useId();
+  const qc = useQueryClient();
+  const [f, setF] = useState({ currentPassword: '', pin: '', pinConfirm: '' });
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <section className="min-w-0 flex-[1_1_360px] rounded-panel bg-surface p-5">
+      <form
+        className="space-y-4"
+        noValidate
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          setErr(null);
+          setDone(null);
+          try {
+            const next = await api<MyProfileDto>('/me/pin', { method: 'PUT', body: f });
+            qc.setQueryData(profileKeys.me, next);
+            setF({ currentPassword: '', pin: '', pinConfirm: '' });
+            setDone('PIN kasir disimpan.');
+          } catch (x) {
+            setErr(x instanceof ApiError ? (x.problem.errors?.[0]?.message ?? x.message) : 'Gagal menyimpan');
+          }
+        }}
+      >
+        <h3 className="text-[17px] font-medium">PIN persetujuan kasir</h3>
+        <p className="text-[13px] text-muted">{p.pin.set ? `PIN aktif sejak ${formatDateTime(p.pin.setAt)}. Isi lagi untuk mengganti.` : 'Belum ada PIN. Kasir meminta PIN ini untuk diskon besar, bon melewati limit, retur, dan ambil uang laci.'}</p>
+        {err ? <Alert>{err}</Alert> : null}
+        {done ? <Notice>{done}</Notice> : null}
+        <Field label="Password saat ini" htmlFor={`${uid}-pw`}>
+          <Input id={`${uid}-pw`} type="password" autoComplete="current-password" value={f.currentPassword} onChange={(x) => setF({ ...f, currentPassword: x.target.value })} />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="PIN baru (6 angka)" htmlFor={`${uid}-pin`}>
+            <Input id={`${uid}-pin`} type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={f.pin} onChange={(x) => setF({ ...f, pin: x.target.value.replace(/\D/g, '') })} />
+          </Field>
+          <Field label="Ulangi PIN" htmlFor={`${uid}-pin2`}>
+            <Input id={`${uid}-pin2`} type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={f.pinConfirm} onChange={(x) => setF({ ...f, pinConfirm: x.target.value.replace(/\D/g, '') })} />
+          </Field>
+        </div>
+        <Button type="submit" disabled={f.pin.length !== 6 || !f.currentPassword}>
+          {p.pin.set ? 'Ganti PIN' : 'Simpan PIN'}
+        </Button>
+      </form>
+    </section>
   );
 }
 

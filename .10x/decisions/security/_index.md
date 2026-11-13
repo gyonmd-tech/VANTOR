@@ -8,3 +8,4 @@ Checklist per fitur: docs/foundation/08 §7.
 - [m4-accounting](m4-accounting.md) — izin keuangan, buku besar append-only
 - [m5-sales](m5-sales.md) — scope salesman, kas lapangan
 - [m6-distribution](m6-distribution.md) — isolasi sopir, idempotensi, lampiran, Kas Sopir
+- [m7-pos](m7-pos.md) — terminal ber-token, PIN & override sekali pakai, harga dari server

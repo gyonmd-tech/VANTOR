@@ -4,10 +4,30 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
-### Diubah
-- **Palet brand Vantor** diterapkan ke seluruh UI (token `globals.css`, terang & gelap): latar `#F4F5F8`, panel putih, kartu dalam `#ECEEF3`, ink `#0F141B`, teks redup `#5B6270`, garis `#D9DCE4`, aksen lime `#A3D30F` (hanya sebagai latar, teks di atasnya selalu ink), status sukses/peringatan/bahaya/info dari brand kit. Halaman masuk dan warna identitas Limau/Malam ikut disesuaikan. Font (Inter/JetBrains Mono) dan radius belum diubah.
+## [0.8.0] — 2026-11-13 — M7a POS Kasir (online)
 
 ### Ditambahkan
+- **Layar kasir `/pos`** (layar penuh, keyboard & scanner): aktivasi terminal dengan kode sekali pakai, buka hari & sesi laci (hitung pecahan), scan barcode/kode, cari produk (F2), qty (F4), diskon (F6), pelanggan grosir (F8), bayar (F10); harga, promo, bonus & PPN dihitung server; pembayaran campuran tunai/QRIS/debit/kartu kredit/e-wallet/transfer/voucher; kembalian hanya dari tunai; cetak struk & cetak ulang.
+- **Pelanggan grosir di kasir**: harga grosir per DUS, **bon** (piutang) dengan cek limit kredit & tunggakan; lewat limit → PIN Kepala Toko.
+- **PIN Kepala Toko** (Profil → Keamanan): diskon di atas batas kasir, retur ≥ Rp 100.000, cash drop, kas kecil, lewat limit kredit. PIN salah 5× → terkunci 15 menit.
+- **Sesi laci per kasir**: serah-terima antar kasir di terminal yang sama, cash drop ke brankas, tambah modal, kas kecil dengan foto bukti, **X report**, tutup sesi dengan hitung pecahan & selisih (di atas Rp 50.000 wajib catatan + verifikasi), tutup hari dengan **laporan Z**.
+- **Retur kasir**: dengan atau tanpa struk, kondisi baik (kembali ke rak jual) / rusak (karantina toko), refund tunai, voucher, metode asal, nota kredit (bon) atau **tukar barang**; voucher belanja dengan masa berlaku.
+- **Menu Toko** (Kepala Toko, Manajer Ops, keuangan): Terminal & penyedia pembayaran (MDR, rekening pencairan), Sesi & struk (verifikasi, **tutup paksa** sesi, cari & cetak ulang struk), Uang toko (saldo brankas, setoran ke bank, pencairan QRIS/EDC dengan MDR), Laporan (penjualan per metode/kasir/jam, override PIN); strip Toko di dashboard.
+- **Akuntansi POS**: satu jurnal ringkas per sesi (penjualan, PPN, piutang EDC/QRIS, voucher, bon, retur, HPP, cash drop, kas kecil, selisih), jurnal modal awal, setoran, dan pencairan; akun baru 2-1600 Utang Voucher & 6-1900 Beban MDR; checklist tutup periode: sesi kasir terbuka (memblokir), Kas Laci, Piutang EDC/QRIS, Utang Voucher.
+- Peran **Kasir** dengan akun demo `kasir.bks`, `kasir.cbt`, `kasir.tmb`; 2 terminal per toko; 6 penyedia pembayaran. Akun kasir langsung ke `/pos` setelah masuk.
+- Data dummy `uv run seed-pos`: satu hari dagang di 3 toko (hari ini).
+- **Demo Docker Compose** `infra/demo/` (PostgreSQL, migrasi + seed, API, web, profil `data` untuk data dummy).
+
+### Diubah
+- Sinkron izin saat API start memakai batas waktu transaksi 60 detik (API sempat gagal start di mesin sibuk).
+- ADR-006 (POS online) digantikan ADR-025 (POS offline-first; offline penuh menyusul di M7b v0.8.1).
+
+### Profil, halaman masuk & brand (sudah di main sebelum M7a)
+
+#### Diubah
+- **Palet brand Vantor** diterapkan ke seluruh UI (token `globals.css`, terang & gelap): latar `#F4F5F8`, panel putih, kartu dalam `#ECEEF3`, ink `#0F141B`, teks redup `#5B6270`, garis `#D9DCE4`, aksen lime `#A3D30F` (hanya sebagai latar, teks di atasnya selalu ink), status sukses/peringatan/bahaya/info dari brand kit. Halaman masuk dan warna identitas Limau/Malam ikut disesuaikan. Font (Inter/JetBrains Mono) dan radius belum diubah.
+
+#### Ditambahkan
 - **Profil saya** (`/account`): banner identitas (motif × warna, atau foto banner 4:1) + foto profil (atau monogram berwarna), status kerja (Bertugas/Istirahat/Cuti sampai tanggal), motto & keahlian, statistik bulan ini (dokumen diproses, approval diputuskan + rata-rata jam, hari aktif, masuk terakhir), tab Ringkasan · Aktivitas · Akses & cabang · Keamanan · Preferensi.
 - **Ubah tampilan**: pilih motif & warna (atau acak), unggah foto profil (dipotong 400×400 di browser) dan foto banner; **Edit profil**: motto, keahlian, telepon, status.
 - Keamanan: daftar perangkat aktif + keluarkan sesi lain; ganti password pindah ke tab Keamanan. Preferensi notifikasi tersimpan per pengguna.
@@ -18,10 +38,10 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 - API: galat domain menyertakan `meta` (login: `attemptsLeft`, `retryAfterSec`).
 - **Logo resmi Vantor** dari brand kit di sidebar, header mobile, dan halaman masuk; favicon, ikon aplikasi (apple-touch, 192/512, maskable), manifest, gambar OG, `theme-color`.
 
-### Diubah
+#### Diubah
 - Label "Password" di halaman masuk menjadi "Kata sandi".
 
-### Diperbaiki
+#### Diperbaiki
 - File statis (logo, ikon, manifest) tidak lagi dialihkan ke halaman masuk oleh proxy.
 - Statistik profil membaca tabel `core.audit_log` (sebelumnya salah nama → 500).
 

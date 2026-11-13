@@ -71,6 +71,18 @@ export class PartnersFacade {
     );
   }
 
+  /** M7: active customers with a price list, by code/name/phone (the register's F6). */
+  async searchCustomers(db: Db, companyId: string, q: string, take = 20): Promise<CustomerRef[]> {
+    const term = q.trim();
+    const rows = await db.partner.findMany({
+      where: { companyId, isActive: true, isCustomer: true, customer: { priceListId: { not: null } }, ...(term ? { OR: [{ code: { contains: term, mode: 'insensitive' } }, { name: { contains: term, mode: 'insensitive' } }, { phone: { contains: term } }] } : {}) },
+      select: { id: true },
+      orderBy: { name: 'asc' },
+      take,
+    });
+    return [...(await this.customers(db, companyId, rows.map((r) => r.id))).values()];
+  }
+
   /** Customer ids assigned to a salesman (SAL-R09). */
   async customerIdsOfSalesman(db: Db, companyId: string, salesmanId: string): Promise<string[]> {
     const rows = await db.customerProfile.findMany({ where: { salesmanId, partner: { companyId } }, select: { partnerId: true } });

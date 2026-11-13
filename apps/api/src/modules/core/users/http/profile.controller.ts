@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { appearanceInputSchema, imageUploadSchema, notifyInputSchema, profileInputSchema } from '@vantor/contracts';
+import { appearanceInputSchema, imageUploadSchema, notifyInputSchema, pinSetSchema, profileInputSchema } from '@vantor/contracts';
 import { CurrentActor, type Actor } from '../../../../platform/auth/actor.js';
 import { ProfileService } from '../application/profile.service.js';
 
@@ -36,6 +36,11 @@ export class ProfileController {
   @Put('me/notifications')
   notify(@CurrentActor() a: Actor, @Body({ schema: notifyInputSchema }) dto: Out<typeof notifyInputSchema>) {
     return this.profiles.notify(a, dto);
+  }
+
+  @Put('me/pin')
+  pin(@CurrentActor() a: Actor, @Body({ schema: pinSetSchema }) dto: Out<typeof pinSetSchema>) {
+    return this.profiles.setPin(a, dto);
   }
 
   @Post('me/photo')

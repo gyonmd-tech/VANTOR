@@ -1,0 +1,100 @@
+# Vantor ERP — full local demo in Docker (ADR-025 / m7 Q7: Docker Compose locally, VPS later).
+#
+#   docker compose --env-file .env -f infra/demo/docker-compose.yml up -d --build
+#   docker compose --env-file .env -f infra/demo/docker-compose.yml --profile data run --rm data
+#
+# Values come from the root .env (APP_DB_PASSWORD, ANALYTICS_DB_PASSWORD, SEED_*); hosts and
+# ports are fixed here. Open http://localhost:3000. The cashier register is /pos.
+name: vantor-demo
+
+x-db-url: &db-url postgresql://app_rw:${APP_DB_PASSWORD:?isi APP_DB_PASSWORD di .env}@db:5432/vantor?schema=core
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres}
+      TZ: Asia/Jakarta
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports: ["${DEMO_DB_PORT:-5433}:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+
+  db-init:
+    image: postgres:16-alpine
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres}
+    command: >
+      psql -h db -U postgres -d postgres -v ON_ERROR_STOP=1
+      -v app_password=${APP_DB_PASSWORD} -v analytics_password=${ANALYTICS_DB_PASSWORD:?isi ANALYTICS_DB_PASSWORD di .env}
+      -f /sql/01-roles-and-databases.sql
+    volumes:
+      - ../db/init:/sql:ro
+
+  migrate:
+    build: { context: ../.., dockerfile: infra/demo/Dockerfile }
+    image: vantor-demo:latest
+    depends_on: { db-init: { condition: service_completed_successfully } }
+    environment:
+      DATABASE_URL: *db-url
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?isi SEED_ADMIN_PASSWORD di .env}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+    working_dir: /repo/apps/api
+    # Idempotent: migrations already applied are skipped and the seed upserts.
+    command: sh -c "npx prisma migrate deploy && npx tsx prisma/seed.ts"
+
+  api:
+    image: vantor-demo:latest
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    environment:
+      DATABASE_URL: *db-url
+      API_PORT: 4000
+      WEB_ORIGIN: http://localhost:3000
+      TZ: Asia/Jakarta
+    command: ["node", "--enable-source-maps", "apps/api/dist/main.js"]
+    ports: ["4000:4000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      retries: 30
+      start_period: 30s
+
+  web:
+    image: vantor-demo:latest
+    depends_on: { api: { condition: service_healthy } }
+    environment:
+      TZ: Asia/Jakarta
+    working_dir: /repo/apps/web
+    command: ["npx", "next", "start", "--port", "3000"]
+    ports: ["3000:3000"]
+
+  # Dummy data through the API (same generators as `uv run seed-*` on the host). Run on demand.
+  data:
+    profiles: ["data"]
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+    depends_on: { api: { condition: service_healthy } }
+    working_dir: /data
+    volumes:
+      - ../../services/data:/data
+      - uvcache:/root/.cache/uv
+    environment:
+      API_ORIGIN: http://api:4000
+      UV_PROJECT_ENVIRONMENT: /opt/venv
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:?isi SEED_DEMO_PASSWORD di .env untuk data dummy}
+      TZ: Asia/Jakarta
+    command: >
+      sh -c "uv sync --frozen
+      && uv run seed-master && uv run seed-stock && uv run seed-purchasing
+      && uv run seed-sales && uv run seed-distribution && uv run seed-accounting
+      && uv run seed-pos"
+
+volumes:
+  pgdata:
+  uvcache:

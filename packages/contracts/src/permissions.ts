@@ -46,7 +46,18 @@ export const P = {
   picklist: { view: 'distribution.picklist.view', manage: 'distribution.picklist.manage' },
   trip: { view: 'distribution.trip.view', manage: 'distribution.trip.manage', drive: 'distribution.trip.drive', settle: 'distribution.trip.settle' },
   distReport: { view: 'distribution.report.view' },
+  posSale: { create: 'pos.sale.create' },
+  posSession: { manage: 'pos.session.manage' },
+  posOverride: { approve: 'pos.override.approve' },
+  posTerminal: { manage: 'pos.terminal.manage' },
+  posCash: { manage: 'pos.cash.manage' },
+  posReport: { view: 'pos.report.view' },
+  posSettlement: { manage: 'pos.settlement.manage' },
+  posProvider: { manage: 'pos.provider.manage' },
 } as const;
+
+/** Permissions that grant entry to the Store (POS back-office) area (any one of them). */
+export const STORE_AREA_PERMISSIONS = ['pos.terminal.manage', 'pos.cash.manage', 'pos.report.view', 'pos.settlement.manage', 'pos.provider.manage'] as const;
 
 /** Permissions that grant entry to the Distribution area (any one of them). */
 export const DISTRIBUTION_AREA_PERMISSIONS = [P.picklist.view, P.picklist.manage, P.trip.view, P.trip.manage, P.trip.settle, P.distReport.view, P.vehicle.manage, P.employee.manage] as const;
@@ -140,4 +151,12 @@ export const PERMISSION_GROUPS: { module: string; label: string }[] = [
   { module: 'distribution.picklist', label: 'Pick list' },
   { module: 'distribution.trip', label: 'Trip pengiriman' },
   { module: 'distribution.report', label: 'Laporan distribusi' },
+  { module: 'pos.sale', label: 'Kasir: transaksi' },
+  { module: 'pos.session', label: 'Kasir: sesi laci' },
+  { module: 'pos.override', label: 'Kasir: PIN atasan' },
+  { module: 'pos.terminal', label: 'Terminal kasir' },
+  { module: 'pos.cash', label: 'Uang toko' },
+  { module: 'pos.report', label: 'Laporan toko' },
+  { module: 'pos.settlement', label: 'Pencairan EDC/QRIS' },
+  { module: 'pos.provider', label: 'Penyedia pembayaran' },
 ];

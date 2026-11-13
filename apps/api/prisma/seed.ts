@@ -51,21 +51,24 @@ const PICK_VIEW = 'distribution.picklist.view';
 const TRIP_VIEW = 'distribution.trip.view';
 const DIST_REPORT = 'distribution.report.view';
 const FLEET = ['core.vehicle.manage', 'core.employee.manage'];
+// M7 POS (spec m7-pos).
+const POS_CASHIER = ['pos.sale.create', 'pos.session.manage'];
+const POS_HEAD = [...POS_CASHIER, 'pos.override.approve', 'pos.terminal.manage', 'pos.cash.manage', 'pos.report.view'];
 const INV_MANAGE = [STOCK, COST, 'inventory.transfer.request', 'inventory.transfer.manage', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'inventory.reorder.manage'];
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
     code: 'DIRECTOR',
     name: 'Direktur',
-    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, SO_VIEW, AR_VIEW, TRIP_VIEW, DIST_REPORT],
+    permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.audit.view', 'core.system.view', 'core.setting.view', 'core.branch.view', 'core.user.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, SO_VIEW, AR_VIEW, TRIP_VIEW, DIST_REPORT, 'pos.report.view'],
   },
-  { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, PO_VIEW, 'purchasing.request.create', ...FLEET, PICK_VIEW, TRIP_VIEW, DIST_REPORT] },
+  { code: 'OPS_MANAGER', name: 'Manajer Operasional', permissions: [...VIEW, DECIDE, 'core.branch.view', ...INV_MANAGE, PO_VIEW, 'purchasing.request.create', ...FLEET, PICK_VIEW, TRIP_VIEW, DIST_REPORT, 'pos.terminal.manage', 'pos.cash.manage', 'pos.report.view'] },
   { code: 'SALES_MANAGER', name: 'Manajer Penjualan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.partner.manage', 'core.price.manage', 'core.datahub.import', 'core.datahub.export', STOCK, 'core.branch.view', SO_VIEW, 'sales.order.manage', 'sales.return.manage', AR_VIEW, 'core.promo.manage'] },
   { code: 'SALES_ADMIN', name: 'Admin Sales', permissions: [...VIEW, ...MASTER_VIEW, STOCK, 'core.branch.view', SO_VIEW, 'sales.order.manage', 'sales.delivery.manage', 'sales.return.manage', AR_VIEW, PICK_VIEW] },
   { code: 'SALESMAN', name: 'Salesman', permissions: [...VIEW, ...MASTER_VIEW, STOCK, SO_VIEW, 'sales.order.manage', 'sales.collection.create', 'sales.return.manage'] },
-  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST, PO_VIEW, 'purchasing.invoice.manage', 'core.branch.view', REPORT, AP_VIEW, 'accounting.payment.manage', 'accounting.period.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage', TRIP_VIEW, 'distribution.trip.settle'] },
+  { code: 'FINANCE_MANAGER', name: 'Manajer Keuangan', permissions: [...VIEW, ...MASTER_VIEW, DECIDE, 'core.setting.view', 'core.setting.manage', STOCK, COST, PO_VIEW, 'purchasing.invoice.manage', 'core.branch.view', REPORT, AP_VIEW, 'accounting.payment.manage', 'accounting.period.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage', TRIP_VIEW, 'distribution.trip.settle', 'pos.settlement.manage', 'pos.provider.manage', 'pos.report.view', 'pos.cash.manage'] },
   { code: 'ACCOUNTANT', name: 'Akuntan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', STOCK, COST, PO_VIEW, REPORT, AP_VIEW, 'accounting.coa.manage', 'accounting.journal.manage', 'accounting.cash.manage', SO_VIEW, AR_VIEW] },
-  { code: 'FINANCE_STAFF', name: 'Staf Keuangan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', PO_VIEW, AP_VIEW, 'accounting.payment.manage', 'accounting.cash.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage', TRIP_VIEW, 'distribution.trip.settle'] },
+  { code: 'FINANCE_STAFF', name: 'Staf Keuangan', permissions: [...VIEW, ...MASTER_VIEW, 'core.branch.view', PO_VIEW, AP_VIEW, 'accounting.payment.manage', 'accounting.cash.manage', SO_VIEW, AR_VIEW, 'sales.receipt.manage', TRIP_VIEW, 'distribution.trip.settle', 'pos.settlement.manage', 'pos.cash.manage', 'pos.report.view'] },
   { code: 'PURCHASING_STAFF', name: 'Staff Purchasing', permissions: [...VIEW, ...MASTER_VIEW, 'core.product.create', 'core.product.update', 'core.category.manage', 'core.partner.manage', 'core.datahub.import', 'core.datahub.export', STOCK, COST, 'inventory.reorder.manage', PO_VIEW, 'purchasing.order.manage', 'purchasing.return.manage', 'purchasing.invoice.manage'] },
   {
     code: 'WAREHOUSE_HEAD',
@@ -75,9 +78,9 @@ const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSyst
   {
     code: 'STORE_HEAD',
     name: 'Kepala Toko',
-    permissions: [...VIEW, DECIDE, STOCK, 'inventory.transfer.request', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create'],
+    permissions: [...VIEW, DECIDE, STOCK, 'inventory.transfer.request', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'core.partner.view', ...POS_HEAD],
   },
-  { code: 'CASHIER', name: 'Kasir', permissions: [...VIEW, STOCK] },
+  { code: 'CASHIER', name: 'Kasir', permissions: [...VIEW, STOCK, 'core.partner.view', ...POS_CASHIER] },
   {
     code: 'DISPATCHER',
     name: 'Dispatcher',
@@ -91,6 +94,8 @@ type Loc = [code: string, name: string, type: string];
 const STORE_LOCATIONS: Loc[] = [
   ['RAK-DISPLAY', 'Rak display toko', 'DISPLAY'],
   ['GUDANG-BELAKANG', 'Gudang belakang toko', 'STORAGE'],
+  // M7: damaged/expired goods a customer brings back to the register (POS returns).
+  ['KARANTINA', 'Karantina barang rusak/ED', 'QUARANTINE'],
 ];
 const WAREHOUSES: { branch: string; code: string; name: string; locations: Loc[] }[] = [
   {
@@ -135,6 +140,10 @@ const FORMATS: [docType: string, name: string, pattern: string, reset: 'MONTHLY'
   ['PCK', 'Pick List', STD, 'MONTHLY'],
   ['TRP', 'Trip Pengiriman', STD, 'MONTHLY'],
   ['STL', 'Tutup Trip', STD, 'MONTHLY'],
+  ['PRN', 'Retur Kasir', '{BRANCH}R{YY}{MM}{SEQ:5}', 'MONTHLY'],
+  ['SHF', 'Sesi Kasir', STD, 'MONTHLY'],
+  ['SDP', 'Setoran Toko', STD, 'MONTHLY'],
+  ['EDC', 'Pencairan EDC/QRIS', STD, 'MONTHLY'],
   ['TEST', 'Uji Aturan Approval', 'UJI/{BRANCH}/{YYYY}/{SEQ:4}', 'YEARLY'],
 ];
 
@@ -308,6 +317,17 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     await db.employee.upsert({ where: { companyId_code: { companyId: company.id, code } }, create: { id: uuidv7(), companyId: company.id, code, name, position, phone, branchId: dc }, update: {} });
   }
 
+  // ─── M7: two cashier terminals per store and the payment providers (never overwritten) ─
+  for (const store of ['TK-BKS', 'TK-CBT', 'TK-TMB']) {
+    const wh = await db.warehouse.findFirst({ where: { companyId: company.id, branchId: branchByCode[store]! } });
+    const loc = wh ? await db.location.findFirst({ where: { warehouseId: wh.id, type: 'DISPLAY' } }) : null;
+    if (!wh || !loc) continue;
+    for (const n of [1, 2]) {
+      const code = `${store}-K${n}`;
+      await db.posTerminal.upsert({ where: { companyId_code: { companyId: company.id, code } }, create: { id: uuidv7(), companyId: company.id, code, name: `Kasir ${n} ${store}`, branchId: branchByCode[store]!, warehouseId: wh.id, locationId: loc.id, receiptWidth: 80 }, update: {} });
+    }
+  }
+
   // ─── M4: chart of accounts (SAK EP), posting keys and cash/bank accounts (never overwritten) ─
   const accountIds: Record<string, string> = {};
   for (const a of DEFAULT_COA) {
@@ -332,6 +352,20 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     });
   }
 
+  // ─── M7: payment providers settle to the operating banks (MDR from the case study) ─
+  const bank = (code: string) => db.cashAccount.findUnique({ where: { companyId_code: { companyId: company.id, code } }, select: { id: true } });
+  for (const [code, name, method, mdr, bankCode] of [
+    ['QRIS-BRI', 'QRIS BRI', 'QRIS', '0.7000', 'BCA-OPS'],
+    ['EDC-BCA', 'EDC BCA (debit)', 'DEBIT', '0.1500', 'BCA-OPS'],
+    ['EDC-MDR', 'EDC Mandiri (kartu kredit)', 'CREDIT_CARD', '1.8000', 'MDR-OPS'],
+    ['GOPAY', 'GoPay', 'EWALLET', '0.7000', 'BCA-OPS'],
+    ['OVO', 'OVO', 'EWALLET', '0.7000', 'BCA-OPS'],
+    ['TRF-BCA', 'Transfer ke BCA', 'TRANSFER', '0.0000', 'BCA-OPS'],
+  ] as const) {
+    const b = await bank(bankCode);
+    await db.posPaymentProvider.upsert({ where: { companyId_code: { companyId: company.id, code } }, create: { id: uuidv7(), companyId: company.id, code, name, method, mdrPct: mdr, bankCashAccountId: b?.id ?? null }, update: {} });
+  }
+
   // ─── Demo approvers, only when SEED_DEMO_PASSWORD is set ────────────────
   const demoPassword = process.env.SEED_DEMO_PASSWORD;
   if (demoPassword && demoPassword !== 'change-me') {
@@ -353,6 +387,9 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       ['dispatcher', 'Nanang Kosim', 'DISPATCHER', ['HO', 'DC-CKR'].map((c) => branchByCode[c]!)],
       ['sopir.1', 'Asep Saepudin', 'DRIVER', [dc]],
       ['sopir.2', 'Joko Prasetyo', 'DRIVER', [dc]],
+      ['kasir.bks', 'Nur Aini', 'CASHIER', [branchByCode['TK-BKS']!]],
+      ['kasir.cbt', 'Ika Pratiwi', 'CASHIER', [branchByCode['TK-CBT']!]],
+      ['kasir.tmb', 'Wulan Sari', 'CASHIER', [branchByCode['TK-TMB']!]],
     ];
     for (const [username, fullName, role, branches] of demo) {
       const u = await db.user.upsert({
@@ -389,6 +426,9 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     dispatcher: { motif: 'JALUR', color: 'LANGIT', motto: 'Truk penuh berangkat, truk kosong tidak pulang.', skills: ['Rute', 'Pick list', 'Armada'], joined: '2020-03-02', phone: '0812-1000-0014' },
     'sopir.1': { motif: 'JALUR', color: 'PASIR', motto: 'Barang sampai, pelanggan senyum.', skills: ['SIM B1', 'Bekasi–Cikarang', 'COD'], joined: '2019-09-16', phone: '0813-2000-0001' },
     'sopir.2': { motif: 'KONTUR', color: 'BATA', motto: 'Pelan asal selamat, tepat asal lengkap.', skills: ['SIM B1', 'Tambun–Cibitung'], joined: '2021-02-08', phone: '0813-2000-0002' },
+    'kasir.bks': { motif: 'TITIK', color: 'LIMAU', motto: 'Scan cepat, kembalian pas.', skills: ['Kasir', 'Retur', 'QRIS'], joined: '2022-10-03', phone: '0813-3000-0001' },
+    'kasir.cbt': { motif: 'GELOMBANG', color: 'LANGIT', motto: 'Senyum dulu, struk kemudian.', skills: ['Kasir', 'Display'], joined: '2023-03-13', phone: '0813-3000-0002' },
+    'kasir.tmb': { motif: 'KEMASAN', color: 'DAUN', motto: 'Laci rapi, selisih nol.', skills: ['Kasir', 'Opname rak'], joined: '2023-07-24', phone: '0813-3000-0003' },
   };
   const profileUsers = await db.user.findMany({ where: { companyId: company.id, username: { in: Object.keys(PROFILES) } }, select: { id: true, username: true } });
   for (const u of profileUsers) {
