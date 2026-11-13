@@ -66,6 +66,7 @@ export function Terminals() {
             { key: 'store', header: 'Toko', render: (r) => `${r.branch.code} · rak ${r.location.code}` },
             { key: 'w', header: 'Struk', render: (r) => `${r.receiptWidth} mm` },
             { key: 'now', header: 'Sekarang', render: (r) => (r.openSession ? `Sesi ${r.openSession.cashier}` : r.openDay ? `Hari ${r.openDay.businessDate} buka` : '–') },
+            { key: 'sync', header: 'Sinkron offline', render: (r) => (r.lastSyncAt || r.numbersLeft !== null ? <span className="text-xs">{r.lastSyncAt ? formatDateTime(r.lastSyncAt) : 'belum'}{r.queueReported ? ` · ${r.queueReported} menunggu` : ''}{r.numbersLeft !== null ? ` · sisa nomor ${r.numbersLeft}` : ''}</span> : '–') },
             { key: 'dev', header: 'Perangkat', render: (r) => (!r.isActive ? <Badge tone="warning">Nonaktif</Badge> : r.activated ? <Badge tone="success">Aktif · {r.lastSeenAt ? formatDateTime(r.lastSeenAt) : ''}</Badge> : r.activationPending ? <Badge tone="info">Menunggu aktivasi</Badge> : <Badge tone="neutral">Belum aktif</Badge>) },
             {
               key: 'a',

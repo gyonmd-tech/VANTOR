@@ -321,7 +321,7 @@ function Security({ p }: { p: MyProfileDto }) {
   );
 }
 
-/** M7: the 6-digit PIN a store head types at the register to approve discounts, bon, returns, cash. */
+/** M7: the store head's approval PIN at the register; M7b: also every cashier's offline sign-in PIN. */
 function PinForm({ p }: { p: MyProfileDto }) {
   const uid = useId();
   const qc = useQueryClient();
@@ -347,8 +347,10 @@ function PinForm({ p }: { p: MyProfileDto }) {
           }
         }}
       >
-        <h3 className="text-[17px] font-medium">PIN persetujuan kasir</h3>
-        <p className="text-[13px] text-muted">{p.pin.set ? `PIN aktif sejak ${formatDateTime(p.pin.setAt)}. Isi lagi untuk mengganti.` : 'Belum ada PIN. Kasir meminta PIN ini untuk diskon besar, bon melewati limit, retur, dan ambil uang laci.'}</p>
+        <h3 className="text-[17px] font-medium">PIN kasir</h3>
+        <p className="text-[13px] text-muted">
+          {p.pin.set ? `PIN aktif sejak ${formatDateTime(p.pin.setAt)}. Isi lagi untuk mengganti.` : 'Belum ada PIN.'} PIN dipakai untuk masuk kasir saat internet putus dan, bagi Kepala Toko, untuk menyetujui diskon besar, bon melewati limit, retur, dan ambil uang laci. Mengganti PIN membuat persetujuan offline lama perlu dicek.
+        </p>
         {err ? <Alert>{err}</Alert> : null}
         {done ? <Notice>{done}</Notice> : null}
         <Field label="Password saat ini" htmlFor={`${uid}-pw`}>
