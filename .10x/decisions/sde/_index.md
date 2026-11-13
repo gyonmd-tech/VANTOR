@@ -10,3 +10,4 @@ Pola acuan: modul `core/products`. Build API memakai `tsc` (lihat deviasi M0).
 - [m5-sales](m5-sales.md) — M5 selesai, TD-22..24
 - [m6-distribution](m6-distribution.md) — M6 selesai, TD-25..30
 - [m7-pos](m7-pos.md) — M7a selesai, TD-31..36
+- [m7b-pos-offline](m7b-pos-offline.md) — M7b selesai, TD-37..40

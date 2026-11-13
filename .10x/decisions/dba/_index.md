@@ -8,3 +8,4 @@ Satu schema per modul (ADR-003). Migrasi maju saja; test tidak pernah reset DB.
 - [m5-sales](m5-sales.md) — schema sales, reservasi CHECK
 - [m6-distribution](m6-distribution.md) — schema distribution, CHECK kolektor, idempotensi
 - [m7-pos](m7-pos.md) — schema pos, index unik parsial, client_id idempoten
+- [m7b-pos-offline](m7b-pos-offline.md) — paket, snapshot, jatah nomor, Perlu dicek

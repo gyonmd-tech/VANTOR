@@ -40,3 +40,4 @@ Ide ditinjau saat review milestone: dijadwalkan ke milestone tertentu, tetap di 
 | 2026-11-13 | Penjualan voucher/gift card (voucher kini hanya dari refund) | pos | 1 | 2 | Setelah M7 |
 | 2026-11-13 | Pembulatan tunai ke Rp 100 (TD-31) | pos | 2 | 1 | M7b |
 | 2026-11-13 | Program poin/member pelanggan ritel | pos | 2 | 3 | Setelah M8 |
+| 2026-11-13 | `next build` di CI (build produksi sempat rusak tanpa ketahuan) + uji reload offline kasir di CI | devops | 3 | 1 | Segera (M7c) |
