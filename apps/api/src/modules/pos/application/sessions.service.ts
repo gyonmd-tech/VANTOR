@@ -76,37 +76,46 @@ export class SessionsService {
     return this.prisma
       .tx(async (tx) => {
         const t = await this.scope.device(tx, actor, terminalId, token);
+        await this.openDayTx(tx, actor, t, clientId);
+      })
+      .then(() => this.context(actor, terminalId, token));
+  }
+
+  /** `off` = opened on the register without internet: its own id & business date (M7b). */
+  async openDayTx(tx: Tx, actor: Actor, t: TerminalRow, clientId: string, off?: { at: Date; businessDate: string }): Promise<void> {
         const prior = await tx.posTerminalDay.findUnique({ where: { clientId } });
         if (prior) {
           if (prior.terminalId !== t.id) throw new DomainError('POS_CLIENT_ID_MISMATCH', 'clientId sudah dipakai untuk aksi lain');
           return;
         }
-        const today = jakartaToday();
+        const today = off?.businessDate ?? jakartaToday();
         const open = await tx.posTerminalDay.findFirst({ where: { terminalId: t.id, status: 'OPEN' } });
         if (open) {
           if (dateOnly(open.businessDate) === today) return;
           throw new DomainError('POS_DAY_PREVIOUS_OPEN', `Hari ${dateOnly(open.businessDate)} di terminal ini belum ditutup — tutup dulu (laporan Z)`);
         }
         if (await tx.posTerminalDay.findUnique({ where: { terminalId_businessDate: { terminalId: t.id, businessDate: toDate(today) } } })) throw new DomainError('POS_DAY_CLOSED_CONFLICT', 'Hari ini sudah ditutup di terminal ini');
-        const id = uuidv7();
-        await tx.posTerminalDay.create({ data: { id, companyId: actor.companyId, clientId, terminalId: t.id, branchId: t.branchId, businessDate: toDate(today), status: 'OPEN', openedBy: actor.userId } });
-        await this.audit.record(tx, actor, { action: 'OPEN_DAY', entity: 'pos.terminal_day', entityId: id, after: { terminal: t.code, date: today } });
-      })
-      .then(() => this.context(actor, terminalId, token));
+        const id = off ? clientId : uuidv7();
+        await tx.posTerminalDay.create({ data: { id, companyId: actor.companyId, clientId, terminalId: t.id, branchId: t.branchId, businessDate: toDate(today), status: 'OPEN', openedBy: actor.userId, offline: !!off, ...(off ? { openedAt: off.at } : {}) } });
+        await this.audit.record(tx, actor, { action: 'OPEN_DAY', entity: 'pos.terminal_day', entityId: id, after: { terminal: t.code, date: today, offline: !!off } });
   }
 
   closeDay(actor: Actor, terminalId: string | undefined, token: string | undefined): Promise<ZReportDto> {
     return this.prisma.tx(async (tx) => {
       const t = await this.scope.device(tx, actor, terminalId, token);
-      const day = await tx.posTerminalDay.findFirst({ where: { terminalId: t.id, status: 'OPEN' } });
+      return this.closeDayTx(tx, actor, t);
+    });
+  }
+
+  async closeDayTx(tx: Tx, actor: Actor, t: TerminalRow, off?: { at: Date; dayId: string }): Promise<ZReportDto> {
+      const day = await tx.posTerminalDay.findFirst({ where: { terminalId: t.id, status: 'OPEN', ...(off ? { id: off.dayId } : {}) } });
       if (!day) throw new DomainError('POS_DAY_STATE_CONFLICT', 'Tidak ada hari yang terbuka di terminal ini');
       if (await tx.posDrawerSession.count({ where: { dayId: day.id, status: 'OPEN' } })) throw new DomainError('POS_DAY_STATE_CONFLICT', 'Masih ada sesi kasir yang berjalan — tutup semua sesi dulu');
       const z = await this.zReport(tx, actor, day.id);
-      await tx.posTerminalDay.update({ where: { id: day.id }, data: { status: 'CLOSED', closedBy: actor.userId, closedAt: new Date(), zReport: z as unknown as Prisma.InputJsonValue } });
+      await tx.posTerminalDay.update({ where: { id: day.id }, data: { status: 'CLOSED', closedBy: actor.userId, closedAt: off?.at ?? new Date(), zReport: z as unknown as Prisma.InputJsonValue } });
       await this.outbox.add(tx, makeEvent(actor, { type: PosEvents.TerminalDayClosed, branchId: t.branchId, aggregate: { type: 'TerminalDay', id: day.id, documentNo: `${t.code}/${dateOnly(day.businessDate)}` }, summary: { sales: z.totals.sales, total: z.totals.salesTotal }, payload: { terminalId: t.id, dayId: day.id, date: dateOnly(day.businessDate), branchId: t.branchId } }));
       await this.audit.record(tx, actor, { action: 'CLOSE_DAY', entity: 'pos.terminal_day', entityId: day.id, after: { terminal: t.code, sales: z.totals.salesTotal } });
-      return { ...z, closedAt: new Date().toISOString(), closedBy: (await this.scope.names(tx, actor.companyId, [actor.userId])).get(actor.userId) ?? null };
-    });
+      return { ...z, closedAt: (off?.at ?? new Date()).toISOString(), closedBy: (await this.scope.names(tx, actor.companyId, [actor.userId])).get(actor.userId) ?? null };
   }
 
   async zReport(db: Db, actor: Actor, dayId: string): Promise<ZReportDto> {
@@ -134,22 +143,31 @@ export class SessionsService {
     return this.prisma
       .tx(async (tx) => {
         const t = await this.scope.device(tx, actor, terminalId, token);
+        await this.openSessionTx(tx, actor, t, dto);
+      })
+      .then(() => this.context(actor, terminalId, token));
+  }
+
+  /** `off` = opened offline: on the given day, with its own id; a cashier clash is reported, not refused (M7b). */
+  async openSessionTx(tx: Tx, actor: Actor, t: TerminalRow, dto: { clientId: string; count: DenominationCount }, off?: { at: Date; dayId: string; onClash: (other: { id: string; docNo: string; terminalId: string }) => Promise<void> }): Promise<void> {
         const prior = await tx.posDrawerSession.findUnique({ where: { clientId: dto.clientId } });
         if (prior) {
           if (prior.terminalId !== t.id || prior.cashierId !== actor.userId) throw new DomainError('POS_CLIENT_ID_MISMATCH', 'clientId sudah dipakai untuk aksi lain');
           return;
         }
-        const day = await tx.posTerminalDay.findFirst({ where: { terminalId: t.id, status: 'OPEN' } });
+        const day = await tx.posTerminalDay.findFirst({ where: { terminalId: t.id, status: 'OPEN', ...(off ? { id: off.dayId } : {}) } });
         if (!day) throw new DomainError('POS_DAY_STATE_CONFLICT', 'Buka hari terminal dulu');
-        if (dateOnly(day.businessDate) !== jakartaToday()) throw new DomainError('POS_DAY_PREVIOUS_OPEN', `Hari ${dateOnly(day.businessDate)} belum ditutup — tutup dulu (laporan Z)`);
+        if (!off && dateOnly(day.businessDate) !== jakartaToday()) throw new DomainError('POS_DAY_PREVIOUS_OPEN', `Hari ${dateOnly(day.businessDate)} belum ditutup — tutup dulu (laporan Z)`);
         if (await tx.posDrawerSession.findFirst({ where: { terminalId: t.id, status: 'OPEN' } })) throw new DomainError('POS_SESSION_TERMINAL_CONFLICT', 'Masih ada sesi kasir lain di terminal ini — kasir itu harus menutup sesinya (serah-terima)');
-        if (await tx.posDrawerSession.findFirst({ where: { cashierId: actor.userId, status: 'OPEN' } })) throw new DomainError('POS_SESSION_CASHIER_CONFLICT', 'Anda masih punya sesi terbuka di terminal lain');
+        const elsewhere = await tx.posDrawerSession.findFirst({ where: { cashierId: actor.userId, status: 'OPEN' } });
+        if (elsewhere && !off) throw new DomainError('POS_SESSION_CASHIER_CONFLICT', 'Anda masih punya sesi terbuka di terminal lain');
+        if (elsewhere && off) await off.onClash({ id: elsewhere.id, docNo: elsewhere.docNo, terminalId: elsewhere.terminalId });
         const float = denominationTotal(dto.count);
         const date = dateOnly(day.businessDate);
         await this.scope.accounting.assertPeriodOpen(tx, actor.companyId, date);
-        const id = uuidv7();
+        const id = off ? dto.clientId : uuidv7();
         const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'SHF', branchId: t.branchId, date: day.businessDate });
-        await tx.posDrawerSession.create({ data: { id, companyId: actor.companyId, clientId: dto.clientId, docNo, terminalId: t.id, dayId: day.id, branchId: t.branchId, cashierId: actor.userId, status: 'OPEN', openingFloat: float, openingCount: dto.count } });
+        await tx.posDrawerSession.create({ data: { id, companyId: actor.companyId, clientId: dto.clientId, docNo, terminalId: t.id, dayId: day.id, branchId: t.branchId, cashierId: actor.userId, status: 'OPEN', openingFloat: float, openingCount: dto.count, offline: !!off, ...(off ? { openedAt: off.at } : {}) } });
         // ADR-026 §4: the float leaves the store safe for the drawer.
         if (Money.of(float).greaterThan(0)) {
           const safe = await this.scope.accounting.storeSafeAccount(tx, actor.companyId, t.branchId);
@@ -170,9 +188,7 @@ export class SessionsService {
             actor.userId,
           );
         }
-        await this.audit.record(tx, actor, { action: 'OPEN_SESSION', entity: 'pos.session', entityId: id, after: { docNo, terminal: t.code, float } });
-      })
-      .then(() => this.context(actor, terminalId, token));
+        await this.audit.record(tx, actor, { action: 'OPEN_SESSION', entity: 'pos.session', entityId: id, after: { docNo, terminal: t.code, float, offline: !!off } });
   }
 
   /** The cashier counts the drawer (POS-R05); the summary journal is posted (ADR-026). Handover = close + the next cashier opens. */
@@ -205,7 +221,7 @@ export class SessionsService {
     );
   }
 
-  private async closeTx(tx: Tx, actor: Actor, t: TerminalRow, s: SessionRow, dto: { count: DenominationCount; note: string | null }, forced: boolean): Promise<PosSessionDto> {
+  async closeTx(tx: Tx, actor: Actor, t: TerminalRow, s: SessionRow, dto: { count: DenominationCount; note: string | null }, forced: boolean, at?: Date): Promise<PosSessionDto> {
     const counted = denominationTotal(dto.count);
     const f = await this.flows(tx, s);
     const expected = this.expected(s, f);
@@ -220,7 +236,7 @@ export class SessionsService {
     const j = lines.length ? await this.scope.accounting.postDocument(tx, actor.companyId, { date, sourceType: 'POS_SESSION', sourceId: s.id, sourceNo: s.docNo, description: `Ringkasan sesi ${s.docNo} — ${t.code}`, lines }, actor.userId) : null;
     await tx.posDrawerSession.update({
       where: { id: s.id },
-      data: { status: 'CLOSED', closedAt: new Date(), closingCount: dto.count, countedCash: counted, expectedCash: expected, variance: v.variance, varianceNote: dto.note, needsVerify: v.needsVerify || forced, summary: f.totals as unknown as Prisma.InputJsonValue, journalId: j?.id ?? null, version: { increment: 1 } },
+      data: { status: 'CLOSED', closedAt: at ?? new Date(), closingCount: dto.count, countedCash: counted, expectedCash: expected, variance: v.variance, varianceNote: dto.note, needsVerify: v.needsVerify || forced, summary: f.totals as unknown as Prisma.InputJsonValue, journalId: j?.id ?? null, version: { increment: 1 } },
     });
     await this.outbox.add(tx, makeEvent(actor, { type: PosEvents.SessionClosed, branchId: t.branchId, aggregate: { type: 'DrawerSession', id: s.id, documentNo: s.docNo }, summary: { sales: f.totals.sales, total: f.totals.salesTotal, variance: v.variance }, payload: { sessionId: s.id, terminalId: t.id, branchId: t.branchId, date } }));
     await this.audit.record(tx, actor, { action: forced ? 'FORCE_CLOSE_SESSION' : 'CLOSE_SESSION', entity: 'pos.session', entityId: s.id, after: { docNo: s.docNo, expected, counted, variance: v.variance, note: dto.note } });
@@ -244,6 +260,13 @@ export class SessionsService {
       const t = await this.scope.device(tx, actor, terminalId, token);
       const prior = await tx.posCashMovement.findUnique({ where: { clientId: dto.clientId } });
       const s = prior ? await tx.posDrawerSession.findUniqueOrThrow({ where: { id: prior.sessionId } }) : await this.lockOpen(tx, actor, t);
+      return this.cashMoveTx(tx, actor, t, s, dto);
+    });
+  }
+
+  /** `off` = recorded offline: the register already moved the money, so no drawer check (M7b). */
+  async cashMoveTx(tx: Tx, actor: Actor, t: TerminalRow, s: SessionRow, dto: { clientId: string; kind: CashMoveKind; amount: string; category: PettyCategory | null; notes: string | null; photo: string | null; overrideToken: string | null }, off?: { at: Date; packId: string }): Promise<{ move: CashMoveDto; session: PosSessionDto }> {
+      const prior = await tx.posCashMovement.findUnique({ where: { clientId: dto.clientId } });
       if (prior) {
         if (prior.terminalId !== t.id || prior.createdBy !== actor.userId) throw new DomainError('POS_CLIENT_ID_MISMATCH', 'clientId sudah dipakai untuk aksi lain');
         return { move: (await this.moveDtos(tx, actor, [prior]))[0]!, session: await this.dto(tx, actor, s) };
@@ -254,7 +277,7 @@ export class SessionsService {
       if (dto.kind !== 'FLOAT_IN') {
         overrideId = (await this.scope.consumeOverride(tx, actor, t.id, dto.overrideToken, dto.kind === 'DROP' ? 'CASH_DROP' : 'PETTY_CASH', id)).id;
         const cash = Money.of(this.expected(s, await this.flows(tx, s)));
-        if (amount.greaterThan(cash)) throw new DomainError('POS_DRAWER_INSUFFICIENT', `Uang di laci seharusnya ${cash.format()} — tidak cukup`);
+        if (!off && amount.greaterThan(cash)) throw new DomainError('POS_DRAWER_INSUFFICIENT', `Uang di laci seharusnya ${cash.format()} — tidak cukup`);
       }
       let attachmentId: string | null = null;
       if (dto.photo) {
@@ -264,10 +287,9 @@ export class SessionsService {
         attachmentId = uuidv7();
         await tx.posAttachment.create({ data: { id: attachmentId, companyId: actor.companyId, branchId: t.branchId, kind: 'RECEIPT', mime: m[1]!, size: data.length, data: new Uint8Array(data), createdBy: actor.userId } });
       }
-      const row = await tx.posCashMovement.create({ data: { id, companyId: actor.companyId, clientId: dto.clientId, sessionId: s.id, terminalId: t.id, branchId: t.branchId, kind: dto.kind, category: dto.kind === 'PETTY' ? dto.category : null, amount: amount.toString(), notes: dto.notes, attachmentId, overrideId, createdBy: actor.userId } });
+      const row = await tx.posCashMovement.create({ data: { id, companyId: actor.companyId, clientId: dto.clientId, sessionId: s.id, terminalId: t.id, branchId: t.branchId, kind: dto.kind, category: dto.kind === 'PETTY' ? dto.category : null, amount: amount.toString(), notes: dto.notes, attachmentId, overrideId, createdBy: actor.userId, offline: !!off, packId: off?.packId ?? null, ...(off ? { occurredAt: off.at } : {}) } });
       await this.audit.record(tx, actor, { action: 'CASH_MOVE', entity: 'pos.session', entityId: s.id, after: { docNo: s.docNo, kind: dto.kind, amount: amount.toString(), category: dto.category } });
       return { move: (await this.moveDtos(tx, actor, [row]))[0]!, session: await this.dto(tx, actor, s) };
-    });
   }
 
   async moves(actor: Actor, sessionId: string): Promise<CashMoveDto[]> {

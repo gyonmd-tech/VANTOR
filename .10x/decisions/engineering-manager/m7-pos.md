@@ -18,3 +18,14 @@ Rentang nomor terminal, salinan katalog/harga/promo/voucher/hash PIN di IndexedD
 
 ## M7c → v0.8.2 (± 3 minggu) — perangkat & kontrol (ADR-027)
 ReceiptDoc → ESC/POS, WebUSB/WebSerial printer & laci, cetak kiosk, layar pelanggan, kamera, timbangan, EDC + simulator, retur tanpa struk + laporan kontrol, `seed-pos` lengkap.
+
+### M7b rinci (2026-11-13, spec `specs/2026-11-13-m7b-pos-offline-design.md`, ADR-028)
+1. `packages/pos-core` (pindah promo & aturan POS) + unit; API memakai paket baru
+2. Schema: offline_packs, number_ranges, sync_issues, kolom offline/pack_version/occurred_at; kontrak
+3. PIN kasir (profil) + `GET /pos/offline-pack` + jatah nomor (beri/perpanjang)
+4. Penerimaan offline di API: hitung ulang per versi, docNo dari jatah, tanggal asli, urutan induk, Perlu dicek + aturan R17–R22
+5. Web: IndexedDB (paket, antrean, struk lokal) + sinkron + hash-wasm PIN
+6. Web: service worker `/pos`, penanda status, masuk PIN, kunci 24 jam, tombol "Butuh internet"
+7. Back-office: tab Perlu dicek, info terminal, strip dashboard
+8. Integration + E2E offline + `seed-pos --offline`
+9. Docs, review, rilis v0.8.1

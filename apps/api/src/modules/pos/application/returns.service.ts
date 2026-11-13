@@ -2,14 +2,19 @@ import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
 import type { PosReturnDto, RefundMethod, ReturnCondition } from '@vantor/contracts';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
 import { AuditService } from '../../../platform/audit/audit.service.js';
 import { canAccessBranch, type Actor } from '../../../platform/auth/actor.js';
 import { NumberingFacade } from '../../core/numbering/public/numbering.facade.js';
 import { assertRefund, assertReturnWindow, assertReturnable, lineAmount, receiptTotals, voucherCode } from '../domain/pos.js';
-import { PosScope, dateOnly, jakartaToday, toDate, type Db } from './support.js';
+import { PosScope, dateOnly, jakartaToday, toDate, type Db, type TerminalRow } from './support.js';
 import { SessionsService } from './sessions.service.js';
-import { PosSalesService, type SaleLineIn, type SalePayIn } from './sales.service.js';
+import { PosSalesService, type OfflineSale, type SaleLineIn, type SalePayIn } from './sales.service.js';
+
+type SessionRow = Prisma.PosDrawerSessionGetPayload<object>;
+/** M7b: a return recorded on the register offline (ADR-028 §5). */
+export type OfflineReturn = { packId: string; at: Date; docNo: string; exchangeClientId: string | null; exchange: OfflineSale | undefined; onExceeds: (lines: { lineNo: number; qty: string; left: string }[]) => Promise<void> };
 
 export type ReturnIn = {
   clientId: string;
@@ -46,109 +51,134 @@ export class PosReturnsService {
             return prior.id;
           }
           const s = await this.sessions.lockOpen(tx, actor, t);
-          await tx.$queryRaw`SELECT id FROM pos.sales WHERE id = ${dto.saleId}::uuid FOR UPDATE`;
-          const sale = await tx.posSale.findFirst({ where: { id: dto.saleId, companyId: actor.companyId }, include: { lines: true, payments: true } });
-          if (!sale) throw new DomainError('POS_SALE_NOT_FOUND', 'Struk tidak ditemukan');
-          if (sale.branchId !== t.branchId) throw new DomainError('POS_SALE_OTHER_STORE', 'Struk dari toko lain — retur di toko tempat membeli');
-          const day = await tx.posTerminalDay.findUniqueOrThrow({ where: { id: s.dayId } });
-          const date = dateOnly(day.businessDate);
-          const policy = await this.scope.policy(tx, actor.companyId);
-          assertReturnWindow(dateOnly(sale.saleDate), date, policy.returnDays);
-          await this.scope.accounting.assertPeriodOpen(tx, actor.companyId, date);
-          if (dto.exchange && dto.refundMethod !== 'CASH') throw new DomainError('POS_REFUND_INVALID', 'Tukar barang: sisa nilai retur dikembalikan tunai');
-          assertRefund(dto.refundMethod, { creditAmount: sale.creditAmount.toString(), hasProvider: sale.payments.some((p) => !!p.providerId) }, dto.refundProviderId);
-          if (dto.refundMethod === 'ORIGINAL' && !sale.payments.some((p) => p.providerId === dto.refundProviderId)) throw new DomainError('POS_REFUND_INVALID', 'Kembalikan ke penyedia yang dipakai saat membayar');
-
-          // Lines: same net price as sold; VAT the same way as the receipt.
-          const ids = new Set<string>();
-          const lines = dto.lines.map((r, i) => {
-            if (ids.has(r.saleLineId)) throw new DomainError('POS_RETURN_DUPLICATE_LINE', 'Baris struk dipilih dua kali');
-            ids.add(r.saleLineId);
-            const l = sale.lines.find((x) => x.id === r.saleLineId);
-            if (!l) throw new DomainError('POS_RETURN_LINE_NOT_FOUND', 'Baris struk tidak ditemukan');
-            assertReturnable({ qty: l.qty.toString(), qtyReturned: l.qtyReturned.toString() }, r.qty, `Baris ${l.lineNo}`);
-            return { lineNo: i + 1, l, qty: Quantity.of(r.qty).toString(), condition: r.condition, amount: lineAmount(l.netPrice.toString(), r.qty) };
-          });
-          const totals = receiptTotals(lines.map((x) => x.amount), { vatRate: sale.vatRate.toString(), pricesIncludeVat: sale.pricesIncludeVat });
-          const id = uuidv7();
-          // POS-R12: a return from the store head's amount needs the PIN.
-          let overrideId: string | null = null;
-          if (!Money.of(totals.total).lessThan(policy.returnPinFrom)) overrideId = (await this.scope.consumeOverride(tx, actor, t.id, dto.overrideToken, 'RETURN', id)).id;
-          const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PRN', branchId: t.branchId, date: toDate(date) });
-
-          // Goods back: good → the sale rack, damaged/expired → the store's quarantine rack, at the cost they left with.
-          const quarantine = lines.some((x) => x.condition === 'DAMAGED') ? await this.scope.inventory.returnLocation(tx, actor, t.warehouseId, 'DAMAGED') : null;
-          const posted = await this.scope.inventory.receiveAtCost(tx, actor, {
-            movementType: 'PRN',
-            sourceType: 'PRN',
-            sourceId: id,
-            sourceNo: docNo,
-            lines: lines.map((x) => ({ productId: x.l.productId, locationId: x.condition === 'DAMAGED' ? quarantine! : t.locationId, batchId: null, qtyBase: Quantity.of(x.qty).times(x.l.factor.toString()).toString(), unitCost: x.l.unitCostBase.toString() })),
-          });
-
-          // Refund.
-          let refundAmount = totals.total;
-          let refundMethod: RefundMethod | 'EXCHANGE' = dto.refundMethod;
-          let voucherId: string | null = null;
-          let exchangeSaleId: string | null = null;
-          if (dto.exchange) {
-            refundMethod = 'EXCHANGE';
-            // The new goods are paid first with the return value; what is left of it is refunded in cash.
-            const preview = await this.sales.price(tx, actor, t, sale.customerId ? sale.priceListId : await this.scope.pricing.priceListId(tx, actor.companyId, 'RETAIL'), dto.exchange.lines, date);
-            const newTotal = receiptTotals(preview.map((p) => p.amount), await this.scope.tax(tx, actor.companyId)).total;
-            const credit = Money.of(totals.total).lessThan(newTotal) ? totals.total : newTotal;
-            refundAmount = Money.of(totals.total).minus(credit).round().toString();
-            const ex = await this.sales.createTx(tx, actor, t, s.id, { clientId: uuidv7(), customerId: sale.customerId, lines: dto.exchange.lines, payments: dto.exchange.payments, credit: false, creditOverrideToken: null, expectedTotal: dto.exchange.expectedTotal }, Money.of(credit).greaterThan(0) ? [{ method: 'EXCHANGE', amount: credit, reference: docNo }] : []);
-            exchangeSaleId = ex.id;
-          } else if (dto.refundMethod === 'VOUCHER') {
-            voucherId = uuidv7();
-            const expires = new Date(Date.parse(`${date}T00:00:00Z`) + policy.voucherDays * 86_400_000);
-            await tx.posVoucher.create({ data: { id: voucherId, companyId: actor.companyId, code: voucherCode(randomBytes(12)), branchId: t.branchId, amount: totals.total, balance: totals.total, status: 'ACTIVE', source: 'REFUND', sourceId: id, expiresOn: expires, createdBy: actor.userId } });
-          } else if (dto.refundMethod === 'CREDIT_NOTE') {
-            await this.scope.sales.recordPosCreditNote(tx, { companyId: actor.companyId, customerId: sale.customerId!, returnId: id, docNo, date, amount: totals.total, branchId: t.branchId });
-          }
-          if (dto.refundMethod === 'CASH' || refundMethod === 'EXCHANGE') {
-            const cash = Money.of(this.sessions.expected(s, await this.sessions.flows(tx, s)));
-            if (Money.of(refundAmount).greaterThan(cash)) throw new DomainError('POS_DRAWER_INSUFFICIENT', `Uang di laci seharusnya ${cash.format()} — tidak cukup untuk refund tunai`);
-          }
-
-          await tx.posReturn.create({
-            data: {
-              id,
-              companyId: actor.companyId,
-              clientId: dto.clientId,
-              docNo,
-              terminalId: t.id,
-              sessionId: s.id,
-              branchId: t.branchId,
-              warehouseId: t.warehouseId,
-              cashierId: actor.userId,
-              saleId: sale.id,
-              customerId: sale.customerId,
-              exchangeSaleId,
-              returnDate: toDate(date),
-              refundMethod,
-              refundProviderId: dto.refundMethod === 'ORIGINAL' ? dto.refundProviderId : null,
-              refundReference: dto.refundReference,
-              subtotal: totals.subtotal,
-              vatAmount: totals.vatAmount,
-              total: totals.total,
-              refundAmount,
-              costAmount: Money.of(posted.value).round().toString(),
-              voucherId,
-              overrideId,
-              reason: dto.reason,
-              lines: { create: lines.map((x) => ({ id: uuidv7(), lineNo: x.lineNo, saleLineId: x.l.id, productId: x.l.productId, uomCode: x.l.uomCode, factor: x.l.factor, qty: x.qty, netPrice: x.l.netPrice, amount: x.amount, condition: x.condition, unitCostBase: x.l.unitCostBase })) },
-            },
-          });
-          for (const x of lines) await tx.posSaleLine.update({ where: { id: x.l.id }, data: { qtyReturned: { increment: x.qty } } });
-          await tx.posSale.update({ where: { id: sale.id }, data: { returnedAmount: { increment: totals.total } } });
-          await this.audit.record(tx, actor, { action: 'CREATE', entity: 'pos.return', entityId: id, after: { docNo, sale: sale.docNo, total: totals.total, refundMethod, reason: dto.reason } });
-          return id;
+          return this.createTx(tx, actor, t, s, dto);
         },
         { timeoutMs: 60_000 },
       )
       .then((id) => this.get(actor, id));
+  }
+
+  /** One return inside the caller's transaction; `off` = recorded on the register without internet (M7b). */
+  async createTx(tx: Tx, actor: Actor, t: TerminalRow, s: SessionRow, dto: ReturnIn, off?: OfflineReturn): Promise<string> {
+    await tx.$queryRaw`SELECT id FROM pos.sales WHERE id = ${dto.saleId}::uuid FOR UPDATE`;
+    const sale = await tx.posSale.findFirst({ where: { id: dto.saleId, companyId: actor.companyId }, include: { lines: true, payments: true } });
+    if (!sale) throw new DomainError('POS_SALE_NOT_FOUND', 'Struk tidak ditemukan');
+    if (sale.branchId !== t.branchId) throw new DomainError('POS_SALE_OTHER_STORE', 'Struk dari toko lain — retur di toko tempat membeli');
+    const day = await tx.posTerminalDay.findUniqueOrThrow({ where: { id: s.dayId } });
+    const date = dateOnly(day.businessDate);
+    const policy = await this.scope.policy(tx, actor.companyId);
+    assertReturnWindow(dateOnly(sale.saleDate), date, policy.returnDays);
+    await this.scope.accounting.assertPeriodOpen(tx, actor.companyId, date);
+    if (dto.exchange && dto.refundMethod !== 'CASH') throw new DomainError('POS_REFUND_INVALID', 'Tukar barang: sisa nilai retur dikembalikan tunai');
+    assertRefund(dto.refundMethod, { creditAmount: sale.creditAmount.toString(), hasProvider: sale.payments.some((p) => !!p.providerId) }, dto.refundProviderId);
+    if (dto.refundMethod === 'ORIGINAL' && !sale.payments.some((p) => p.providerId === dto.refundProviderId)) throw new DomainError('POS_REFUND_INVALID', 'Kembalikan ke penyedia yang dipakai saat membayar');
+
+    // Lines: same net price as sold; VAT the same way as the receipt.
+    const ids = new Set<string>();
+    const exceeds: { lineNo: number; qty: string; left: string }[] = [];
+    const lines = dto.lines.map((r, i) => {
+      if (ids.has(r.saleLineId)) throw new DomainError('POS_RETURN_DUPLICATE_LINE', 'Baris struk dipilih dua kali');
+      ids.add(r.saleLineId);
+      const l = sale.lines.find((x) => x.id === r.saleLineId);
+      if (!l) throw new DomainError('POS_RETURN_LINE_NOT_FOUND', 'Baris struk tidak ditemukan');
+      try {
+        assertReturnable({ qty: l.qty.toString(), qtyReturned: l.qtyReturned.toString() }, r.qty, `Baris ${l.lineNo}`);
+      } catch (e) {
+        // POS-R22: an offline return over what is left is still recorded — and reported.
+        if (!off) throw e;
+        exceeds.push({ lineNo: l.lineNo, qty: r.qty, left: Quantity.of(l.qty.toString()).minus(l.qtyReturned.toString()).toString() });
+      }
+      return { lineNo: i + 1, l, qty: Quantity.of(r.qty).toString(), condition: r.condition, amount: lineAmount(l.netPrice.toString(), r.qty) };
+    });
+    const totals = receiptTotals(lines.map((x) => x.amount), { vatRate: sale.vatRate.toString(), pricesIncludeVat: sale.pricesIncludeVat });
+    const id = off ? dto.clientId : uuidv7();
+    // POS-R12: a return from the store head's amount needs the PIN.
+    let overrideId: string | null = null;
+    if (!Money.of(totals.total).lessThan(policy.returnPinFrom)) overrideId = (await this.scope.consumeOverride(tx, actor, t.id, dto.overrideToken, 'RETURN', id)).id;
+    if (exceeds.length && off) await off.onExceeds(exceeds);
+    const docNo = off?.docNo ?? (await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PRN', branchId: t.branchId, date: toDate(date) }));
+
+    // Goods back: good → the sale rack, damaged/expired → the store's quarantine rack, at the cost they left with.
+    const quarantine = lines.some((x) => x.condition === 'DAMAGED') ? await this.scope.inventory.returnLocation(tx, actor, t.warehouseId, 'DAMAGED') : null;
+    const posted = await this.scope.inventory.receiveAtCost(tx, actor, {
+      movementType: 'PRN',
+      sourceType: 'PRN',
+      sourceId: id,
+      sourceNo: docNo,
+      lines: lines.map((x) => ({ productId: x.l.productId, locationId: x.condition === 'DAMAGED' ? quarantine! : t.locationId, batchId: null, qtyBase: Quantity.of(x.qty).times(x.l.factor.toString()).toString(), unitCost: x.l.unitCostBase.toString() })),
+    });
+
+    // Refund.
+    let refundAmount = totals.total;
+    let refundMethod: RefundMethod | 'EXCHANGE' = dto.refundMethod;
+    let voucherId: string | null = null;
+    let exchangeSaleId: string | null = null;
+    if (dto.exchange) {
+      refundMethod = 'EXCHANGE';
+      // The new goods are paid first with the return value; what is left of it is refunded in cash.
+      const newTotal = off?.exchange
+        ? off.exchange.total
+        : receiptTotals((await this.sales.price(tx, actor, t, sale.customerId ? sale.priceListId : await this.scope.pricing.priceListId(tx, actor.companyId, 'RETAIL'), dto.exchange.lines, date)).map((p) => p.amount), await this.scope.tax(tx, actor.companyId)).total;
+      const credit = Money.of(totals.total).lessThan(newTotal) ? totals.total : newTotal;
+      refundAmount = Money.of(totals.total).minus(credit).round().toString();
+      const ex = await this.sales.createTx(tx, actor, t, s.id, { clientId: off?.exchangeClientId ?? uuidv7(), customerId: sale.customerId, lines: dto.exchange.lines, payments: dto.exchange.payments, credit: false, creditOverrideToken: null, expectedTotal: dto.exchange.expectedTotal }, Money.of(credit).greaterThan(0) ? [{ method: 'EXCHANGE', amount: credit, reference: docNo }] : [], off?.exchange);
+      exchangeSaleId = ex.id;
+    } else if (dto.refundMethod === 'VOUCHER') {
+      voucherId = uuidv7();
+      const expires = new Date(Date.parse(`${date}T00:00:00Z`) + policy.voucherDays * 86_400_000);
+      await tx.posVoucher.create({ data: { id: voucherId, companyId: actor.companyId, code: voucherCode(randomBytes(12)), branchId: t.branchId, amount: totals.total, balance: totals.total, status: 'ACTIVE', source: 'REFUND', sourceId: id, expiresOn: expires, createdBy: actor.userId } });
+    } else if (dto.refundMethod === 'CREDIT_NOTE') {
+      await this.scope.sales.recordPosCreditNote(tx, { companyId: actor.companyId, customerId: sale.customerId!, returnId: id, docNo, date, amount: totals.total, branchId: t.branchId });
+    }
+    // Offline the register already paid out; the drawer count at closing shows any gap.
+    if (!off && (dto.refundMethod === 'CASH' || refundMethod === 'EXCHANGE')) {
+      const cash = Money.of(this.sessions.expected(s, await this.sessions.flows(tx, s)));
+      if (Money.of(refundAmount).greaterThan(cash)) throw new DomainError('POS_DRAWER_INSUFFICIENT', `Uang di laci seharusnya ${cash.format()} — tidak cukup untuk refund tunai`);
+    }
+
+    await tx.posReturn.create({
+      data: {
+        id,
+        companyId: actor.companyId,
+        clientId: dto.clientId,
+        docNo,
+        terminalId: t.id,
+        sessionId: s.id,
+        branchId: t.branchId,
+        warehouseId: t.warehouseId,
+        cashierId: actor.userId,
+        saleId: sale.id,
+        customerId: sale.customerId,
+        exchangeSaleId,
+        returnDate: toDate(date),
+        refundMethod,
+        refundProviderId: dto.refundMethod === 'ORIGINAL' ? dto.refundProviderId : null,
+        refundReference: dto.refundReference,
+        subtotal: totals.subtotal,
+        vatAmount: totals.vatAmount,
+        total: totals.total,
+        refundAmount,
+        costAmount: Money.of(posted.value).round().toString(),
+        voucherId,
+        overrideId,
+        reason: dto.reason,
+        occurredAt: off?.at ?? new Date(),
+        offline: !!off,
+        packId: off?.packId ?? null,
+        lines: { create: lines.map((x) => ({ id: uuidv7(), lineNo: x.lineNo, saleLineId: x.l.id, productId: x.l.productId, uomCode: x.l.uomCode, factor: x.l.factor, qty: x.qty, netPrice: x.l.netPrice, amount: x.amount, condition: x.condition, unitCostBase: x.l.unitCostBase })) },
+      },
+    });
+    for (const x of lines) {
+      // An offline over-return (RETURN_EXCEEDS) is kept in full on the return; the receipt line stops at its quantity.
+      const left = Quantity.of(x.l.qty.toString()).minus(x.l.qtyReturned.toString());
+      const inc = Quantity.of(x.qty).greaterThan(left) ? left : Quantity.of(x.qty);
+      if (inc.greaterThan(0)) await tx.posSaleLine.update({ where: { id: x.l.id }, data: { qtyReturned: { increment: inc.toString() } } });
+    }
+    const room = Money.of(sale.total.toString()).minus(sale.returnedAmount.toString());
+    const back = Money.of(totals.total).greaterThan(room) ? room : Money.of(totals.total);
+    if (back.greaterThan(0)) await tx.posSale.update({ where: { id: sale.id }, data: { returnedAmount: { increment: back.round().toString() } } });
+    await this.audit.record(tx, actor, { action: 'CREATE', entity: 'pos.return', entityId: id, after: { docNo, sale: sale.docNo, total: totals.total, refundMethod, reason: dto.reason } });
+    return id;
   }
 
   async get(actor: Actor, id: string): Promise<PosReturnDto> {

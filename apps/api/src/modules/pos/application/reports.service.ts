@@ -80,6 +80,7 @@ export class PosReportsService {
       avgBasket: t._count ? totalToday.dividedBy(t._count).round().toString() : '0.00',
       openSessions: await this.prisma.posDrawerSession.count({ where: { companyId: c, branchId: { in: branches }, status: 'OPEN' } }),
       toVerify: await this.prisma.posDrawerSession.count({ where: { companyId: c, branchId: { in: branches }, status: 'CLOSED', needsVerify: true } }),
+      syncIssues: await this.prisma.posSyncIssue.count({ where: { companyId: c, branchId: { in: branches }, status: 'OPEN' } }),
       unsettled: unsettled.round().toString(),
       vouchersOutstanding: Money.of(vouchers._sum.balance?.toString() ?? '0').round().toString(),
     };

@@ -17,7 +17,7 @@ import {
   settlementResult,
   voucherCode,
   type SessionFigures,
-} from './pos.js';
+} from './register.js';
 
 describe('drawer (POS-R05/R13)', () => {
   it('counts denominations and refuses unknown ones', () => {

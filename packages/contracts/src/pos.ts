@@ -82,6 +82,10 @@ export type TerminalDto = {
   activatedAt: string | null;
   activationPending: boolean;
   lastSeenAt: string | null;
+  /** M7b: last offline sync, events the device last said were waiting, receipt numbers left. */
+  lastSyncAt: string | null;
+  queueReported: number;
+  numbersLeft: number | null;
   openDay: { id: string; businessDate: string } | null;
   openSession: { id: string; cashier: string } | null;
 };
@@ -413,6 +417,8 @@ export type PosSummaryDto = {
   avgBasket: string;
   openSessions: number;
   toVerify: number;
+  /** M7b: open "Perlu dicek" items from offline registers. */
+  syncIssues: number;
   unsettled: string;
   vouchersOutstanding: string;
 };

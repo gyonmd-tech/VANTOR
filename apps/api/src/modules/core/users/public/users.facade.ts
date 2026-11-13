@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { verify } from '@node-rs/argon2';
 import { DomainError } from '@vantor/domain-kit';
 import type { PrismaService, Tx } from '../../../../platform/prisma/prisma.service.js';
+import type { Actor } from '../../../../platform/auth/actor.js';
 
 const PIN_MAX_FAILS = 5;
 const PIN_LOCK_MS = 15 * 60_000;
@@ -61,5 +62,42 @@ export class UsersFacade {
   /** Active users holding a role (e.g. SALESMAN for customer assignment). */
   async withRole(db: Db, companyId: string, roleCode: string): Promise<{ id: string; username: string; fullName: string }[]> {
     return db.user.findMany({ where: { companyId, isActive: true, roles: { some: { role: { code: roleCode } } } }, select: { id: true, username: true, fullName: true }, orderBy: { fullName: 'asc' } });
+  }
+
+  /** M7b: users of a store who may sell or approve, with their PIN hash (offline pack, ADR-028 §7). */
+  async storeUsers(db: Db, companyId: string, branchId: string): Promise<{ id: string; username: string; fullName: string; canSell: boolean; canOverride: boolean; pinHash: string | null; pinSetAt: Date | null }[]> {
+    const rows = await db.user.findMany({
+      where: { companyId, isActive: true, branches: { some: { branchId } } },
+      select: { id: true, username: true, fullName: true, profile: { select: { pinHash: true, pinSetAt: true } }, roles: { select: { role: { select: { permissions: { select: { permissionKey: true } } } } } } },
+      orderBy: { fullName: 'asc' },
+    });
+    return rows
+      .map((u) => {
+        const perms = new Set(u.roles.flatMap((r) => r.role.permissions.map((p) => p.permissionKey)));
+        return { id: u.id, username: u.username, fullName: u.fullName, canSell: perms.has('pos.sale.create'), canOverride: perms.has('pos.override.approve'), pinHash: u.profile?.pinHash ?? null, pinSetAt: u.profile?.pinSetAt ?? null };
+      })
+      .filter((u) => u.canSell || u.canOverride);
+  }
+
+  /** M7b: the Actor of an offline event, rebuilt from the user (no cookie session behind it). */
+  async actorOf(db: Db, companyId: string, userId: string, ctx: { requestId: string; ip: string | null }): Promise<Actor | null> {
+    const u = await db.user.findFirst({
+      where: { id: userId, companyId, isActive: true },
+      include: { roles: { include: { role: { include: { permissions: true } } } }, branches: true },
+    });
+    if (!u) return null;
+    return {
+      userId: u.id,
+      companyId: u.companyId,
+      username: u.username,
+      fullName: u.fullName,
+      roles: u.roles.map((r) => r.role.code),
+      roleIds: u.roles.map((r) => r.role.id),
+      permissions: new Set(u.roles.flatMap((r) => r.role.permissions.map((p) => p.permissionKey))),
+      branchIds: u.branches.map((b) => b.branchId),
+      sessionId: 'offline',
+      requestId: ctx.requestId,
+      ip: ctx.ip,
+    };
   }
 }

@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7a POS Kasir online dirilis v0.8.0 — berikutnya M7b offline penuh (v0.8.1)
+**Fase saat ini:** M7b POS offline — implementasi & verifikasi selesai di `feat/m7b-pos-offline`, menunggu persetujuan merge & tag v0.8.1
 **Terakhir diupdate:** 2026-11-13
 
 ## Lingkungan
@@ -135,3 +135,21 @@
 - [x] Verifikasi: review `.10x/reviews/2026-11-13-m7a-review.md`
 - [x] Merge ke main + tag v0.8.0; CI hijau (run 43354963192, setelah perbaikan tes -0 vs 0 di run 43354475813)
 - [ ] M7b offline penuh → v0.8.1 · M7c perangkat & kontrol → v0.8.2
+
+## M7b POS offline penuh — Phase 0 Brainstorming (mulai 2026-11-13)
+- Dasar: ADR-025 (server sumber kebenaran, `client_id` sudah ada sejak M7a, rentang nomor per terminal, PIN offline ≤ 7 hari, bon/retur tanpa struk/setoran/pencairan/aktivasi tetap online, konflik → "Perlu dicek"), spec m7 P11.
+- Fakta: mesin promo (`core/pricing/domain/promo.ts`) & aturan POS (`pos/domain/pos.ts`) murni, hanya bergantung pada `domain-kit` → bisa dipakai bersama oleh register di browser.
+- [x] Q1 **B** harga terminal yang berlaku untuk struk offline: rumus harga & promo yang sama (paket bersama), struk menyimpan versi salinan harga; server menghitung ulang dengan versi itu, selisih → "Perlu dicek" (struk tetap sah)
+- [x] Q2 **C** offline: tunai + non-tunai dengan nomor referensi (QRIS statis, EDC, e-wallet, transfer; dicocokkan saat pencairan); **voucher hanya online**
+- [x] Q3 **C** service worker: register `/pos` bisa dibuka ulang tanpa internet (PC restart), batas offline **24 jam**; lewat itu register terkunci sampai sinkron
+- [x] Q4 **C** PIN kasir 6 digit (diatur di Profil); terminal menyimpan hash PIN kasir toko itu ≤ 24 jam, dihapus saat terminal dicabut; untuk masuk & serah-terima sesi offline
+- [x] Q5 **B** retur offline hanya untuk struk dari terminal itu (salinan 7 hari di perangkat), aturan sama (kondisi, qty, PIN ≥ batas via hash), refund tunai / metode asal + referensi (tanpa voucher), tukar barang boleh
+- [x] Desain 3 bagian disetujui → spec `.10x/specs/2026-11-13-m7b-pos-offline-design.md`, ADR-028, rencana 9 tugas (`decisions/engineering-manager/m7-pos.md`)
+- [x] Persetujuan pemilik ("Setuju, kerjakan")
+
+## M7b POS offline (2026-11-13)
+- [x] `pos-core`, schema & kontrak, paket offline, jatah nomor, sinkron bertanda tangan, Perlu dicek
+- [x] Web: mesin offline (IndexedDB), layar kasir offline, service worker, status, back-office
+- [x] `seed-pos --offline`; E2E offline (dev + build produksi); perbaikan build produksi `/admin/audit`
+- [x] Review `.10x/reviews/2026-11-13-m7b-review.md`
+- [ ] Merge ke main + tag v0.8.1 (menunggu persetujuan)

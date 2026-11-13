@@ -33,3 +33,34 @@ def test_count_of_denominations():
         "200": 1,
     }
     assert count_of(0) == {}
+
+
+def test_offline_key_opens_with_the_pin_and_signs():
+    import base64
+    import os
+
+    from argon2.low_level import Type, hash_secret_raw
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    from vantor_data.pos.offline import envelope, open_key
+
+    salt, key, iv = os.urandom(16), os.urandom(32), os.urandom(12)
+    out = hash_secret_raw(
+        b"284617", salt, time_cost=2, memory_cost=19456, parallelism=1, hash_len=32, type=Type.ID
+    )
+    sealed = AESGCM(out).encrypt(iv, key, None)
+    b = lambda v: base64.b64encode(v).decode()  # noqa: E731
+    user = {
+        "pin": {
+            "salt": b(salt),
+            "m": 19456,
+            "t": 2,
+            "p": 1,
+            "hashLength": 32,
+            "iv": b(iv),
+            "sealed": b(sealed),
+        }
+    }
+    assert open_key(user, "284617") == key
+    e = envelope(key, "u1", "p1", {"type": "DAY_OPEN", "clientId": "c"})
+    assert len(e["signature"]) == 64 and e["occurredAt"].endswith("Z")

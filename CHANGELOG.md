@@ -4,6 +4,25 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-11-13 — M7b POS Kasir offline
+
+### Ditambahkan
+- **Kasir tetap jalan tanpa internet** (`/pos`): hari terminal, sesi laci, struk tunai & non-tunai (QRIS/debit/kartu/e-wallet/transfer dengan nomor referensi), diskon dengan PIN Kepala Toko, retur struk terminal itu (7 hari, tunai/metode asal), ambil ke brankas, kas kecil dengan foto, tutup sesi & hari — semua tersimpan di perangkat dan terkirim otomatis saat internet kembali.
+- **Buka ulang tanpa internet**: service worker menyimpan halaman kasir; PC dinyalakan ulang saat offline tetap bisa berjualan sampai **24 jam** sejak sinkron terakhir, lalu kasir terkunci sampai tersambung.
+- **PIN kasir** (Profil › Keamanan): kasir masuk dan serah-terima sesi offline dengan PIN; perangkat hanya menyimpan bahan kunci yang terbuka dengan PIN (bukan hash PIN atau kata sandi).
+- **Penanda status** di kasir: Online · Offline (n menunggu kirim, sisa jam) · Menyinkronkan.
+- **Jatah nomor struk per terminal** (blok 500, mis. `TK-BKS-K1-000501`): nomor offline langsung menjadi nomor resmi.
+- **Perlu dicek** (Toko › Sesi & struk): selisih harga, PIN offline yang tidak bisa dibuktikan, sesi bentrok, retur melebihi sisa, nomor di luar jatah, paket kedaluwarsa, kiriman yang ditolak — transaksi tetap sah; Kepala Toko menandai beres dengan catatan. Jumlahnya tampil di strip Toko dashboard.
+- Terminal kasir menampilkan sinkron terakhir, antrean di perangkat, dan sisa nomor.
+- `uv run seed-pos --offline`: satu sesi offline per toko lewat kiriman bertanda tangan (dengan satu selisih harga).
+
+### Diubah
+- Aturan harga, promo, total, pembayaran, retur, dan laci pindah ke paket bersama `@vantor/pos-core` — server dan kasir di browser memakai kode yang sama.
+- `/pos` bisa dibuka tanpa sesi login (perangkat aktif bekerja offline); aktivasi tetap butuh login.
+
+### Diperbaiki
+- Build produksi web gagal di halaman Audit log (pemilih tanggal tanpa Suspense) — juga memblokir image demo Docker.
+
 ## [0.8.0] — 2026-11-13 — M7a POS Kasir (online)
 
 ### Ditambahkan

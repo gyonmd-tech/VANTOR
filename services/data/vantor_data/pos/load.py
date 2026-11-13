@@ -387,6 +387,11 @@ def main() -> int:
     )
     p.add_argument("--baskets", type=int, default=40)
     p.add_argument("--seed", type=int, default=None)
+    p.add_argument(
+        "--offline",
+        action="store_true",
+        help="satu sesi per toko seperti register tanpa internet (M7b, kiriman bertanda tangan)",
+    )
     a = p.parse_args()
     admin_pw, pw = os.environ.get("SEED_ADMIN_PASSWORD"), os.environ.get("SEED_DEMO_PASSWORD")
     if not admin_pw or not pw:
@@ -398,6 +403,12 @@ def main() -> int:
     catalog_sizes = [60] * len(stores)
     plans = plan_day(len(stores), catalog_sizes, 8, a.baskets, date.today().weekday() >= 5, seed)
     counted: dict[str, int] = {}
+    if a.offline:
+        from vantor_data.pos.offline import run_offline_store
+
+        for store in stores:
+            run_offline_store(s, store, rng)
+        return 0
     for store, plan in zip(stores, plans, strict=True):
         counted[store["id"]] = int(s.run_store(store, plan, rng).get("counted", 0))
     s.money(stores, counted)

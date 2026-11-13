@@ -17,9 +17,8 @@ import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.
 import { AuditService } from '../../../platform/audit/audit.service.js';
 import { canAccessBranch, type Actor } from '../../../platform/auth/actor.js';
 import { NumberingFacade } from '../../core/numbering/public/numbering.facade.js';
-import { applyPromotions } from '../../core/pricing/public/pricing.facade.js';
 import type { CustomerRef } from '../../core/partners/public/partners.facade.js';
-import { creditDecision, discountAuthority, lineAmount, netPrice, receiptTotals, settlePayments, type PaymentLine } from '../domain/pos.js';
+import { bonusProductIds, creditDecision, discountAuthority, priceLines, receiptFigures, receiptTotals, settlePayments, type PaymentLine, type Promo } from '../domain/pos.js';
 import { PosScope, dateOnly, jakartaToday, toDate, type Db, type TerminalRow } from './support.js';
 import { SessionsService } from './sessions.service.js';
 
@@ -27,6 +26,13 @@ export type SaleLineIn = { productId: string; uomCode: string; qty: string; disc
 export type SalePayIn = { method: PaymentMethod; providerId: string | null; reference: string | null; amount: string; voucherCode: string | null };
 export type SaleIn = { clientId: string; customerId: string | null; lines: SaleLineIn[]; payments: SalePayIn[]; credit: boolean; creditOverrideToken: string | null; expectedTotal: string; occurredAt?: string };
 type Priced = PricedLineDto & { factor: string; promotionId: string | null; overrideToken: string | null };
+/** The register's own figures of a line (M7b, kept when they differ from the server, POS-R17). */
+export type TerminalLine = { id: string; productId: string; uomCode: string; qty: string; discPct: string; listPrice: string; promoPct: string; netPrice: string; amount: string; isBonus: boolean; promotionId: string | null };
+/**
+ * M7b: a receipt made offline (ADR-028 §5). Priced with the pack's snapshot; when the register's total
+ * differs, its own lines are kept and the difference is reported (`onPriceDiff`), never refused.
+ */
+export type OfflineSale = { packId: string; at: Date; docNo: string; snapshotHash: string; priced: TerminalLine[]; total: string; onPriceDiff: (terminal: string, server: string) => Promise<void> };
 type SaleRow = Prisma.PosSaleGetPayload<{ include: { lines: true; payments: true } }>;
 
 /** Register sales (spec m7 P3/P4): server-side prices & promos (POS-R08), payments (POS-R10/R11), bon (POS-R09), stock out (POS-R16). */
@@ -65,54 +71,18 @@ export class PosSalesService {
 
   /** POS-R08: the customer's price list (wholesale) or the store's RETAIL list; one best promo per line; free goods as their own lines. */
   async price(db: Db, actor: Actor, t: TerminalRow, priceListId: string, lines: SaleLineIn[], date: string): Promise<Priced[]> {
-    const products = await this.scope.products.saleInfo(db, actor.companyId, lines.map((l) => l.productId));
-    const prices = await this.scope.pricing.listPrices(db, { companyId: actor.companyId, priceListId, branchId: t.branchId, date });
-    const base = lines.map((l, i) => {
-      const p = products.get(l.productId);
-      if (!p || !p.isActive) throw new DomainError('POS_PRODUCT_NOT_FOUND', 'Produk tidak ditemukan atau nonaktif');
-      const factor = l.uomCode === p.baseUom ? '1' : p.factors.get(l.uomCode);
-      if (!factor) throw new DomainError('POS_UOM_INVALID', `${p.code} tidak punya satuan ${l.uomCode}`);
-      const listPrice = prices.get(`${p.id}|${l.uomCode}`);
-      if (!listPrice) throw new DomainError('POS_PRICE_MISSING', `Harga ${p.code} (${l.uomCode}) belum ada di daftar harga`);
-      return { key: i, ...l, factor, listPrice, categoryId: p.categoryId, code: p.code, name: p.name };
-    });
     const promos = await this.scope.pricing.promotions(db, { companyId: actor.companyId, priceListId, date });
-    const applied = applyPromotions(
-      base.map((b) => ({ key: String(b.key), productId: b.productId, categoryId: b.categoryId, uomCode: b.uomCode, qty: b.qty, listPrice: b.listPrice })),
+    const prices = await this.scope.pricing.listPrices(db, { companyId: actor.companyId, priceListId, branchId: t.branchId, date });
+    const products = await this.scope.products.saleInfo(db, actor.companyId, [...lines.map((l) => l.productId), ...bonusProductIds(promos)]);
+    // ADR-028 §1: the same pure pricing as the register's offline pack.
+    return priceLines(lines, {
+      product: (id) => {
+        const p = products.get(id);
+        return p ? { id: p.id, code: p.code, name: p.name, baseUom: p.baseUom, categoryId: p.categoryId, isActive: p.isActive, factors: Object.fromEntries(p.factors) } : undefined;
+      },
+      price: (pid, uom) => prices.get(`${pid}|${uom}`) ?? null,
       promos,
-      (pid, uom) => prices.get(`${pid}|${uom}`) ?? null,
-    );
-    const out: Priced[] = base.map((b) => {
-      const a = applied.lines.get(String(b.key));
-      const promoPct = a && a.promo.kind === 'DISCOUNT' ? a.promoPct : '0';
-      const net = netPrice(b.listPrice, promoPct, b.discPct);
-      return {
-        key: b.key,
-        productId: b.productId,
-        code: b.code,
-        name: b.name,
-        uomCode: b.uomCode,
-        factor: b.factor,
-        qty: Quantity.of(b.qty).toString(),
-        listPrice: Money.of(b.listPrice).toString(),
-        promoPct: Money.of(promoPct).toString(),
-        discPct: Money.of(b.discPct).toString(),
-        netPrice: net,
-        amount: lineAmount(net, b.qty),
-        isBonus: false,
-        promotion: a ? { code: a.promo.code, name: a.promo.name } : null,
-        promotionId: a ? a.promo.id : null,
-        overrideToken: b.overrideToken,
-      };
     });
-    const extra = await this.scope.products.saleInfo(db, actor.companyId, applied.bonus.map((x) => x.productId));
-    for (const x of applied.bonus) {
-      const p = extra.get(x.productId);
-      const factor = p ? (x.uomCode === p.baseUom ? '1' : p.factors.get(x.uomCode)) : undefined;
-      if (!p || !factor) continue;
-      out.push({ key: out.length, productId: x.productId, code: p.code, name: p.name, uomCode: x.uomCode, factor, qty: x.qty, listPrice: Money.of(prices.get(`${x.productId}|${x.uomCode}`) ?? '0').toString(), promoPct: '100.00', discPct: '0.00', netPrice: '0.0000', amount: '0.00', isBonus: true, promotion: { code: x.promo.code, name: x.promo.name }, promotionId: x.promo.id, overrideToken: null });
-    }
-    return out;
   }
 
   async preview(actor: Actor, terminalId: string | undefined, token: string | undefined, dto: { customerId: string | null; lines: SaleLineIn[] }): Promise<SalePreviewDto> {
@@ -120,16 +90,14 @@ export class PosSalesService {
     const c = dto.customerId ? await this.customer(this.prisma, actor, dto.customerId) : null;
     const priceListId = c?.priceListId ?? (await this.scope.pricing.priceListId(this.prisma, actor.companyId, 'RETAIL'));
     const lines = await this.price(this.prisma, actor, t, priceListId, dto.lines, jakartaToday());
-    const totals = receiptTotals(lines.map((l) => l.amount), await this.scope.tax(this.prisma, actor.companyId));
-    const gross = Money.sum(lines.filter((l) => !l.isBonus).map((l) => Money.of(l.listPrice).times(l.qty))).round();
-    const net = Money.sum(lines.map((l) => Money.of(l.amount)));
+    const figures = receiptFigures(lines, await this.scope.tax(this.prisma, actor.companyId));
     let customer: SalePreviewDto['customer'] = null;
     if (c) {
       const cr = await this.scope.sales.creditExposure(this.prisma, actor.companyId, c.id);
       const list = await this.prisma.priceList.findUniqueOrThrow({ where: { id: c.priceListId! }, select: { code: true } });
       customer = { id: c.id, code: c.code, name: c.name, priceList: list.code, creditLimit: c.creditLimit, exposure: cr.exposure, overdueDays: cr.overdueDays, termDays: c.paymentTermDays };
     }
-    return { customer, lines: lines.map(strip), grossAmount: gross.toString(), discountAmount: gross.minus(net).round().toString(), ...totals };
+    return { customer, lines: lines.map(strip), ...figures };
   }
 
   // ── Sale ──
@@ -154,20 +122,21 @@ export class PosSalesService {
   }
 
   /** One receipt inside the caller's transaction (also used for the new goods of an exchange). */
-  async createTx(tx: Tx, actor: Actor, t: TerminalRow, sessionId: string, dto: SaleIn, extraPayments: PaymentLine[]): Promise<{ id: string; total: string }> {
+  async createTx(tx: Tx, actor: Actor, t: TerminalRow, sessionId: string, dto: SaleIn, extraPayments: PaymentLine[], off?: OfflineSale): Promise<{ id: string; total: string }> {
     const day = await tx.posDrawerSession.findUniqueOrThrow({ where: { id: sessionId }, select: { dayId: true } });
     const businessDate = dateOnly((await tx.posTerminalDay.findUniqueOrThrow({ where: { id: day.dayId } })).businessDate);
     await this.scope.accounting.assertPeriodOpen(tx, actor.companyId, businessDate);
     const c = dto.customerId ? await this.customer(tx, actor, dto.customerId) : null;
     const priceListId = c?.priceListId ?? (await this.scope.pricing.priceListId(tx, actor.companyId, 'RETAIL'));
-    const lines = await this.price(tx, actor, t, priceListId, dto.lines, businessDate);
     const tax = await this.scope.tax(tx, actor.companyId);
+    const lines = off ? await this.offlineLines(tx, actor, dto, off, tax) : await this.price(tx, actor, t, priceListId, dto.lines, businessDate);
     const totals = receiptTotals(lines.map((l) => l.amount), tax);
     // The register showed a total; prices or promos changed since → reload, don't charge silently.
-    if (Money.of(totals.total).minus(dto.expectedTotal).raw.abs().greaterThan(1)) {
+    if (!off && Money.of(totals.total).minus(dto.expectedTotal).raw.abs().greaterThan(1)) {
       throw new DomainError('POS_PRICE_CONFLICT', `Harga/promo berubah: total sekarang ${Money.of(totals.total).format()} (layar ${Money.of(dto.expectedTotal).format()}) — muat ulang harga`);
     }
-    const id = uuidv7();
+    // Offline receipts keep the id the register gave them (returns refer to it before any sync).
+    const id = off ? dto.clientId : uuidv7();
     // POS-R03: discounts above the cashier's limit need the store head (one approval may cover several lines).
     const policy = await this.scope.policy(tx, actor.companyId);
     const overrideOf = new Map<string, string>();
@@ -205,7 +174,7 @@ export class PosSalesService {
       if (decision === 'PIN') await this.scope.consumeOverride(tx, actor, t.id, dto.creditOverrideToken, 'CREDIT_LIMIT', id);
     }
     // POS-R16: goods leave the sale rack now (stores may go negative → exceptions list).
-    const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'POS', branchId: t.branchId, date: toDate(businessDate) });
+    const docNo = off?.docNo ?? (await this.numbering.next(tx, { companyId: actor.companyId, docType: 'POS', branchId: t.branchId, date: toDate(businessDate) }));
     const qtyBy = new Map<string, Quantity>();
     for (const l of lines) qtyBy.set(l.productId, (qtyBy.get(l.productId) ?? Quantity.zero()).plus(Quantity.of(l.qty).times(l.factor)));
     const posted = await this.scope.inventory.issue(tx, actor, { movementType: 'POS', sourceType: 'POS', sourceId: id, sourceNo: docNo, warehouseId: t.warehouseId, locationId: t.locationId, lines: [...qtyBy.entries()].map(([productId, q]) => ({ productId, qtyBase: q.toString() })) });
@@ -227,7 +196,9 @@ export class PosSalesService {
         customerId: c?.id ?? null,
         priceListId,
         saleDate: toDate(businessDate),
-        occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : new Date(),
+        occurredAt: off?.at ?? (dto.occurredAt ? new Date(dto.occurredAt) : new Date()),
+        offline: !!off,
+        packId: off?.packId ?? null,
         vatRate: tax.vatRate,
         pricesIncludeVat: tax.pricesIncludeVat,
         grossAmount: gross.toString(),
@@ -241,7 +212,8 @@ export class PosSalesService {
         costAmount: Money.zero().minus(posted.value).round().toString(),
         lines: {
           create: lines.map((l, i) => ({
-            id: uuidv7(),
+            // Offline: the register's own line ids (same order as its priced lines).
+            id: off?.priced[i]?.id ?? uuidv7(),
             lineNo: i + 1,
             productId: l.productId,
             uomCode: l.uomCode,
@@ -275,8 +247,39 @@ export class PosSalesService {
     if (Money.of(pay.credit).greaterThan(0)) {
       await this.scope.sales.recordPosCredit(tx, { companyId: actor.companyId, customerId: c!.id, saleId: id, docNo, date: businessDate, termDays: c!.paymentTermDays, amount: pay.credit, branchId: t.branchId, salesmanId: c!.salesmanId });
     }
-    await this.audit.record(tx, actor, { action: 'CREATE', entity: 'pos.sale', entityId: id, after: { docNo, total: totals.total, credit: pay.credit, customer: c?.code ?? null } });
+    await this.audit.record(tx, actor, { action: 'CREATE', entity: 'pos.sale', entityId: id, after: { docNo, total: totals.total, credit: pay.credit, customer: c?.code ?? null, offline: !!off } });
     return { id, total: totals.total };
+  }
+
+  /** POS-R17: price with the pack's snapshot; a different total keeps the register's lines (reported). */
+  private async offlineLines(tx: Tx, actor: Actor, dto: SaleIn, off: OfflineSale, tax: { vatRate: string; pricesIncludeVat: boolean }): Promise<Priced[]> {
+    const snap = await tx.posPriceSnapshot.findUnique({ where: { hash: off.snapshotHash } });
+    if (!snap) throw new DomainError('POS_PACK_UNKNOWN', 'Versi harga paket offline tidak dikenal');
+    const content = snap.content as unknown as { prices: Record<string, string>; promos: Promo[] };
+    const ids = [...dto.lines.map((l) => l.productId), ...off.priced.map((l) => l.productId), ...bonusProductIds(content.promos)];
+    const products = await this.scope.products.saleInfo(tx, actor.companyId, ids);
+    const entry = (id: string) => {
+      const p = products.get(id);
+      return p ? { id: p.id, code: p.code, name: p.name, baseUom: p.baseUom, categoryId: p.categoryId, isActive: p.isActive, factors: Object.fromEntries(p.factors) } : undefined;
+    };
+    let server: Priced[] | null = null;
+    try {
+      server = priceLines(dto.lines, { product: entry, price: (pid, uom) => content.prices[`${pid}|${uom}`] ?? null, promos: content.promos });
+    } catch {
+      server = null; // e.g. a product deactivated since — the register's lines stand
+    }
+    const serverTotal = server ? receiptTotals(server.map((l) => l.amount), tax).total : null;
+    if (server && serverTotal !== null && Money.of(serverTotal).minus(off.total).raw.abs().lessThanOrEqualTo(1)) return server;
+    await off.onPriceDiff(off.total, serverTotal ?? '-');
+    let k = 0;
+    return off.priced.map((l, i) => {
+      const p = entry(l.productId);
+      if (!p) throw new DomainError('POS_PRODUCT_NOT_FOUND', 'Produk struk offline tidak ditemukan');
+      const factor = l.uomCode === p.baseUom ? '1' : p.factors[l.uomCode];
+      if (!factor) throw new DomainError('POS_UOM_INVALID', `${p.code} tidak punya satuan ${l.uomCode}`);
+      const own = l.isBonus ? null : dto.lines[k++];
+      return { key: i, productId: l.productId, code: p.code, name: p.name, uomCode: l.uomCode, factor, qty: Quantity.of(l.qty).toString(), listPrice: Money.of(l.listPrice).toString(), promoPct: Money.of(l.promoPct).toString(), discPct: Money.of(l.discPct).toString(), netPrice: l.netPrice, amount: Money.of(l.amount).round().toString(), isBonus: l.isBonus, promotion: null, promotionId: l.promotionId, overrideToken: own?.overrideToken ?? null };
+    });
   }
 
   // ── Queries ──

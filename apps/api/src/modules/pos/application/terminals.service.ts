@@ -48,6 +48,11 @@ export class TerminalsService {
     const days = await db.posTerminalDay.findMany({ where: { terminalId: { in: rows.map((r) => r.id) }, status: 'OPEN' } });
     const sessions = await db.posDrawerSession.findMany({ where: { terminalId: { in: rows.map((r) => r.id) }, status: 'OPEN' } });
     const names = await this.scope.names(db, actor.companyId, sessions.map((s) => s.cashierId));
+    const ranges = await db.posNumberRange.findMany({ where: { terminalId: { in: rows.map((r) => r.id) }, status: { in: ['ACTIVE', 'NEXT'] } } });
+    const left = (id: string) => {
+      const rs = ranges.filter((x) => x.terminalId === id);
+      return rs.length ? rs.reduce((n, x) => n + x.endNo - (x.lastUsed ?? x.startNo - 1), 0) : null;
+    };
     return rows.map((r) => {
       const w = whs.get(r.warehouseId);
       const b = branches.get(r.branchId);
@@ -66,6 +71,9 @@ export class TerminalsService {
         activatedAt: r.activatedAt?.toISOString() ?? null,
         activationPending: !!r.activationCodeHash && !!r.activationExpiresAt && r.activationExpiresAt > new Date(),
         lastSeenAt: r.lastSeenAt?.toISOString() ?? null,
+        lastSyncAt: r.lastSyncAt?.toISOString() ?? null,
+        queueReported: r.queueReported,
+        numbersLeft: left(r.id),
         openDay: d ? { id: d.id, businessDate: dateOnly(d.businessDate) } : null,
         openSession: s ? { id: s.id, cashier: names.get(s.cashierId) ?? '?' } : null,
       };

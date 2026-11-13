@@ -1,3 +1,13 @@
+# Handoff → pemilik (M7b siap rilis v0.8.1) / SDE berikutnya (M7c perangkat & kontrol)
+
+Status: M7b selesai di `feat/m7b-pos-offline` — review `.10x/reviews/2026-11-13-m7b-review.md`, keputusan `decisions/*/m7b-pos-offline.md`, CHANGELOG 0.8.1. Menunggu persetujuan merge + tag v0.8.1 + push.
+
+M7c (v0.8.2, ADR-027): ReceiptDoc → ESC/POS, WebUSB/WebSerial printer & laci, cetak kiosk, layar pelanggan, kamera, timbangan, EDC + simulator, retur tanpa struk + laporan kontrol. Sisa M7b: TD-37..40 (tukar barang & X offline, daftar kiriman ditolak di kasir, `seed-pos --offline` lebih lengkap, uji reload offline di CI).
+
+Catatan: uji reload offline butuh build produksi — `pnpm --filter @vantor/web build`, jalankan `next start --port 3100` (launch `web-prod`), lalu `E2E_BASE_URL=http://localhost:3100 npx playwright test e2e/m7b-offline.spec.ts`.
+
+---
+
 # Handoff → pemilik (M7a siap rilis v0.8.0) / SDE berikutnya (M7b offline)
 
 Status: M7a selesai di `feat/m7a-pos` — review `.10x/reviews/2026-11-13-m7a-review.md`, keputusan `decisions/{sde,dba,security}/m7-pos.md`, CHANGELOG 0.8.0. Menunggu persetujuan merge + tag v0.8.0 + push.

@@ -12,9 +12,12 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.3",
-    "@vantor/contracts": "workspace:*",
     "@tanstack/react-query": "^5.107.1",
+    "@vantor/contracts": "workspace:*",
+    "@vantor/domain-kit": "workspace:*",
+    "@vantor/pos-core": "workspace:*",
     "clsx": "^2.1.1",
+    "hash-wasm": "4.12.0",
     "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",

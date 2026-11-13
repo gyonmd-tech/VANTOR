@@ -18,3 +18,4 @@ export * from './sales';
 export * from './profile';
 export * from './distribution';
 export * from './pos';
+export * from './pos-offline';

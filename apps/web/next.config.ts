@@ -12,6 +12,19 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: '/', destination: '/dashboard', permanent: false }];
   },
+  // The register's service worker must never be cached itself (Next PWA guide §8).
+  async headers() {
+    return [
+      {
+        source: '/pos-sw.js',
+        headers: [
+          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API_ORIGIN}/api/:path*` }];
   },

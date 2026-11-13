@@ -124,7 +124,7 @@ export class ProfileService {
         lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       },
       sessions: sessions.map((s) => ({ id: s.id.slice(0, 16), ip: s.ip, userAgent: s.userAgent, createdAt: s.createdAt.toISOString(), current: s.id === actor.sessionId })),
-      pin: { allowed: actor.permissions.has('pos.override.approve'), set: !!p?.pinHash, setAt: p?.pinSetAt?.toISOString() ?? null },
+      pin: { allowed: actor.permissions.has('pos.override.approve') || actor.permissions.has('pos.sale.create'), set: !!p?.pinHash, setAt: p?.pinSetAt?.toISOString() ?? null },
     };
   }
 
@@ -194,9 +194,9 @@ export class ProfileService {
   }
 
   /** Sign out one of my other devices (by the id prefix shown in the profile). */
-  /** M7: a store head sets the 6-digit PIN cashiers ask for (re-enter the password first). */
+  /** M7: the store head's approval PIN; M7b: also the cashier's offline sign-in PIN (re-enter the password first). */
   async setPin(actor: Actor, dto: PinSetInput): Promise<MyProfileDto> {
-    if (!actor.permissions.has('pos.override.approve')) throw new DomainError('CORE_PIN_FORBIDDEN', 'Hanya Kepala Toko (pemberi persetujuan kasir) yang memakai PIN');
+    if (!actor.permissions.has('pos.override.approve') && !actor.permissions.has('pos.sale.create')) throw new DomainError('CORE_PIN_FORBIDDEN', 'PIN hanya untuk kasir dan Kepala Toko');
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id: actor.userId }, select: { passwordHash: true } });
     if (!(await verify(u.passwordHash, dto.currentPassword).catch(() => false))) throw new DomainError('CORE_PIN_PASSWORD', 'Kata sandi salah');
     await this.upsert(actor.userId, { pinHash: await hash(dto.pin), pinFailed: 0, pinLockedUntil: null, pinSetAt: new Date() });
