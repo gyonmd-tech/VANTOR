@@ -17,9 +17,8 @@ import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.
 import { AuditService } from '../../../platform/audit/audit.service.js';
 import { canAccessBranch, type Actor } from '../../../platform/auth/actor.js';
 import { NumberingFacade } from '../../core/numbering/public/numbering.facade.js';
-import { applyPromotions } from '../../core/pricing/public/pricing.facade.js';
 import type { CustomerRef } from '../../core/partners/public/partners.facade.js';
-import { creditDecision, discountAuthority, lineAmount, netPrice, receiptTotals, settlePayments, type PaymentLine } from '../domain/pos.js';
+import { bonusProductIds, creditDecision, discountAuthority, priceLines, receiptFigures, receiptTotals, settlePayments, type PaymentLine } from '../domain/pos.js';
 import { PosScope, dateOnly, jakartaToday, toDate, type Db, type TerminalRow } from './support.js';
 import { SessionsService } from './sessions.service.js';
 
@@ -65,54 +64,18 @@ export class PosSalesService {
 
   /** POS-R08: the customer's price list (wholesale) or the store's RETAIL list; one best promo per line; free goods as their own lines. */
   async price(db: Db, actor: Actor, t: TerminalRow, priceListId: string, lines: SaleLineIn[], date: string): Promise<Priced[]> {
-    const products = await this.scope.products.saleInfo(db, actor.companyId, lines.map((l) => l.productId));
-    const prices = await this.scope.pricing.listPrices(db, { companyId: actor.companyId, priceListId, branchId: t.branchId, date });
-    const base = lines.map((l, i) => {
-      const p = products.get(l.productId);
-      if (!p || !p.isActive) throw new DomainError('POS_PRODUCT_NOT_FOUND', 'Produk tidak ditemukan atau nonaktif');
-      const factor = l.uomCode === p.baseUom ? '1' : p.factors.get(l.uomCode);
-      if (!factor) throw new DomainError('POS_UOM_INVALID', `${p.code} tidak punya satuan ${l.uomCode}`);
-      const listPrice = prices.get(`${p.id}|${l.uomCode}`);
-      if (!listPrice) throw new DomainError('POS_PRICE_MISSING', `Harga ${p.code} (${l.uomCode}) belum ada di daftar harga`);
-      return { key: i, ...l, factor, listPrice, categoryId: p.categoryId, code: p.code, name: p.name };
-    });
     const promos = await this.scope.pricing.promotions(db, { companyId: actor.companyId, priceListId, date });
-    const applied = applyPromotions(
-      base.map((b) => ({ key: String(b.key), productId: b.productId, categoryId: b.categoryId, uomCode: b.uomCode, qty: b.qty, listPrice: b.listPrice })),
+    const prices = await this.scope.pricing.listPrices(db, { companyId: actor.companyId, priceListId, branchId: t.branchId, date });
+    const products = await this.scope.products.saleInfo(db, actor.companyId, [...lines.map((l) => l.productId), ...bonusProductIds(promos)]);
+    // ADR-028 §1: the same pure pricing as the register's offline pack.
+    return priceLines(lines, {
+      product: (id) => {
+        const p = products.get(id);
+        return p ? { id: p.id, code: p.code, name: p.name, baseUom: p.baseUom, categoryId: p.categoryId, isActive: p.isActive, factors: Object.fromEntries(p.factors) } : undefined;
+      },
+      price: (pid, uom) => prices.get(`${pid}|${uom}`) ?? null,
       promos,
-      (pid, uom) => prices.get(`${pid}|${uom}`) ?? null,
-    );
-    const out: Priced[] = base.map((b) => {
-      const a = applied.lines.get(String(b.key));
-      const promoPct = a && a.promo.kind === 'DISCOUNT' ? a.promoPct : '0';
-      const net = netPrice(b.listPrice, promoPct, b.discPct);
-      return {
-        key: b.key,
-        productId: b.productId,
-        code: b.code,
-        name: b.name,
-        uomCode: b.uomCode,
-        factor: b.factor,
-        qty: Quantity.of(b.qty).toString(),
-        listPrice: Money.of(b.listPrice).toString(),
-        promoPct: Money.of(promoPct).toString(),
-        discPct: Money.of(b.discPct).toString(),
-        netPrice: net,
-        amount: lineAmount(net, b.qty),
-        isBonus: false,
-        promotion: a ? { code: a.promo.code, name: a.promo.name } : null,
-        promotionId: a ? a.promo.id : null,
-        overrideToken: b.overrideToken,
-      };
     });
-    const extra = await this.scope.products.saleInfo(db, actor.companyId, applied.bonus.map((x) => x.productId));
-    for (const x of applied.bonus) {
-      const p = extra.get(x.productId);
-      const factor = p ? (x.uomCode === p.baseUom ? '1' : p.factors.get(x.uomCode)) : undefined;
-      if (!p || !factor) continue;
-      out.push({ key: out.length, productId: x.productId, code: p.code, name: p.name, uomCode: x.uomCode, factor, qty: x.qty, listPrice: Money.of(prices.get(`${x.productId}|${x.uomCode}`) ?? '0').toString(), promoPct: '100.00', discPct: '0.00', netPrice: '0.0000', amount: '0.00', isBonus: true, promotion: { code: x.promo.code, name: x.promo.name }, promotionId: x.promo.id, overrideToken: null });
-    }
-    return out;
   }
 
   async preview(actor: Actor, terminalId: string | undefined, token: string | undefined, dto: { customerId: string | null; lines: SaleLineIn[] }): Promise<SalePreviewDto> {
@@ -120,16 +83,14 @@ export class PosSalesService {
     const c = dto.customerId ? await this.customer(this.prisma, actor, dto.customerId) : null;
     const priceListId = c?.priceListId ?? (await this.scope.pricing.priceListId(this.prisma, actor.companyId, 'RETAIL'));
     const lines = await this.price(this.prisma, actor, t, priceListId, dto.lines, jakartaToday());
-    const totals = receiptTotals(lines.map((l) => l.amount), await this.scope.tax(this.prisma, actor.companyId));
-    const gross = Money.sum(lines.filter((l) => !l.isBonus).map((l) => Money.of(l.listPrice).times(l.qty))).round();
-    const net = Money.sum(lines.map((l) => Money.of(l.amount)));
+    const figures = receiptFigures(lines, await this.scope.tax(this.prisma, actor.companyId));
     let customer: SalePreviewDto['customer'] = null;
     if (c) {
       const cr = await this.scope.sales.creditExposure(this.prisma, actor.companyId, c.id);
       const list = await this.prisma.priceList.findUniqueOrThrow({ where: { id: c.priceListId! }, select: { code: true } });
       customer = { id: c.id, code: c.code, name: c.name, priceList: list.code, creditLimit: c.creditLimit, exposure: cr.exposure, overdueDays: cr.overdueDays, termDays: c.paymentTermDays };
     }
-    return { customer, lines: lines.map(strip), grossAmount: gross.toString(), discountAmount: gross.minus(net).round().toString(), ...totals };
+    return { customer, lines: lines.map(strip), ...figures };
   }
 
   // ── Sale ──
