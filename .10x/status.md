@@ -139,3 +139,4 @@
 ## M7b POS offline penuh — Phase 0 Brainstorming (mulai 2026-11-13)
 - Dasar: ADR-025 (server sumber kebenaran, `client_id` sudah ada sejak M7a, rentang nomor per terminal, PIN offline ≤ 7 hari, bon/retur tanpa struk/setoran/pencairan/aktivasi tetap online, konflik → "Perlu dicek"), spec m7 P11.
 - Fakta: mesin promo (`core/pricing/domain/promo.ts`) & aturan POS (`pos/domain/pos.ts`) murni, hanya bergantung pada `domain-kit` → bisa dipakai bersama oleh register di browser.
+- [x] Q1 **B** harga terminal yang berlaku untuk struk offline: rumus harga & promo yang sama (paket bersama), struk menyimpan versi salinan harga; server menghitung ulang dengan versi itu, selisih → "Perlu dicek" (struk tetap sah)
