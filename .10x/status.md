@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7a POS Kasir online — implementasi & verifikasi selesai di `feat/m7a-pos`, menunggu persetujuan merge & tag v0.8.0
+**Fase saat ini:** M7a POS Kasir online dirilis v0.8.0 — berikutnya M7b offline penuh (v0.8.1)
 **Terakhir diupdate:** 2026-11-13
 
 ## Lingkungan
@@ -133,5 +133,5 @@
 - [x] Web: `/pos`, menu Toko, PIN di profil, strip dashboard, tutup paksa sesi
 - [x] `uv run seed-pos` (hari ini) + demo Docker Compose `infra/demo/` (belum dijalankan: Docker tidak terpasang)
 - [x] Verifikasi: review `.10x/reviews/2026-11-13-m7a-review.md`
-- [ ] Merge ke main + tag v0.8.0 (menunggu persetujuan)
+- [x] Merge ke main + tag v0.8.0; CI hijau (run 43354963192, setelah perbaikan tes -0 vs 0 di run 43354475813)
 - [ ] M7b offline penuh → v0.8.1 · M7c perangkat & kontrol → v0.8.2
