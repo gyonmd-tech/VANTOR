@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7a POS Kasir online dirilis v0.8.0 — berikutnya M7b offline penuh (v0.8.1)
+**Fase saat ini:** M7b POS offline penuh — Phase 0 brainstorming (branch `feat/m7b-pos-offline`)
 **Terakhir diupdate:** 2026-11-13
 
 ## Lingkungan
@@ -135,3 +135,7 @@
 - [x] Verifikasi: review `.10x/reviews/2026-11-13-m7a-review.md`
 - [x] Merge ke main + tag v0.8.0; CI hijau (run 43354963192, setelah perbaikan tes -0 vs 0 di run 43354475813)
 - [ ] M7b offline penuh → v0.8.1 · M7c perangkat & kontrol → v0.8.2
+
+## M7b POS offline penuh — Phase 0 Brainstorming (mulai 2026-11-13)
+- Dasar: ADR-025 (server sumber kebenaran, `client_id` sudah ada sejak M7a, rentang nomor per terminal, PIN offline ≤ 7 hari, bon/retur tanpa struk/setoran/pencairan/aktivasi tetap online, konflik → "Perlu dicek"), spec m7 P11.
+- Fakta: mesin promo (`core/pricing/domain/promo.ts`) & aturan POS (`pos/domain/pos.ts`) murni, hanya bergantung pada `domain-kit` → bisa dipakai bersama oleh register di browser.
