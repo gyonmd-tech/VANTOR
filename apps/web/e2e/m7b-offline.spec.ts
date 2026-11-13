@@ -128,14 +128,14 @@ test('POS offline: muat ulang tanpa internet → PIN kasir → jual, retur, tutu
   await scan.fill(`3*${barcode}`);
   await scan.press('Enter');
   await expect(page.getByTestId('till-total')).toHaveText('Rp 41.625');
-  await page.getByRole('button', { name: 'Diskon', exact: true }).click();
+  await page.keyboard.press('F8');
   await page.getByLabel('Diskon (%)').fill('8');
   await page.getByRole('button', { name: 'Terapkan' }).click();
   await expect(page.getByTestId('till-total')).toHaveText('Rp 38.295');
   if (shots) await page.screenshot({ path: `${shots}/pos-offline-till.png` });
-  await page.getByRole('button', { name: 'Bayar', exact: true }).click();
-  await page.getByLabel('Uang diterima').fill('40000');
-  await page.getByRole('button', { name: 'Simpan transaksi' }).click();
+  await page.keyboard.press('F10');
+  await page.getByRole('button', { name: 'Tunai Rp 40.000' }).click();
+  await page.getByRole('button', { name: 'Selesai & cetak struk' }).click();
   const approver = await page.locator('option', { hasText: '(kepala.toko)' }).getAttribute('value');
   await page.getByLabel('Penyetuju').selectOption(approver!);
   await page.getByLabel('PIN', { exact: true }).fill(HEAD_PIN);
@@ -150,10 +150,10 @@ test('POS offline: muat ulang tanpa internet → PIN kasir → jual, retur, tutu
   // Receipt 2: QRIS with the reference from the customer's phone.
   await scan.fill(barcode);
   await scan.press('Enter');
-  await page.getByRole('button', { name: 'Bayar', exact: true }).click();
-  await page.getByRole('button', { name: 'QRIS', exact: true }).click();
-  await page.getByLabel(/No\. referensi/).fill('RRN-OFF-77');
-  await page.getByRole('button', { name: 'Simpan transaksi' }).click();
+  await page.keyboard.press('F10');
+  await page.getByRole('button', { name: /^QRIS/ }).click();
+  await page.getByLabel('No. referensi').fill('RRN-OFF-77');
+  await page.getByRole('button', { name: 'Selesai & cetak struk' }).click();
   await expect(page.getByRole('status').filter({ hasText: `E2O-${RUN}-000002` })).toBeVisible();
   await expect(page.getByTestId('sync-status')).toHaveText(/Offline · 4 menunggu kirim/);
 

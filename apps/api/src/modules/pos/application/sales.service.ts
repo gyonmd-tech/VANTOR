@@ -6,6 +6,7 @@ import {
   type Paginated,
   type PaymentMethod,
   type PosCatalogItem,
+  type PosQuickItemsDto,
   type PricedLineDto,
   type SaleDto,
   type SaleListQuery,
@@ -53,6 +54,31 @@ export class PosSalesService {
     const prices = await this.scope.pricing.listPrices(this.prisma, { companyId: actor.companyId, priceListId: retail, branchId: t.branchId });
     const products = await this.scope.products.catalog(this.prisma, actor.companyId);
     return products.map((p) => ({ productId: p.id, code: p.code, name: p.name, categoryId: p.categoryId, baseUom: p.baseUom, barcodes: p.barcodes, uoms: p.uoms.map((u) => ({ ...u, price: prices.get(`${p.id}|${u.code}`) ?? null })) }));
+  }
+
+  async quick(actor: Actor, terminalId?: string, token?: string): Promise<PosQuickItemsDto> {
+    const t = await this.scope.device(this.prisma, actor, terminalId, token);
+    return this.quickItems(this.prisma, actor.companyId, t.branchId);
+  }
+
+  /** The store's 24 best sellers of the last 30 days (by base quantity), topped up from the catalog. */
+  async quickItems(db: Db, companyId: string, branchId: string): Promise<PosQuickItemsDto> {
+    const top = await db.$queryRaw<{ product_id: string }[]>`
+      SELECT l.product_id FROM pos.sale_lines l JOIN pos.sales s ON s.id = l.sale_id
+      WHERE s.company_id = ${companyId}::uuid AND s.branch_id = ${branchId}::uuid AND s.sale_date >= (CURRENT_DATE - 30) AND NOT l.is_bonus
+      GROUP BY l.product_id ORDER BY SUM(l.qty * l.factor) DESC LIMIT 24`;
+    const ids = top.map((r) => r.product_id);
+    if (ids.length < 24) {
+      const retail = await this.scope.pricing.priceListId(db, companyId, 'RETAIL');
+      const prices = await this.scope.pricing.listPrices(db, { companyId, priceListId: retail, branchId });
+      for (const p of await this.scope.products.catalog(db, companyId)) {
+        if (ids.length >= 24) break;
+        if (!ids.includes(p.id) && prices.has(`${p.id}|${p.baseUom}`)) ids.push(p.id);
+      }
+    }
+    const info = await this.scope.products.saleInfo(db, companyId, ids);
+    const cats = await this.scope.products.categories(db, companyId, [...info.values()].map((p) => p.categoryId).filter((x): x is string => !!x));
+    return { productIds: ids, categories: [...cats.values()].map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)) };
   }
 
   async customers(actor: Actor, terminalId: string | undefined, token: string | undefined, q: string) {

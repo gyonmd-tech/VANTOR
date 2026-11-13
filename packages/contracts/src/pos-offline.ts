@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { moneyString, qtyString } from './common';
-import { denominationCountSchema, type OverrideKind, type PosSessionDto, type ProviderMethod, type SaleDto, type TerminalDto } from './pos';
+import { denominationCountSchema, type OverrideKind, type PosQuickItemsDto, type PosSessionDto, type ProviderMethod, type SaleDto, type TerminalDto } from './pos';
 
 // M7b — offline register (ADR-025, ADR-028).
 
@@ -75,6 +75,7 @@ export type OfflinePackDto = {
   day: { id: string; businessDate: string } | null;
   sessions: PosSessionDto[];
   receipts: SaleDto[];
+  quick: PosQuickItemsDto;
 };
 
 // ── Sync (POST /pos/sync) ──

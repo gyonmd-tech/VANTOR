@@ -3,25 +3,20 @@
 import {
   CASH_MOVE_KINDS,
   OVERRIDE_KINDS,
-  PAYMENT_METHODS,
   PETTY_CATEGORIES,
-  PROVIDER_METHODS,
   REFUND_METHODS,
   type CashMoveKind,
   type OverrideGrantDto,
   type OverrideKind,
-  type PaymentMethod,
   type PettyCategory,
   type PosCatalogItem,
   type PosContextDto,
   type PosReturnDto,
   type RefundMethod,
   type SaleDto,
-  type SalePayment,
   type SalePreviewDto,
-  type VoucherDto,
 } from '@vantor/contracts';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Alert, Button, Field, Input } from '@/components/ui';
 import { Checkbox, Modal } from '@/components/kit';
 import { ApiError } from '@/lib/api';
@@ -157,174 +152,6 @@ export function CustomerDialog({ open, device, onClose, onPick }: { open: boolea
           Tanpa pelanggan (harga retail)
         </Button>
       </form>
-    </Modal>
-  );
-}
-
-// ── Pay (F10) ──
-type PayLine = { method: PaymentMethod; providerId: string; reference: string; amount: string; voucherCode: string };
-export function PayDialog({
-  open,
-  ctx,
-  device,
-  preview,
-  customer,
-  busy,
-  error,
-  onClose,
-  onPay,
-  requestPin,
-}: {
-  open: boolean;
-  ctx: PosContextDto;
-  device: PosDevice;
-  preview: SalePreviewDto | null;
-  customer: { id: string; code: string; name: string } | null;
-  busy: boolean;
-  error: string | null;
-  onClose: () => void;
-  onPay: (p: { payments: SalePayment[]; credit: boolean; creditOverrideToken: string | null }) => void;
-  requestPin: (kind: OverrideKind, value: string, cb: (token: string) => void) => void;
-}) {
-  const uid = useId();
-  const [lines, setLines] = useState<PayLine[]>([]);
-  const [credit, setCredit] = useState(false);
-  const [creditToken, setCreditToken] = useState<string | null>(null);
-  const [vErr, setVErr] = useState<string | null>(null);
-  const cashRef = useRef<HTMLInputElement>(null);
-  const total = Number(preview?.total ?? 0);
-  const paid = lines.reduce((s, l) => s + num(l.amount), 0);
-  const nonCash = lines.filter((l) => l.method !== 'CASH').reduce((s, l) => s + num(l.amount), 0);
-  const cash = paid - nonCash;
-  const rest = Math.max(0, total - nonCash);
-  const change = Math.max(0, cash - rest);
-  const due = Math.max(0, total - paid);
-  const methods = (Object.keys(PAYMENT_METHODS) as PaymentMethod[]).filter((m) => m !== 'EXCHANGE' && (m === 'CASH' || m === 'VOUCHER' || ctx.providers.some((p) => p.method === m)));
-  const add = (method: PaymentMethod, amount?: number) => {
-    const provider = ctx.providers.find((p) => p.method === method);
-    setLines((ls) => [...ls, { method, providerId: provider?.id ?? '', reference: '', amount: String(amount ?? (method === 'CASH' ? '' : Math.round(due * 100) / 100)), voucherCode: '' }]);
-  };
-  const set = (i: number, patch: Partial<PayLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
-  const quick = [total, Math.ceil(total / 10000) * 10000, Math.ceil(total / 50000) * 50000, Math.ceil(total / 100000) * 100000].filter((v, i, a) => v > 0 && a.indexOf(v) === i);
-  const checkVoucher = async (i: number) => {
-    setVErr(null);
-    try {
-      const v = await posApi<VoucherDto>(device, `/pos/vouchers/${encodeURIComponent(lines[i]!.voucherCode)}`);
-      if (v.status !== 'ACTIVE') throw new Error(`Voucher ${v.status === 'USED' ? 'sudah terpakai' : 'kedaluwarsa'}`);
-      set(i, { amount: String(Math.min(Number(v.balance), Math.max(0, total - (paid - num(lines[i]!.amount))))) });
-    } catch (x) {
-      setVErr(x instanceof Error ? x.message : 'Voucher tidak valid');
-    }
-  };
-  const submit = () =>
-    onPay({
-      payments: lines.filter((l) => num(l.amount) > 0).map((l) => ({ method: l.method, providerId: (PROVIDER_METHODS as readonly string[]).includes(l.method) ? l.providerId : null, reference: l.reference || null, amount: String(num(l.amount)), voucherCode: l.method === 'VOUCHER' ? l.voucherCode : null })),
-      credit,
-      creditOverrideToken: creditToken,
-    });
-  return (
-    <Modal
-      open={open}
-      onClose={() => {
-        setLines([]);
-        setCredit(false);
-        setCreditToken(null);
-        onClose();
-      }}
-      title="Pembayaran (F10)"
-      wide
-    >
-      <div className="space-y-4">
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-card bg-primary p-3 text-primary-foreground">
-            <p className="text-xs opacity-80">Total</p>
-            <p className="tabular text-2xl font-medium" data-testid="pay-total">{formatRupiah(String(total))}</p>
-          </div>
-          <div className="rounded-card bg-surface-2 p-3">
-            <p className="text-xs text-muted">{due > 0 ? 'Kurang' : 'Dibayar'}</p>
-            <p className="tabular text-2xl font-medium">{formatRupiah(String(due > 0 ? due : paid))}</p>
-          </div>
-          <div className="rounded-card bg-accent p-3 text-accent-foreground">
-            <p className="text-xs">Kembalian</p>
-            <p className="tabular text-2xl font-medium" data-testid="pay-change">{formatRupiah(String(Math.round(change * 100) / 100))}</p>
-          </div>
-        </div>
-        {error ? <Alert>{error}</Alert> : null}
-        {vErr ? <Alert>{vErr}</Alert> : null}
-        <div className="flex flex-wrap gap-2">
-          {quick.map((v) => (
-            <Button key={v} variant="secondary" onClick={() => add('CASH', v)} aria-label={`Tunai ${formatRupiah(String(v))}`}>
-              Tunai {formatRupiah(String(v))}
-            </Button>
-          ))}
-          {methods.map((m) => (
-            <Button key={m} variant="ghost" onClick={() => add(m)}>
-              + {PAYMENT_METHODS[m]}
-            </Button>
-          ))}
-        </div>
-        <ul className="space-y-2">
-          {lines.map((l, i) => (
-            <li key={i} className="flex flex-wrap items-end gap-2 rounded-card bg-surface-2 p-2">
-              <span className="w-24 text-sm font-medium">{PAYMENT_METHODS[l.method]}</span>
-              {(PROVIDER_METHODS as readonly string[]).includes(l.method) ? (
-                <>
-                  <select aria-label={`Penyedia ${PAYMENT_METHODS[l.method]}`} className="h-10 rounded-field border border-border bg-surface px-2 text-sm" value={l.providerId} onChange={(e) => set(i, { providerId: e.target.value })}>
-                    {ctx.providers
-                      .filter((p) => p.method === l.method)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                  </select>
-                  <Input aria-label={`Referensi ${PAYMENT_METHODS[l.method]}`} placeholder="No. referensi/approval" className="w-44" value={l.reference} onChange={(e) => set(i, { reference: e.target.value })} />
-                </>
-              ) : null}
-              {l.method === 'VOUCHER' ? (
-                <>
-                  <Input aria-label="Kode voucher" placeholder="V-XXXX-XXXX-XXXX" className="w-48 font-mono" value={l.voucherCode} onChange={(e) => set(i, { voucherCode: e.target.value.toUpperCase() })} />
-                  <Button variant="secondary" size="sm" onClick={() => void checkVoucher(i)}>
-                    Cek
-                  </Button>
-                </>
-              ) : null}
-              <Input ref={i === lines.length - 1 && l.method === 'CASH' ? cashRef : undefined} aria-label={`Nominal ${PAYMENT_METHODS[l.method]}`} inputMode="decimal" className="w-36 text-right tabular" value={l.amount} onChange={(e) => set(i, { amount: e.target.value })} />
-              <Button variant="ghost" size="sm" aria-label={`Hapus ${PAYMENT_METHODS[l.method]}`} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
-                ×
-              </Button>
-            </li>
-          ))}
-        </ul>
-        {customer ? (
-          <div className="rounded-card bg-surface-2 p-3 text-sm">
-            <Checkbox
-              id={`${uid}-bon`}
-              label={`Sisa jadi bon ${customer.name}${preview?.customer ? ` (limit ${formatRupiah(preview.customer.creditLimit)}, terpakai ${formatRupiah(preview.customer.exposure)})` : ''}`}
-              checked={credit}
-              onChange={(e) => {
-                setCredit(e.target.checked);
-                setCreditToken(null);
-              }}
-            />
-            {credit && preview?.customer && due > 0 && Number(preview.customer.exposure) + due > Number(preview.customer.creditLimit) ? (
-              <div className="mt-2 flex items-center gap-2">
-                <span className="text-warning">Melewati limit — perlu PIN Kepala Toko.</span>
-                {creditToken ? (
-                  <span className="text-success">Disetujui</span>
-                ) : (
-                  <Button size="sm" variant="secondary" onClick={() => requestPin('CREDIT_LIMIT', formatRupiah(String(due)), setCreditToken)}>
-                    Minta PIN
-                  </Button>
-                )}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-        <Button className="h-14 w-full text-lg" disabled={busy || !preview || (due > 0 && !credit)} onClick={submit}>
-          {busy ? 'Menyimpan…' : due > 0 && credit ? `Simpan — bon ${formatRupiah(String(due))}` : 'Selesai & cetak struk'}
-        </Button>
-      </div>
     </Modal>
   );
 }

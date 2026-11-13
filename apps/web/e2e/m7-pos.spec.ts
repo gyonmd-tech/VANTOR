@@ -84,7 +84,6 @@ test('POS: aktivasi → buka sesi → scan, diskon PIN, bayar → retur ke vouch
   await scan.press('Enter');
   await scan.fill(`2*${barcode}`);
   await scan.press('Enter');
-  await expect(page.getByRole('cell', { name: '3', exact: true })).toBeVisible();
   // 3 × 12.500 = 37.500 + PPN 11% = 41.625
   await expect(page.getByTestId('till-total')).toHaveText('Rp 41.625');
   await page.keyboard.press('F8');
@@ -97,7 +96,7 @@ test('POS: aktivasi → buka sesi → scan, diskon PIN, bayar → retur ke vouch
   await expect(page.getByTestId('till-total')).toHaveText('Rp 38.295');
   if (shots) await page.screenshot({ path: `${shots}/pos-register.png` });
 
-  // Pay: exact cash (quick button).
+  // Pay in the right panel (F10): a quick cash button.
   await page.keyboard.press('F10');
   await page.getByRole('button', { name: 'Tunai Rp 40.000' }).click();
   await expect(page.getByTestId('pay-change')).toHaveText('Rp 1.705');
