@@ -193,6 +193,9 @@ export type PosContextDto = {
   tax: { vatRate: string; pricesIncludeVat: boolean };
 };
 
+// ── Quick items: the store's best sellers for one-tap selling (register redesign) ──
+export type PosQuickItemsDto = { productIds: string[]; categories: { id: string; name: string }[] };
+
 // ── Catalog for the register (cached in the browser for fast scanning) ──
 export type PosCatalogItem = {
   productId: string;

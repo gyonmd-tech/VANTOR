@@ -92,6 +92,12 @@ export class PosController {
     return this.sales.catalog(a, t, d);
   }
 
+  @Get('quick-items')
+  @RequirePermission(P.posSale.create)
+  quickItems(@CurrentActor() a: Actor, @Headers(T) t?: string, @Headers(D) d?: string) {
+    return this.sales.quick(a, t, d);
+  }
+
   @Get('customers')
   @RequirePermission(P.posSale.create)
   customers(@CurrentActor() a: Actor, @Query({ schema: z.object({ q: z.string().trim().max(60).default('') }) }) q: { q: string }, @Headers(T) t?: string, @Headers(D) d?: string) {

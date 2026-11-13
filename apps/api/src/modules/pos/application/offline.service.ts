@@ -186,6 +186,7 @@ export class PosOfflineService {
       day: day ? { id: day.id, businessDate: dateOnly(day.businessDate) } : null,
       sessions: await Promise.all(open.map((s) => this.sessions.dto(this.prisma, actor, s))),
       receipts: await Promise.all(recent.map((r) => this.sales.dto(this.prisma, actor, r))),
+      quick: await this.sales.quickItems(this.prisma, t.companyId, t.branchId),
     };
   }
 

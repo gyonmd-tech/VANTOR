@@ -1,6 +1,6 @@
 'use client';
 
-import { PAYMENT_METHODS, PETTY_CATEGORIES, type DenominationCount, type OfflinePackDto, type OverrideKind, type PettyCategory, type PosCatalogItem, type ProviderMethod, type SaleDto, type SyncEvent } from '@vantor/contracts';
+import { PAYMENT_METHODS, PETTY_CATEGORIES, type DenominationCount, type OfflinePackDto, type OverrideKind, type PaymentMethod, type PettyCategory, type PosCatalogItem, type ProviderMethod, type SaleDto, type SyncEvent } from '@vantor/contracts';
 import { discountAuthority, priceLines, receiptFigures, receiptTotals, lineAmount, settlePayments, type PricedLine } from '@vantor/pos-core';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { VantorSymbol } from '@/components/brand';
@@ -10,6 +10,7 @@ import type { PosDevice } from '@/features/pos/api';
 import { DenominationCounter, countTotal } from '@/features/pos/count';
 import { SearchDialog, compress } from '@/features/pos/dialogs';
 import { Receipt } from '@/features/pos/receipt';
+import { CartFooter, CartTable, Icons, LastSale, PanelTabs, PayPanel, QtyPad, QuickGrid, ScanBar, ScanToast, TillActions, TillHeader, TotalsCard, type CartRow, type PanelTab, type PayMethodOption, type Toast } from '@/features/pos/till';
 import { approve, enqueue, expectedCash, hoursLeft, jakartaToday, numbersLeft, refreshPack, signIn, signOut, start, takeNumber, updateState, useOffline, type LocalSession, type Snapshot } from '@/features/pos/offline/engine';
 import { formatQty, formatRupiah } from '@/lib/format';
 
@@ -68,9 +69,9 @@ function Centered({ children }: { children: React.ReactNode }) {
 export function SyncStatus({ off }: { off: Snapshot }) {
   const left = hoursLeft(off.pack);
   const tone = off.syncing ? 'bg-info-soft text-info' : off.online && off.queue.length === 0 ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning';
-  const text = off.syncing ? 'Menyinkronkan…' : off.online && off.queue.length === 0 ? 'Online' : `${off.online ? 'Online' : 'Offline'} · ${off.queue.length} menunggu kirim${left !== null ? ` · tersisa ${Math.floor(left)} jam` : ''}`;
+  const text = off.syncing ? 'Menyinkronkan…' : off.online && off.queue.length === 0 ? 'Online' : `${off.online ? 'Online' : 'Offline'} · ${off.queue.length} menunggu kirim${left !== null ? ` · ${Math.floor(left)} jam` : ''}`;
   return (
-    <span data-testid="sync-status" className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${tone}`}>
+    <span data-testid="sync-status" className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap ${tone}`}>
       <span aria-hidden className="size-2 rounded-full bg-current" />
       {text}
       {off.rejected ? ` · ${off.rejected} perlu dicek` : ''}
@@ -242,10 +243,12 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
   const [lines, setLines] = useState<Line[]>([]);
   const [sel, setSel] = useState(0);
   const [scan, setScan] = useState('');
-  const [dialog, setDialog] = useState<'search' | 'pay' | 'discount' | 'return' | 'cash' | 'close' | null>(null);
+  const [dialog, setDialog] = useState<'search' | 'discount' | 'return' | 'cash' | 'close' | null>(null);
+  const [tab, setTab] = useState<PanelTab>('quick');
   const [ask, setAsk] = useState<Ask>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const [e, setE] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast>(null);
+  const [payErr, setPayErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<SaleDto | null>(null);
   const scanRef = useRef<HTMLInputElement>(null);
   const products = useMemo(() => new Map(pack.products.map((p) => [p.id, p])), [pack]);
@@ -270,6 +273,8 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
     }
     return m;
   }, [catalog]);
+  const byId = useMemo(() => new Map(catalog.map((p) => [p.productId, p])), [catalog]);
+  const quickItems = useMemo(() => (pack.quick?.productIds ?? []).map((id) => byId.get(id)).filter((p): p is PosCatalogItem => !!p), [pack, byId]);
   // POS-R17: the same pricing as the server, with the pack's prices & promos.
   const priced = useMemo(() => {
     if (!lines.length) return null;
@@ -281,25 +286,82 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
     }
   }, [lines, products, pack]);
   const figures = priced && 'lines' in priced ? priced : null;
+  const focusScan = () => setTimeout(() => scanRef.current?.focus(), 0);
   const add = (p: PosCatalogItem, uom: string, qty = 1) => {
-    if (!p.uoms.find((u) => u.code === uom)?.price) return setE(`Harga ${p.code} (${uom}) belum ada di paket offline`);
-    setE(null);
+    if (!p.uoms.find((u) => u.code === uom)?.price) return setToast({ tone: 'error', text: `Harga ${p.code} (${uom}) belum ada di paket offline` });
     setLines((ls) => {
       const i = ls.findIndex((l) => l.productId === p.productId && l.uomCode === uom && Number(l.discPct) === 0);
+      const now = i >= 0 ? Number(ls[i]!.qty) + qty : qty;
+      setToast({
+        tone: 'ok',
+        text: (
+          <>
+            <b className="font-semibold">{p.name}</b> ditambahkan · sekarang {formatQty(String(now))} {uom}
+          </>
+        ),
+      });
       if (i >= 0) {
         setSel(i);
-        return ls.map((l, j) => (j === i ? { ...l, qty: String(Number(l.qty) + qty) } : l));
+        return ls.map((l, j) => (j === i ? { ...l, qty: String(now) } : l));
       }
       setSel(ls.length);
       return [...ls, { key: uuid(), productId: p.productId, uomCode: uom, qty: String(qty), discPct: '0' }];
     });
+  };
+  const remove = (i: number) => {
+    setLines((ls) => ls.filter((_, j) => j !== i));
+    setSel((x) => Math.max(0, Math.min(x, lines.length - 2)));
+  };
+  const step = (i: number, d: number) => {
+    const l = lines[i];
+    if (!l) return;
+    const q = Number(l.qty) + d;
+    if (q <= 0) return remove(i);
+    setSel(i);
+    setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: String(q) } : x)));
+  };
+  const cancel = () => {
+    setLines([]);
+    setTab('quick');
   };
   const requestApproval = (kind: OverrideKind, value: string, clientId: string) => new Promise<Awaited<ReturnType<typeof approve>> | null>((resolve) => setAsk({ kind, value, clientId, resolve }));
   const print = (sale: SaleDto) => {
     setLast(sale);
     setTimeout(() => window.print(), 80);
   };
-  const focusScan = () => setTimeout(() => scanRef.current?.focus(), 0);
+  const onScan = () => {
+    const raw = scan.trim();
+    if (!raw) return;
+    const m = /^(\d+(?:[.,]\d+)?)\*(.+)$/.exec(raw);
+    const code = (m ? m[2]! : raw).trim();
+    const hit = byCode.get(code) ?? byCode.get(code.toUpperCase());
+    if (!hit) setToast({ tone: 'error', text: `Barcode/kode ${code} tidak ada di paket offline` });
+    else add(hit.p, hit.uom, m ? Number(m[1]!.replace(',', '.')) : 1);
+    setScan('');
+  };
+  const canPay = !!figures;
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (dialog || ask) return;
+      const map: Record<string, () => void> = {
+        F2: () => setDialog('search'),
+        F4: () => lines.length && setTab('numpad'),
+        F8: () => lines.length && setDialog('discount'),
+        F10: () => canPay && setTab('pay'),
+        Escape: () => (tab !== 'quick' ? setTab('quick') : lines.length && remove(sel)),
+        ArrowUp: () => setSel((x) => Math.max(0, x - 1)),
+        ArrowDown: () => setSel((x) => Math.min(lines.length - 1, x + 1)),
+      };
+      const fn = map[ev.key];
+      if (fn) {
+        ev.preventDefault();
+        fn();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const pay = async (payments: { method: ProviderMethod | 'CASH'; providerId: string | null; reference: string | null; amount: string }[]) => {
     if (!figures) return;
@@ -326,130 +388,112 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
     await enqueue(ev, `Struk ${no} · ${formatRupiah(figures.total)}`, approval);
     const sale = localSale(pack, me, s, clientId, no, withIds, figures, payments, result.change);
     await updateState((st) => ({ ...st, sales: [sale, ...st.sales], session: st.session ? { ...st.session, cashNet: st.session.cashNet + Number(result.cashNet), sales: st.session.sales + 1, salesTotal: st.session.salesTotal + Number(figures.total) } : st.session }));
-    setLines([]);
-    setDialog(null);
-    setNote(`${no} · ${formatRupiah(figures.total)}${Number(result.change) > 0 ? ` · kembali ${formatRupiah(result.change)}` : ''} · tersimpan offline`);
+    cancel();
+    setToast({ tone: 'ok', text: `${no} · ${formatRupiah(figures.total)}${Number(result.change) > 0 ? ` · kembali ${formatRupiah(result.change)}` : ''} · tersimpan offline` });
     print(sale);
     focusScan();
   };
 
+  const rows: CartRow[] = figures
+    ? figures.lines.map((l) => ({ key: `${l.key}-${l.isBonus}`, name: l.name, code: l.code, uom: l.uomCode, qty: l.qty, listPrice: l.listPrice, netPrice: l.netPrice, amount: l.amount, promo: l.isBonus ? (l.promotion?.name ?? null) : l.promotion && Number(l.promoPct) > 0 ? `Promo −${Number(l.promoPct)}%` : (l.promotion?.name ?? null), discPct: Number(l.discPct), isBonus: l.isBonus }))
+    : lines.map((l) => {
+        const p = byId.get(l.productId);
+        return { key: l.key, name: p?.name ?? '…', code: p?.code ?? '', uom: l.uomCode, qty: l.qty, listPrice: null, netPrice: null, amount: null, promo: null, discPct: Number(l.discPct), isBonus: false };
+      });
+  const options: PayMethodOption[] = [{ method: 'CASH', label: 'Tunai', sub: 'kembalian', providerId: null }, ...pack.providers.map((p) => ({ method: p.method as PaymentMethod, label: PAYMENT_METHODS[p.method], sub: p.name, providerId: p.id }))];
   const expected = expectedCash(s);
   return (
     <>
       <main className="flex h-dvh flex-col gap-3 bg-background p-3 print:hidden">
-        <header className="flex flex-wrap items-center gap-3 rounded-panel bg-surface px-4 py-2">
-          <VantorSymbol height={18} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">
-              {pack.terminal.name} · <span className="font-mono text-xs">{s.docNo ?? 'sesi offline'}</span>
-            </p>
-            <p className="truncate text-xs text-muted">
-              {me.fullName} · {s.sales} struk · {formatRupiah(String(s.salesTotal))} · sisa nomor {numbersLeft()}
-            </p>
-          </div>
-          <SyncStatus off={off} />
-          <Button variant="ghost" size="sm" onClick={() => setDialog('return')}>
-            Retur
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setDialog('cash')}>
-            Uang laci
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => setDialog('close')}>
-            Tutup sesi
-          </Button>
-          <Button variant="ghost" size="sm" onClick={signOut}>
-            Kunci
-          </Button>
-        </header>
-        <Notice tone="danger">Mode offline: bon, pelanggan grosir, voucher, retur tanpa struk, setoran dan pencairan butuh internet.</Notice>
+        <TillHeader
+          title={`${pack.terminal.name} · ${pack.terminal.branch.name}`}
+          sub={
+            <>
+              Terminal <span className="font-mono">{pack.terminal.code}</span> · {s.docNo ? <span className="font-mono">{s.docNo}</span> : 'sesi offline'} · sisa nomor {numbersLeft()}
+            </>
+          }
+          stats={[
+            { label: 'Struk sesi ini', value: `${s.sales} · ${formatRupiah(String(s.salesTotal))}` },
+            { label: 'Laci seharusnya', value: formatRupiah(String(expected)) },
+          ]}
+          status={<SyncStatus off={off} />}
+          person={me.fullName}
+          actions={[
+            { label: 'Retur', icon: Icons.ret, onClick: () => setDialog('return') },
+            { label: 'Uang laci', icon: Icons.cash, onClick: () => setDialog('cash') },
+            { label: 'Tutup sesi', icon: Icons.power, onClick: () => setDialog('close') },
+            { label: 'Kunci', icon: Icons.lock, onClick: signOut, iconOnly: true },
+          ]}
+        />
         {expected >= pack.limits.cashDropAt ? <Notice tone="danger">Uang di laci sudah {formatRupiah(String(expected))} — minta Kepala Toko mengambil ke brankas.</Notice> : null}
-        {note ? <Notice>{note}</Notice> : null}
-        {e ? <Alert>{e}</Alert> : null}
-        <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-          <section className="flex min-h-0 flex-1 flex-col rounded-panel bg-surface">
-            <form
-              className="flex gap-2 border-b border-border p-3"
-              onSubmit={(ev) => {
-                ev.preventDefault();
-                const raw = scan.trim();
-                const m = /^(\d+(?:[.,]\d+)?)\*(.+)$/.exec(raw);
-                const code = (m ? m[2]! : raw).trim();
-                const hit = byCode.get(code) ?? byCode.get(code.toUpperCase());
-                if (raw && !hit) setE(`Barcode/kode ${code} tidak ada di paket offline`);
-                else if (hit) add(hit.p, hit.uom, m ? Number(m[1]!.replace(',', '.')) : 1);
-                setScan('');
-              }}
-            >
-              <Input ref={scanRef} autoFocus aria-label="Scan barcode" placeholder="Scan barcode / ketik kode (3*kode untuk qty 3)" className="h-12 text-lg" value={scan} onChange={(x) => setScan(x.target.value)} />
-              <Button type="button" variant="secondary" onClick={() => setDialog('search')}>
-                Cari
-              </Button>
-            </form>
-            <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full text-sm">
-                <tbody>
-                  {(figures?.lines ?? []).map((l, i) => (
-                    <tr key={`${l.key}-${l.isBonus}`} onClick={() => !l.isBonus && setSel(i)} className={!l.isBonus && i === sel ? 'bg-accent/30' : l.isBonus ? 'border-t border-border text-success' : 'border-t border-border'}>
-                      <td className="px-3 py-2">
-                        <span className="block font-medium">{l.name}</span>
-                        <span className="block text-xs text-muted">
-                          {l.uomCode}
-                          {l.promotion ? ` · ${l.isBonus ? 'bonus' : 'promo'} ${l.promotion.name}` : ''}
-                          {Number(l.discPct) > 0 ? ` · diskon ${Number(l.discPct)}%` : ''}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-right tabular">{formatQty(l.qty)}</td>
-                      <td className="px-3 py-2 text-right tabular font-medium">{l.isBonus ? 'gratis' : formatRupiah(l.amount)}</td>
-                    </tr>
-                  ))}
-                  {lines.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="px-3 py-16 text-center text-muted">
-                        Scan barang untuk mulai (mode offline).
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(400px,520px)]">
+          <section aria-label="Keranjang" className="flex min-h-0 min-w-0 flex-col rounded-[20px] bg-surface">
+            <ScanBar inputRef={scanRef} value={scan} onChange={setScan} onSubmit={onScan} onSearch={() => setDialog('search')} placeholder="Scan barcode atau ketik kode barang" />
+            <ScanToast toast={toast} />
+            <CartTable rows={rows} sel={sel} onSelect={setSel} onQty={step} onRemove={remove} empty="Scan barang untuk mulai (mode offline)." />
+            <CartFooter items={lines.reduce((t, l) => t + Number(l.qty), 0)} lines={lines.length} />
           </section>
-          <aside className="flex w-full flex-col gap-3 lg:w-[360px]">
-            {priced && 'error' in priced ? <Alert>{priced.error}</Alert> : null}
-            <div className="rounded-panel bg-primary p-4 text-primary-foreground">
-              <p className="text-sm opacity-80">Total</p>
-              <p className="tabular text-4xl font-light" data-testid="till-total">
-                {formatRupiah(figures?.total ?? '0')}
-              </p>
+          <aside aria-label="Panel kasir" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-auto">
+            <div role="note" className="flex items-start gap-2.5 rounded-[20px] bg-warning-soft px-4 py-3 text-[13px] text-warning">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="mt-0.5 shrink-0">
+                <path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01" />
+              </svg>
+              <span>Mode offline: QRIS dan kartu tetap bisa dengan nomor referensi. Bon, pelanggan grosir, voucher, retur tanpa struk, setoran dan pencairan butuh internet.</span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="secondary"
-                disabled={!lines.length}
-                onClick={() => {
-                  const v = window.prompt('Qty');
-                  if (v && Number(v.replace(',', '.')) > 0) setLines((ls) => ls.map((l, j) => (j === sel ? { ...l, qty: String(Number(v.replace(',', '.'))) } : l)));
-                }}
-              >
-                Qty
-              </Button>
-              <Button variant="secondary" disabled={!lines.length} onClick={() => setDialog('discount')}>
-                Diskon
-              </Button>
-              <Button variant="ghost" disabled={!lines.length} onClick={() => setLines((ls) => ls.filter((_, j) => j !== sel))}>
-                Hapus baris
-              </Button>
-              <Button variant="ghost" disabled={!lines.length} onClick={() => setLines([])}>
-                Batalkan
-              </Button>
+            <div className="flex min-h-[320px] flex-1 flex-col gap-3 rounded-[20px] bg-surface p-3">
+              <PanelTabs tab={tab} onTab={setTab} payDisabled={!canPay} />
+              {tab === 'quick' ? (
+                <>
+                  <QuickGrid items={quickItems} categories={pack.quick?.categories ?? []} onPick={(p) => (add(p, p.baseUom), focusScan())} />
+                  <TillActions disabled={!lines.length} onQty={() => setTab('numpad')} onDiscount={() => setDialog('discount')} onRemove={() => remove(sel)} onCancel={cancel} />
+                </>
+              ) : tab === 'numpad' ? (
+                <QtyPad
+                  name={rows.filter((r) => !r.isBonus)[sel]?.name ?? null}
+                  current={lines[sel]?.qty ?? null}
+                  onApply={(q) => {
+                    setLines((ls) => ls.map((l, j) => (j === sel ? { ...l, qty: q } : l)));
+                    setTab('quick');
+                    focusScan();
+                  }}
+                />
+              ) : figures ? (
+                <PayPanel
+                  total={figures.total}
+                  options={options}
+                  busy={busy}
+                  error={payErr}
+                  allowShort={false}
+                  onBack={() => setTab('quick')}
+                  onSubmit={async (p) => {
+                    setPayErr(null);
+                    setBusy(true);
+                    try {
+                      await pay(p.map((x) => ({ method: x.method as ProviderMethod | 'CASH', providerId: x.providerId, reference: x.reference, amount: Number(x.amount).toFixed(2) })));
+                    } catch (x) {
+                      setPayErr(msg(x, 'Transaksi gagal'));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+              ) : null}
             </div>
-            <Button className="h-16 text-lg" disabled={!figures} onClick={() => setDialog('pay')}>
-              Bayar
-            </Button>
-            {last ? (
-              <Button variant="ghost" onClick={() => window.print()}>
-                Cetak ulang struk terakhir
-              </Button>
+            {tab !== 'pay' ? (
+              <TotalsCard
+                gross={figures?.grossAmount ?? null}
+                saving={figures?.discountAmount ?? null}
+                subtotal={figures?.subtotal ?? null}
+                subtotalLabel={pack.tax.pricesIncludeVat ? 'DPP' : 'Subtotal'}
+                vatLabel={`PPN ${Number(pack.tax.vatRate)}%`}
+                vat={figures?.vatAmount ?? null}
+                total={figures?.total ?? '0'}
+                error={priced && 'error' in priced ? (priced.error ?? null) : null}
+                payDisabled={!canPay}
+                onPay={() => setTab('pay')}
+              />
             ) : null}
+            {last ? <LastSale docNo={last.docNo} total={last.total} change={last.changeAmount} onReprint={() => window.print()} /> : null}
           </aside>
         </div>
       </main>
@@ -472,7 +516,6 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
           setDialog(null);
         }}
       />
-      <PayDialog open={dialog === 'pay'} pack={pack} total={figures?.total ?? '0'} onClose={() => setDialog(null)} onPay={pay} />
       <ReturnDialog
         open={dialog === 'return'}
         off={off}
@@ -483,7 +526,7 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
         onClose={() => setDialog(null)}
         onDone={(m) => {
           setDialog(null);
-          setNote(m);
+          setToast({ tone: 'ok', text: m });
         }}
       />
       <CashDialog
@@ -493,7 +536,7 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
         onClose={() => setDialog(null)}
         onDone={(m) => {
           setDialog(null);
-          setNote(m);
+          setToast({ tone: 'ok', text: m });
         }}
       />
       <CloseDialog open={dialog === 'close'} session={s} pack={pack} onClose={() => setDialog(null)} />
@@ -557,60 +600,6 @@ function DiscountDialog({ open, pack, onClose, onSave }: { open: boolean; pack: 
           }}
         >
           Terapkan
-        </Button>
-      </div>
-    </Modal>
-  );
-}
-
-type PayIn = { method: ProviderMethod | 'CASH'; providerId: string | null; reference: string | null; amount: string };
-function PayDialog({ open, pack, total, onClose, onPay }: { open: boolean; pack: OfflinePackDto; total: string; onClose: () => void; onPay: (p: PayIn[]) => Promise<void> }) {
-  const uid = useId();
-  const [method, setMethod] = useState<ProviderMethod | 'CASH'>('CASH');
-  const [cash, setCash] = useState('');
-  const [ref, setRef] = useState('');
-  const [e, setE] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const provider = pack.providers.find((p) => p.method === method) ?? null;
-  const methods = ['CASH', ...new Set(pack.providers.map((p) => p.method))] as (ProviderMethod | 'CASH')[];
-  return (
-    <Modal open={open} onClose={onClose} title={`Bayar ${formatRupiah(total)} (offline)`}>
-      <div className="space-y-3">
-        {e ? <Alert>{e}</Alert> : null}
-        <div className="flex flex-wrap gap-2">
-          {methods.map((m) => (
-            <Button key={m} size="sm" variant={m === method ? 'primary' : 'secondary'} onClick={() => setMethod(m)}>
-              {PAYMENT_METHODS[m]}
-            </Button>
-          ))}
-        </div>
-        {method === 'CASH' ? (
-          <Field label="Uang diterima" htmlFor={`${uid}-c`}>
-            <Input id={`${uid}-c`} autoFocus inputMode="numeric" value={cash} onChange={(x) => setCash(x.target.value.replace(/\D/g, ''))} />
-          </Field>
-        ) : (
-          <Field label={`No. referensi ${provider?.name ?? ''} (dari mesin/aplikasi)`} htmlFor={`${uid}-r`} hint="Dicocokkan saat pencairan">
-            <Input id={`${uid}-r`} autoFocus value={ref} onChange={(x) => setRef(x.target.value)} />
-          </Field>
-        )}
-        <Button
-          className="w-full"
-          disabled={busy}
-          onClick={async () => {
-            setE(null);
-            setBusy(true);
-            try {
-              await onPay(method === 'CASH' ? [{ method, providerId: null, reference: null, amount: (Number(cash) || 0).toFixed(2) }] : [{ method, providerId: provider?.id ?? null, reference: ref.trim() || null, amount: total }]);
-              setCash('');
-              setRef('');
-            } catch (x) {
-              setE(msg(x, 'Transaksi gagal'));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Simpan transaksi
         </Button>
       </div>
     </Modal>
