@@ -1,0 +1,20 @@
+# Build context for infra/demo/Dockerfile (repository root).
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+apps/api/src/generated
+.env
+.env.*
+!.env.example
+.git
+.10x
+docs
+services
+vantor-brand-assets
+**/__pycache__
+**/.venv
