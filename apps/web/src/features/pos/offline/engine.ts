@@ -76,6 +76,8 @@ const listeners = new Set<() => void>();
  * new keys, so events keep naming the pack their key belongs to (the server checks that pair).
  */
 const keys = new Map<string, { key: CryptoKey; pack: OfflinePackDto }>();
+/** A reply from the server is not enough: the browser saying it has no network wins (it is never wrong that way). */
+const netUp = () => typeof navigator === 'undefined' || navigator.onLine;
 const set = (p: Partial<Snapshot>) => {
   snap = { ...snap, ...p };
   listeners.forEach((l) => l());
@@ -170,6 +172,10 @@ export function hoursLeft(p: OfflinePackDto | null, now = Date.now()): number | 
 // ── Pack ──
 export async function refreshPack(): Promise<boolean> {
   if (!device) return false;
+  if (!netUp()) {
+    set({ online: false });
+    return false;
+  }
   try {
     const res = await fetch(`/api/v1/pos/offline-pack?queued=${snap.queue.length}`, { headers: deviceHeaders(device), cache: 'no-store' });
     if (res.status === 403) {
@@ -185,7 +191,7 @@ export async function refreshPack(): Promise<boolean> {
     let state = { ...snap.state, nextNo: Math.max(snap.state.nextNo, active?.startNo ?? 0) };
     // Nothing waiting: the server's view of the day & drawer is the truth again.
     if (snap.queue.length === 0) state = { ...state, ...fromServer(pack), sales: state.sales.filter((s) => Date.parse(s.occurredAt) > Date.now() - 7 * 86_400_000) };
-    set({ pack, online: true, lastError: null });
+    set({ pack, online: netUp(), lastError: null });
     await saveState(state);
     return true;
   } catch {
@@ -279,6 +285,7 @@ export async function enqueue(event: SyncEvent, label: string, approval: Approva
 let flushing = false;
 export async function flush(): Promise<void> {
   if (!device || flushing || snap.queue.length === 0) return;
+  if (!netUp()) return set({ online: false });
   flushing = true;
   set({ syncing: true });
   try {
@@ -292,7 +299,7 @@ export async function flush(): Promise<void> {
         return;
       }
       if (!res.ok) {
-        set({ lastError: `Server menolak kiriman (${res.status})`, online: true });
+        set({ lastError: `Server menolak kiriman (${res.status})`, online: netUp() });
         return;
       }
       const out = (await res.json()) as SyncBatchDto;
@@ -308,7 +315,7 @@ export async function flush(): Promise<void> {
         await run('queue', 'readwrite', (o) => o.delete(r.clientId)).catch(() => undefined);
         set({ queue: snap.queue.filter((q) => q.id !== r.clientId) });
       }
-      set({ rejected: snap.rejected + rejected, lastSync: Date.now(), online: true, ...(stop ? {} : { lastError: null }) });
+      set({ rejected: snap.rejected + rejected, lastSync: Date.now(), online: netUp(), ...(stop ? {} : { lastError: null }) });
       if (stop) return;
     }
     // Everything is on the server: refresh the pack (new numbers, server's day & drawer).

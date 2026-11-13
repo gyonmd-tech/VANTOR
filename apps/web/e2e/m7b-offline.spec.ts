@@ -144,7 +144,8 @@ test('POS offline: muat ulang tanpa internet → PIN kasir → jual, retur, tutu
   await expect(n1).toBeVisible();
   const docNo = (await n1.textContent())!.split(' · ')[0]!.trim();
   expect(docNo).toBe(`E2O-${RUN}-000001`);
-  expect(await page.evaluate(() => (window as unknown as { __printed: number }).__printed)).toBeGreaterThanOrEqual(1);
+  // The receipt prints just after the notice.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __printed: number }).__printed)).toBeGreaterThanOrEqual(1);
 
   // Receipt 2: QRIS with the reference from the customer's phone.
   await scan.fill(barcode);
