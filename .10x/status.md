@@ -141,3 +141,4 @@
 - Fakta: mesin promo (`core/pricing/domain/promo.ts`) & aturan POS (`pos/domain/pos.ts`) murni, hanya bergantung pada `domain-kit` → bisa dipakai bersama oleh register di browser.
 - [x] Q1 **B** harga terminal yang berlaku untuk struk offline: rumus harga & promo yang sama (paket bersama), struk menyimpan versi salinan harga; server menghitung ulang dengan versi itu, selisih → "Perlu dicek" (struk tetap sah)
 - [x] Q2 **C** offline: tunai + non-tunai dengan nomor referensi (QRIS statis, EDC, e-wallet, transfer; dicocokkan saat pencairan); **voucher hanya online**
+- [x] Q3 **C** service worker: register `/pos` bisa dibuka ulang tanpa internet (PC restart), batas offline **24 jam**; lewat itu register terkunci sampai sinkron
