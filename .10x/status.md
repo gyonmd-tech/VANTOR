@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7b POS offline penuh — Phase 0 brainstorming (branch `feat/m7b-pos-offline`)
+**Fase saat ini:** M7b POS offline penuh — spec & ADR-028 ditulis, menunggu persetujuan pemilik (branch `feat/m7b-pos-offline`)
 **Terakhir diupdate:** 2026-11-13
 
 ## Lingkungan
@@ -144,3 +144,5 @@
 - [x] Q3 **C** service worker: register `/pos` bisa dibuka ulang tanpa internet (PC restart), batas offline **24 jam**; lewat itu register terkunci sampai sinkron
 - [x] Q4 **C** PIN kasir 6 digit (diatur di Profil); terminal menyimpan hash PIN kasir toko itu ≤ 24 jam, dihapus saat terminal dicabut; untuk masuk & serah-terima sesi offline
 - [x] Q5 **B** retur offline hanya untuk struk dari terminal itu (salinan 7 hari di perangkat), aturan sama (kondisi, qty, PIN ≥ batas via hash), refund tunai / metode asal + referensi (tanpa voucher), tukar barang boleh
+- [x] Desain 3 bagian disetujui → spec `.10x/specs/2026-11-13-m7b-pos-offline-design.md`, ADR-028, rencana 9 tugas (`decisions/engineering-manager/m7-pos.md`)
+- [ ] Persetujuan pemilik → implementasi

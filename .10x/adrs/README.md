@@ -49,3 +49,4 @@ ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename l
 | [025](025-pos-offline-first-terminal.md) | Terminal POS offline-first (menggantikan ADR-006) | Accepted |
 | [026](026-pos-payments-clearing-and-session-journal.md) | Pembayaran kasir lewat akun perantara & jurnal ringkas per sesi laci | Accepted |
 | [027](027-pos-device-driver-layer.md) | Lapisan driver perangkat kasir dengan simulator | Accepted |
+| [028](028-pos-offline-pack-number-ranges-sync.md) | Paket offline, jatah nomor, dan sinkron register POS | Accepted |
