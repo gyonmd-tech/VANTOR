@@ -181,28 +181,50 @@ export class SessionsService {
       async (tx) => {
         const t = await this.scope.device(tx, actor, terminalId, token);
         const s = await this.lockOpen(tx, actor, t);
-        const counted = denominationTotal(dto.count);
-        const f = await this.flows(tx, s);
-        const expected = this.expected(s, f);
-        const policy = await this.scope.policy(tx, actor.companyId);
-        const v = drawerVariance(counted, expected, policy.drawerVarianceMax, dto.note);
-        const day = await tx.posTerminalDay.findUniqueOrThrow({ where: { id: s.dayId } });
-        const date = dateOnly(day.businessDate);
-        await this.scope.accounting.assertPeriodOpen(tx, actor.companyId, date);
-        const safe = await this.scope.accounting.storeSafeAccount(tx, actor.companyId, t.branchId);
-        const lines = mergeLines(sessionJournalLines({ ...f, variance: v.variance, counted }, t.branchId, safe.accountId));
-        if (!isBalanced(lines)) throw new Error(`POS session ${s.docNo}: summary journal does not balance`);
-        const j = lines.length ? await this.scope.accounting.postDocument(tx, actor.companyId, { date, sourceType: 'POS_SESSION', sourceId: s.id, sourceNo: s.docNo, description: `Ringkasan sesi ${s.docNo} — ${t.code}`, lines }, actor.userId) : null;
-        await tx.posDrawerSession.update({
-          where: { id: s.id },
-          data: { status: 'CLOSED', closedAt: new Date(), closingCount: dto.count, countedCash: counted, expectedCash: expected, variance: v.variance, varianceNote: dto.note, needsVerify: v.needsVerify, summary: f.totals as unknown as Prisma.InputJsonValue, journalId: j?.id ?? null, version: { increment: 1 } },
-        });
-        await this.outbox.add(tx, makeEvent(actor, { type: PosEvents.SessionClosed, branchId: t.branchId, aggregate: { type: 'DrawerSession', id: s.id, documentNo: s.docNo }, summary: { sales: f.totals.sales, total: f.totals.salesTotal, variance: v.variance }, payload: { sessionId: s.id, terminalId: t.id, branchId: t.branchId, date } }));
-        await this.audit.record(tx, actor, { action: 'CLOSE_SESSION', entity: 'pos.session', entityId: s.id, after: { docNo: s.docNo, expected, counted, variance: v.variance, note: dto.note } });
-        return this.dto(tx, actor, await tx.posDrawerSession.findUniqueOrThrow({ where: { id: s.id } }));
+        return this.closeTx(tx, actor, t, s, dto, false);
       },
       { timeoutMs: 60_000 },
     );
+  }
+
+  /**
+   * The store head closes a session the cashier could not (register PC broke, cashier left): the
+   * drawer is counted the same way, a note is required, and the session must be verified.
+   */
+  forceClose(actor: Actor, id: string, dto: { count: DenominationCount; note: string | null }): Promise<PosSessionDto> {
+    return this.prisma.tx(
+      async (tx) => {
+        const s = await this.own(tx, actor, id);
+        if (s.status !== 'OPEN') throw new DomainError('POS_SESSION_STATE_CONFLICT', 'Sesi ini sudah ditutup');
+        if (!dto.note || dto.note.trim().length < 3) throw new DomainError('POS_FORCE_CLOSE_NOTE_REQUIRED', 'Tulis alasan menutup sesi kasir lain');
+        await tx.$queryRaw`SELECT id FROM pos.drawer_sessions WHERE id = ${s.id}::uuid FOR UPDATE`;
+        const t = await tx.posTerminal.findUniqueOrThrow({ where: { id: s.terminalId } });
+        return this.closeTx(tx, actor, t, s, { count: dto.count, note: `Ditutup Kepala Toko: ${dto.note}`.slice(0, 300) }, true);
+      },
+      { timeoutMs: 60_000 },
+    );
+  }
+
+  private async closeTx(tx: Tx, actor: Actor, t: TerminalRow, s: SessionRow, dto: { count: DenominationCount; note: string | null }, forced: boolean): Promise<PosSessionDto> {
+    const counted = denominationTotal(dto.count);
+    const f = await this.flows(tx, s);
+    const expected = this.expected(s, f);
+    const policy = await this.scope.policy(tx, actor.companyId);
+    const v = drawerVariance(counted, expected, policy.drawerVarianceMax, dto.note);
+    const day = await tx.posTerminalDay.findUniqueOrThrow({ where: { id: s.dayId } });
+    const date = dateOnly(day.businessDate);
+    await this.scope.accounting.assertPeriodOpen(tx, actor.companyId, date);
+    const safe = await this.scope.accounting.storeSafeAccount(tx, actor.companyId, t.branchId);
+    const lines = mergeLines(sessionJournalLines({ ...f, variance: v.variance, counted }, t.branchId, safe.accountId));
+    if (!isBalanced(lines)) throw new Error(`POS session ${s.docNo}: summary journal does not balance`);
+    const j = lines.length ? await this.scope.accounting.postDocument(tx, actor.companyId, { date, sourceType: 'POS_SESSION', sourceId: s.id, sourceNo: s.docNo, description: `Ringkasan sesi ${s.docNo} — ${t.code}`, lines }, actor.userId) : null;
+    await tx.posDrawerSession.update({
+      where: { id: s.id },
+      data: { status: 'CLOSED', closedAt: new Date(), closingCount: dto.count, countedCash: counted, expectedCash: expected, variance: v.variance, varianceNote: dto.note, needsVerify: v.needsVerify || forced, summary: f.totals as unknown as Prisma.InputJsonValue, journalId: j?.id ?? null, version: { increment: 1 } },
+    });
+    await this.outbox.add(tx, makeEvent(actor, { type: PosEvents.SessionClosed, branchId: t.branchId, aggregate: { type: 'DrawerSession', id: s.id, documentNo: s.docNo }, summary: { sales: f.totals.sales, total: f.totals.salesTotal, variance: v.variance }, payload: { sessionId: s.id, terminalId: t.id, branchId: t.branchId, date } }));
+    await this.audit.record(tx, actor, { action: forced ? 'FORCE_CLOSE_SESSION' : 'CLOSE_SESSION', entity: 'pos.session', entityId: s.id, after: { docNo: s.docNo, expected, counted, variance: v.variance, note: dto.note } });
+    return this.dto(tx, actor, await tx.posDrawerSession.findUniqueOrThrow({ where: { id: s.id } }));
   }
 
   /** POS-R05: the store head confirms a variance above the limit. */

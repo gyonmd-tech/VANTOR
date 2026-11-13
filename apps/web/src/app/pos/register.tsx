@@ -11,6 +11,7 @@ import { posApi, posKeys, setDevice, useCatalog, useDevice, usePosContext, type 
 import { DenominationCounter, countTotal } from '@/features/pos/count';
 import { CashDialog, CustomerDialog, PayDialog, PinDialog, ReturnDialog, SearchDialog } from '@/features/pos/dialogs';
 import { Receipt } from '@/features/pos/receipt';
+import { SessionSummary } from '@/features/pos/session-summary';
 import { api, ApiError } from '@/lib/api';
 import { formatQty, formatRupiah } from '@/lib/format';
 
@@ -258,8 +259,11 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
     const qty = m ? Number(m[1]!.replace(',', '.')) : 1;
     const code = (m ? m[2]! : raw).trim();
     const hit = byCode.get(code) ?? byCode.get(code.toUpperCase());
-    if (!hit) setE(`Barcode/kode ${code} tidak dikenal`);
-    else add(hit.p, hit.uom, qty);
+    if (!hit) {
+      // Maybe a product added after the catalog was cached: reload it for the next scan.
+      setE(`Barcode/kode ${code} tidak dikenal — katalog dimuat ulang, coba scan lagi`);
+      void catalog.refetch();
+    } else add(hit.p, hit.uom, qty);
     setScan('');
   };
   const nameOf = (l: Line) => catalog.data?.find((p) => p.productId === l.productId)?.name ?? '…';
@@ -358,7 +362,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
                 onScan();
               }}
             >
-              <Input ref={scanRef} autoFocus aria-label="Scan barcode" placeholder="Scan barcode / ketik kode (3*kode untuk qty 3)" className="h-12 text-lg" value={scan} onChange={(x) => setScan(x.target.value)} />
+              <Input ref={scanRef} autoFocus aria-label="Scan barcode" disabled={!catalog.data} placeholder={catalog.data ? 'Scan barcode / ketik kode (3*kode untuk qty 3)' : 'Memuat katalog…'} className="h-12 text-lg" value={scan} onChange={(x) => setScan(x.target.value)} />
               <Button type="button" variant="secondary" onClick={() => setDialog('search')}>
                 F2 Cari
               </Button>
@@ -697,32 +701,6 @@ function CloseDialog({ open, device, width, onClose, onDone }: { open: boolean; 
         </div>
       )}
     </Modal>
-  );
-}
-
-export function SessionSummary({ s }: { s: PosSessionDto }) {
-  const v = Number(s.variance ?? 0);
-  return (
-    <div className="grid gap-2 text-sm sm:grid-cols-2">
-      <Row l="Modal" r={formatRupiah(s.openingFloat)} />
-      <Row l="Penjualan" r={`${s.totals.sales} struk · ${formatRupiah(s.totals.salesTotal)}`} />
-      <Row l="Tunai masuk (− kembalian)" r={formatRupiah(String(Number(s.totals.cashIn) - Number(s.totals.change)))} />
-      <Row l="Refund tunai" r={formatRupiah(s.totals.cashRefunds)} />
-      <Row l="Diambil ke brankas" r={formatRupiah(s.totals.drops)} />
-      <Row l="Kas kecil" r={formatRupiah(s.totals.petty)} />
-      {s.totals.byMethod
-        .filter((m) => m.method !== 'CASH')
-        .map((m) => (
-          <Row key={`${m.method}-${m.provider}`} l={`${PAYMENT_METHODS[m.method]}${m.provider ? ` · ${m.provider}` : ''}`} r={formatRupiah(m.amount)} />
-        ))}
-      <Row l="Bon" r={formatRupiah(s.totals.creditTotal)} />
-      <Row l="Seharusnya di laci" r={formatRupiah(s.expectedCash)} />
-      <Row l="Dihitung" r={s.countedCash ? formatRupiah(s.countedCash) : '–'} />
-      <p className={`flex justify-between gap-2 rounded-card px-2 py-1 sm:col-span-2 ${v === 0 ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>
-        <span>Selisih{s.needsVerify ? ' — perlu verifikasi Kepala Toko' : ''}</span>
-        <span className="tabular font-medium">{formatRupiah(s.variance ?? '0')}</span>
-      </p>
-    </div>
   );
 }
 

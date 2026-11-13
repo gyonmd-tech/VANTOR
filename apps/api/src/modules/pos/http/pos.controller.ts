@@ -262,6 +262,13 @@ export class StoreController {
     return this.sessions.verify(a, sid, dto.note);
   }
 
+  @Post('sessions/:id/close')
+  @HttpCode(200)
+  @RequirePermission(P.posCash.manage)
+  forceClose(@CurrentActor() a: Actor, @Param('id', id) sid: string, @Body({ schema: sessionCloseSchema }) dto: Out<typeof sessionCloseSchema>) {
+    return this.sessions.forceClose(a, sid, dto);
+  }
+
   @Get('moves/:id/photo')
   @RequirePermission(P.posReport.view)
   @Header('X-Content-Type-Options', 'nosniff')

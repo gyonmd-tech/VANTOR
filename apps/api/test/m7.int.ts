@@ -282,7 +282,12 @@ describe('cash, close & journal (POS-R05/R13/R14, ADR-026)', () => {
     const c = await reg(kasir2, '/api/v1/pos/sessions/open', { clientId: uuidv7(), count: { '50000': 4 } }).expect(200);
     expect(c.body.session.cashier.fullName).toBe(`Uji ksr2.${RUN.toLowerCase()}`);
     await reg(kasir2, '/api/v1/pos/days/close').expect(409);
-    await reg(kasir2, '/api/v1/pos/sessions/close', { count: { '50000': 4 } }).expect(200);
+    // The cashier's PC "breaks": the store head force-closes the session (note required, needs verification).
+    const sid = c.body.session.id as string;
+    await post(head, `/api/v1/store/sessions/${sid}/close`, { count: { '50000': 4 } }).expect(422);
+    const fc = (await post(head, `/api/v1/store/sessions/${sid}/close`, { count: { '50000': 4 }, note: 'PC kasir mati' }).expect(200)).body;
+    expect(fc).toMatchObject({ status: 'CLOSED', needsVerify: true, variance: '0.00' });
+    await post(kasir, `/api/v1/store/sessions/${sid}/close`, { count: {}, note: 'x' }).expect(403);
     const z = (await reg(kasir2, '/api/v1/pos/days/close').expect(200)).body;
     expect(z.sessions).toHaveLength(2);
     expect(z.totals.sales).toBeGreaterThanOrEqual(6);
