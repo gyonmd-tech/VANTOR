@@ -847,7 +847,7 @@ function ApproveDialog({ ask, pack, onDone }: { ask: Ask; pack: OfflinePackDto; 
           <select id={`${uid}-w`} className="h-10 w-full rounded-field border border-border bg-surface px-3 text-sm" value={who || heads[0]?.id || ''} onChange={(x) => setWho(x.target.value)}>
             {heads.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.fullName}
+                {u.fullName} ({u.username})
               </option>
             ))}
           </select>

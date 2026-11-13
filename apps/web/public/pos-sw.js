@@ -1,13 +1,12 @@
 /* Vantor register service worker (M7b, ADR-028 §6, scope /pos).
  * Keeps the register page and its static files on the device so /pos opens again after the PC
  * restarts without internet. The API is never cached: offline data lives in IndexedDB. */
-const CACHE = 'vantor-pos-v1';
+const CACHE = 'vantor-pos-v2';
 const PAGE = '/pos';
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.add(new Request(PAGE, { cache: 'reload' })).catch(() => undefined)));
-  self.skipWaiting();
-});
+// Nothing is fetched while installing (a slow page would hold the worker back): the register page
+// is saved on its next load through the worker, its files as they are requested or sent by the page.
+self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -44,7 +43,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok && url.pathname === PAGE) caches.open(CACHE).then((c) => c.put(PAGE, res.clone()));
+          // Clone now: once the page reads the body, a later clone() fails.
+          if (res.ok && url.pathname === PAGE) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(PAGE, copy));
+          }
           return res;
         })
         .catch(() => caches.match(PAGE).then((r) => r || new Response('Kasir offline belum tersimpan di perangkat ini. Sambungkan internet sekali.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } }))),
@@ -59,7 +62,10 @@ self.addEventListener('fetch', (event) => {
       if (hit && immutable) return hit;
       return fetch(req)
         .then((res) => {
-          if (res.ok && (immutable || res.type === 'basic')) caches.open(CACHE).then((c) => c.put(req, res.clone()));
+          if (res.ok && (immutable || res.type === 'basic')) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
           return res;
         })
         .catch(() => hit || Response.error());

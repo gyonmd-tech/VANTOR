@@ -15,12 +15,21 @@ export function registerPosWorker(): void {
     /* storage blocked */
   }
   if (process.env.NODE_ENV !== 'production' && !optIn) return;
+  // Not `serviceWorker.ready`: it matches the page's first URL, and a cashier usually reaches /pos by
+  // a client-side navigation from /login (outside the worker's scope), so it would never resolve.
   navigator.serviceWorker
     .register('/pos-sw.js', { scope: '/pos' })
-    .then(() => navigator.serviceWorker.ready)
-    .then((reg) => {
+    .then(
+      (reg) =>
+        new Promise<ServiceWorker | null>((resolve) => {
+          const w = reg.active ?? reg.waiting ?? reg.installing;
+          if (!w || w.state === 'activated') return resolve(w);
+          w.addEventListener('statechange', () => w.state === 'activated' && resolve(w));
+        }),
+    )
+    .then((w) => {
       const urls = [location.pathname, ...performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('/_next/static/'))];
-      reg.active?.postMessage({ type: 'warm', urls });
+      w?.postMessage({ type: 'warm', urls });
     })
     .catch(() => undefined);
 }

@@ -21,12 +21,13 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure', locale: 'id-ID' },
+  use: { baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000', trace: 'retain-on-failure', locale: 'id-ID' },
   // Locally use the installed Google Chrome (no browser download); CI uses Playwright's Chromium.
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], ...(process.env.CI ? {} : { channel: 'chrome' }) } },
   ],
-  webServer: [
+  // E2E_BASE_URL = an already running production build (e.g. the offline reload check, M7b).
+  webServer: process.env.E2E_BASE_URL ? undefined : [
     {
       command: 'pnpm --filter @vantor/api start',
       url: 'http://localhost:4000/api/v1/health',

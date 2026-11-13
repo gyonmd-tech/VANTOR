@@ -71,7 +71,11 @@ export type Snapshot = {
 const EMPTY: LocalState = { day: null, session: null, nextNo: 0, sales: [], returned: {}, pinFails: 0, pinLockedUntil: 0 };
 let snap: Snapshot = { ready: false, pack: null, state: EMPTY, queue: [], online: typeof navigator === 'undefined' ? true : navigator.onLine, syncing: false, lastSync: null, lastError: null, rejected: 0, signedIn: null };
 const listeners = new Set<() => void>();
-const keys = new Map<string, CryptoKey>();
+/**
+ * Opened signing keys with the pack they came from: a pack refreshed while someone is signed in has
+ * new keys, so events keep naming the pack their key belongs to (the server checks that pair).
+ */
+const keys = new Map<string, { key: CryptoKey; pack: OfflinePackDto }>();
 const set = (p: Partial<Snapshot>) => {
   snap = { ...snap, ...p };
   listeners.forEach((l) => l());
@@ -234,7 +238,7 @@ export async function signIn(userId: string, pin: string): Promise<void> {
   const u = snap.pack?.users.find((x) => x.id === userId && x.canSell);
   if (!u) throw new Error('Kasir tidak ada di paket offline');
   if (!u.pin) throw new Error('Kasir ini belum mengatur PIN (Profil › Keamanan)');
-  keys.set(u.id, await checkPin(u, pin));
+  keys.set(u.id, { key: await checkPin(u, pin), pack: snap.pack! });
   set({ signedIn: u.id });
 }
 export function signOut(): void {
@@ -246,7 +250,9 @@ const hmac = async (k: CryptoKey, text: string) =>
 
 /** The store head types their PIN on the register; the approval is signed once and the key forgotten. */
 export async function approve(approverId: string, pin: string, clientId: string, kind: OverrideKind, value: string | null): Promise<Approval> {
-  const u = snap.pack?.users.find((x) => x.id === approverId && x.canOverride);
+  // Same pack as the signed-in cashier's key: the server checks the approval against that pack.
+  const pack = (snap.signedIn ? keys.get(snap.signedIn)?.pack : null) ?? snap.pack;
+  const u = pack?.users.find((x) => x.id === approverId && x.canOverride);
   if (!u) throw new Error('Penyetuju tidak ada di paket offline');
   const k = await checkPin(u, pin);
   return { approverId, kind, value, signature: await hmac(k, signedApprovalText(clientId, kind, value)) };
@@ -258,9 +264,13 @@ export async function enqueue(event: SyncEvent, label: string, approval: Approva
   const k = actorId ? keys.get(actorId) : undefined;
   if (!snap.pack || !actorId || !k) throw new Error('Masuk dengan PIN kasir dulu');
   if ((hoursLeft(snap.pack) ?? 0) <= 0) throw new Error('Paket offline kedaluwarsa — sambungkan internet');
+  if ((hoursLeft(k.pack) ?? 0) <= 0) {
+    signOut();
+    throw new Error('Paket offline sudah diperbarui — masuk lagi dengan PIN');
+  }
   const payload = JSON.stringify(event);
-  const e = { payload, actorId, occurredAt: new Date().toISOString(), packId: snap.pack.id };
-  const q: Queued = { id: event.clientId, type: event.type, label, createdAt: Date.now(), envelope: { ...e, signature: await hmac(k, signedEventText(e)), approval } };
+  const e = { payload, actorId, occurredAt: new Date().toISOString(), packId: k.pack.id };
+  const q: Queued = { id: event.clientId, type: event.type, label, createdAt: Date.now(), envelope: { ...e, signature: await hmac(k.key, signedEventText(e)), approval } };
   await run('queue', 'readwrite', (o) => o.put(q)).catch(() => undefined);
   set({ queue: [...snap.queue, q] });
   void flush();
