@@ -1906,6 +1906,8 @@ model PosTerminal {
   deviceTokenHash     String?   @map("device_token_hash") @db.VarChar(128)
   activatedAt         DateTime? @map("activated_at") @db.Timestamptz(6)
   lastSeenAt          DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  lastSyncAt          DateTime? @map("last_sync_at") @db.Timestamptz(6)
+  queueReported       Int       @default(0) @map("queue_reported") // events waiting on the device (last report)
   isActive            Boolean   @default(true) @map("is_active")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -1945,6 +1947,7 @@ model PosTerminalDay {
   closedBy     String?   @map("closed_by") @db.Uuid
   closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
   zReport      Json?     @map("z_report")
+  offline      Boolean   @default(false)
 
   @@unique([terminalId, businessDate])
   @@map("terminal_days")
@@ -1977,6 +1980,7 @@ model PosDrawerSession {
   summary      Json?
   journalId    String?   @map("journal_id") @db.Uuid
   version      Int       @default(1)
+  offline      Boolean   @default(false)
 
   @@unique([companyId, docNo])
   @@index([terminalId, status])
@@ -2001,6 +2005,8 @@ model PosSale {
   priceListId      String           @map("price_list_id") @db.Uuid
   saleDate         DateTime         @map("sale_date") @db.Date
   occurredAt       DateTime         @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  offline          Boolean          @default(false) // M7b: recorded on the register without internet
+  packId           String?          @map("pack_id") @db.Uuid
   vatRate          Decimal          @map("vat_rate") @db.Decimal(5, 2)
   pricesIncludeVat Boolean          @map("prices_include_vat")
   grossAmount      Decimal          @map("gross_amount") @db.Decimal(18, 2) // list x qty
@@ -2095,6 +2101,9 @@ model PosReturn {
   settlementId     String?         @map("settlement_id") @db.Uuid
   creditJournalId  String?         @map("credit_journal_id") @db.Uuid
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  occurredAt       DateTime        @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  offline          Boolean         @default(false) // M7b: recorded on the register without internet
+  packId           String?         @map("pack_id") @db.Uuid
   lines            PosReturnLine[]
 
   @@unique([companyId, docNo])
@@ -2176,6 +2185,9 @@ model PosCashMovement {
   overrideId   String?  @map("override_id") @db.Uuid
   createdBy    String   @map("created_by") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  occurredAt   DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  offline      Boolean  @default(false)
+  packId       String?  @map("pack_id") @db.Uuid
 
   @@index([sessionId])
   @@map("cash_movements")
@@ -2265,5 +2277,77 @@ model PosProviderSettlement {
 
   @@unique([companyId, docNo])
   @@map("provider_settlements")
+  @@schema("pos")
+}
+
+/// M7b (ADR-028): prices & promos a terminal received, by content hash (deduplicated across packs).
+model PosPriceSnapshot {
+  hash        String   @id @db.VarChar(64)
+  companyId   String   @map("company_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  priceListId String   @map("price_list_id") @db.Uuid
+  content     Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("price_snapshots")
+  @@schema("pos")
+}
+
+/// M7b: one offline pack handed to a terminal (valid 24 h, POS-R19); keys sign offline events per user.
+model PosOfflinePack {
+  id           String   @id @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  terminalId   String   @map("terminal_id") @db.Uuid
+  snapshotHash String   @map("snapshot_hash") @db.VarChar(64)
+  keys         Json // { userId: { key: base64, pinSetAt } }
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@index([terminalId, createdAt(sort: Desc)])
+  @@map("offline_packs")
+  @@schema("pos")
+}
+
+/// M7b: receipt numbers reserved for a terminal (POS-R20); offline numbers are final.
+model PosNumberRange {
+  id         String   @id @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  terminalId String   @map("terminal_id") @db.Uuid
+  prefix     String   @db.VarChar(32)
+  startNo    Int      @map("start_no")
+  endNo      Int      @map("end_no")
+  lastUsed   Int?     @map("last_used")
+  status     String   @default("ACTIVE") @db.VarChar(10) // ACTIVE | EXHAUSTED
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([terminalId, startNo])
+  @@map("number_ranges")
+  @@schema("pos")
+}
+
+/// M7b: "Perlu dicek" — mismatches found while accepting offline events (POS-R18); never auto-undone.
+model PosSyncIssue {
+  id            String    @id @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  branchId      String    @map("branch_id") @db.Uuid
+  terminalId    String    @map("terminal_id") @db.Uuid
+  cashierId     String?   @map("cashier_id") @db.Uuid
+  kind          String    @db.VarChar(20) // PRICE_DIFF | PIN_INVALID | SESSION_CLASH | RETURN_EXCEEDS | NUMBER_OUT_OF_RANGE | PACK_EXPIRED | REJECTED
+  clientId      String    @map("client_id") @db.Uuid
+  entityType    String?   @map("entity_type") @db.VarChar(20)
+  entityId      String?   @map("entity_id") @db.Uuid
+  docNo         String?   @map("doc_no") @db.VarChar(48)
+  terminalValue String?   @map("terminal_value") @db.VarChar(60)
+  serverValue   String?   @map("server_value") @db.VarChar(60)
+  detail        Json?
+  status        String    @default("OPEN") @db.VarChar(10) // OPEN | RESOLVED
+  note          String?   @db.VarChar(300)
+  resolvedBy    String?   @map("resolved_by") @db.Uuid
+  resolvedAt    DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([kind, clientId])
+  @@index([companyId, branchId, status])
+  @@map("sync_issues")
   @@schema("pos")
 }
