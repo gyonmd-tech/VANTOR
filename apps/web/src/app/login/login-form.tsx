@@ -194,7 +194,8 @@ export function LoginForm() {
             <label htmlFor={`${uid}-u`} className="text-[13px] font-medium">
               Username
             </label>
-            <input id={`${uid}-u`} autoComplete="username" placeholder="mis. siti.rahma" autoFocus={!account} readOnly={!!account} tabIndex={account ? -1 : undefined} disabled={locked} aria-invalid={!!errors.username} className={inputCls} {...register('username')} />
+            {/* Password-manager extensions rewrite `autocomplete` before hydration; the server value is correct. */}
+            <input id={`${uid}-u`} suppressHydrationWarning autoComplete="username" placeholder="mis. siti.rahma" autoFocus={!account} readOnly={!!account} tabIndex={account ? -1 : undefined} disabled={locked} aria-invalid={!!errors.username} className={inputCls} {...register('username')} />
             {errors.username ? <span className="text-xs text-[#D93A3A]">{errors.username.message}</span> : null}
           </div>
 
@@ -203,7 +204,7 @@ export function LoginForm() {
               Kata sandi
             </label>
             <span className="relative flex">
-              <input id={`${uid}-p`} type={showPw ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" autoFocus={!!account} disabled={locked} aria-invalid={!!errors.password || (!!error && !locked)} className={`${inputCls} pr-12`} {...register('password')} />
+              <input id={`${uid}-p`} suppressHydrationWarning type={showPw ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" autoFocus={!!account} disabled={locked} aria-invalid={!!errors.password || (!!error && !locked)} className={`${inputCls} pr-12`} {...register('password')} />
               <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} aria-pressed={showPw} className="absolute top-1 right-1 inline-flex h-10 w-10 items-center justify-center rounded-[10px] text-[#5B6270] hover:bg-[#ECEEF3]">
                 <EyeIcon off={showPw} />
               </button>
