@@ -161,3 +161,4 @@
 - Dasar: ADR-027 (antarmuka perangkat di web, ReceiptDoc, WebUSB/WebSerial + simulator, EDC vendor → parking lot), spec m7 P12/P13.
 - [x] Q1 **C** layar pelanggan: monitor kedua di PC yang sama (standar, jalan offline) + perangkat terpisah (tablet/HP) dipasangkan lewat QR, data lewat server (online saja)
 - [x] Q2 **C** barang timbang: timbangan di meja kasir (serial/USB, atau ketik berat) + barcode timbang EAN-13 awalan 2 (berat/harga tertanam, format diatur di Pengaturan)
+- [x] Q3 **B** kontrol: laporan kontrol per kasir (void, retur tanpa struk, diskon, override, selisih) + void dicatat (juga offline) + tanda otomatis bila melewati batas (Pengaturan) di laporan & dashboard Kepala Toko
