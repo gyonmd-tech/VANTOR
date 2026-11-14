@@ -159,3 +159,4 @@
 
 ## M7c POS perangkat & kontrol — Phase 0 Brainstorming (mulai 2026-11-14)
 - Dasar: ADR-027 (antarmuka perangkat di web, ReceiptDoc, WebUSB/WebSerial + simulator, EDC vendor → parking lot), spec m7 P12/P13.
+- [x] Q1 **C** layar pelanggan: monitor kedua di PC yang sama (standar, jalan offline) + perangkat terpisah (tablet/HP) dipasangkan lewat QR, data lewat server (online saja)
