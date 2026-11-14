@@ -25,6 +25,11 @@ export function simClockMiddleware(enabled: boolean) {
   };
 }
 
+/** True when this request asked for a simulated date (and simulation is on). */
+export function simDateRequested(): boolean {
+  return !!als.getStore()?.requested;
+}
+
 /** Called by the auth guard once the actor is known: only the simulator account gets the date. */
 export function applySimDate(permissions: ReadonlySet<string>): void {
   const store = als.getStore();

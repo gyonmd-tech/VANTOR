@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { DomainError } from '@vantor/domain-kit';
 import { IS_PUBLIC, REQUIRED_PERMISSION, type RequestWithActor } from './actor.js';
 import { CSRF_HEADER, SESSION_COOKIE, SessionService } from './session.service.js';
-import { applySimDate } from '../clock/sim-clock.js';
+import { applySimDate, simDateRequested } from '../clock/sim-clock.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -20,9 +20,17 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const targets = [ctx.getHandler(), ctx.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
-
     const req = ctx.switchToHttp().getRequest<RequestWithActor>();
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) {
+      // ADR-030: device-authenticated routes (offline pack, sync) may carry the simulator's session
+      // so the register's prices are those valid on the simulated day. Nothing else changes.
+      if (simDateRequested() && typeof req.cookies?.[SESSION_COOKIE] === 'string') {
+        const a = await this.sessions.resolve(req.cookies[SESSION_COOKIE] as string, { requestId: String(req.id ?? ''), ip: req.ip ?? null });
+        if (a) applySimDate(a.permissions);
+      }
+      return true;
+    }
+
     const token: unknown = req.cookies?.[SESSION_COOKIE];
     if (typeof token !== 'string' || !token) {
       throw new DomainError('AUTH_UNAUTHENTICATED', 'Silakan login terlebih dahulu.');

@@ -92,7 +92,8 @@ class OfflineTerminal:
         r = self.http.post(
             "/api/v1/pos/sync", json={"events": events, "queued": len(events)}, headers=self.h
         )
-        r.raise_for_status()
+        if r.status_code >= 400:
+            raise RuntimeError(f"/pos/sync {r.status_code}: {r.text[:600]}")
         return r.json()["results"]
 
 

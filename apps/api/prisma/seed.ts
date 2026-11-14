@@ -81,6 +81,8 @@ const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSyst
     permissions: [...VIEW, DECIDE, STOCK, 'inventory.transfer.request', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'core.partner.view', ...POS_HEAD],
   },
   { code: 'CASHIER', name: 'Kasir', permissions: [...VIEW, STOCK, 'core.partner.view', ...POS_CASHIER] },
+  // ADR-030: given to demo accounts only while the simulator runs against a dev/demo database.
+  { code: 'SIMULATOR', name: 'Simulator (dev/demo)', permissions: ['core.sim.clock'] },
   {
     code: 'DISPATCHER',
     name: 'Dispatcher',

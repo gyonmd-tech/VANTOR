@@ -19,6 +19,7 @@ from openpyxl import Workbook
 
 from vantor_data.env import load_env
 from vantor_data.master.generate import generate
+from vantor_data.sim import clock as sim_clock
 
 ORDER = ["products", "partners", "addresses", "prices"]  # dependencies first
 OUT = Path(__file__).resolve().parents[2] / "out"
@@ -40,7 +41,7 @@ def write_xlsx(path: Path, rows: list[dict[str, str]]) -> None:
 
 class Api:
     def __init__(self, base: str) -> None:
-        self.client = httpx.Client(base_url=base, timeout=300)
+        self.client = sim_clock.attach(httpx.Client(base_url=base, timeout=300))
         self.csrf = ""
 
     def login(self, username: str, password: str) -> None:

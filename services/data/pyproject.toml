@@ -21,6 +21,7 @@ seed-accounting = "vantor_data.accounting.load:main"
 seed-sales = "vantor_data.sales.load:main"
 seed-distribution = "vantor_data.distribution.load:main"
 seed-pos = "vantor_data.pos.load:main"
+sim = "vantor_data.sim.run:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
