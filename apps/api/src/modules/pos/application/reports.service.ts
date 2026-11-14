@@ -5,6 +5,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import type { Actor } from '../../../platform/auth/actor.js';
 import { PosScope, jakartaToday, toDate } from './support.js';
 import { TerminalsService } from './terminals.service.js';
+import { PosControlsService } from './controls.service.js';
 
 /** Store reports & the store-head dashboard strip (spec m7 P8). */
 @Injectable()
@@ -13,6 +14,7 @@ export class PosReportsService {
     private readonly prisma: PrismaService,
     private readonly scope: PosScope,
     private readonly terminals: TerminalsService,
+    private readonly controls: PosControlsService,
   ) {}
 
   async report(actor: Actor, q: { branchId?: string; from: string; to: string }): Promise<PosReportDto> {
@@ -80,6 +82,7 @@ export class PosReportsService {
       avgBasket: t._count ? totalToday.dividedBy(t._count).round().toString() : '0.00',
       openSessions: await this.prisma.posDrawerSession.count({ where: { companyId: c, branchId: { in: branches }, status: 'OPEN' } }),
       toVerify: await this.prisma.posDrawerSession.count({ where: { companyId: c, branchId: { in: branches }, status: 'CLOSED', needsVerify: true } }),
+      flaggedCashiers: await this.controls.flaggedToday(this.prisma, actor),
       syncIssues: await this.prisma.posSyncIssue.count({ where: { companyId: c, branchId: { in: branches }, status: 'OPEN' } }),
       unsettled: unsettled.round().toString(),
       vouchersOutstanding: Money.of(vouchers._sum.balance?.toString() ?? '0').round().toString(),

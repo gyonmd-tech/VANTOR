@@ -10,7 +10,7 @@ export function proxy(request: NextRequest) {
 
   // M7b: the register opens without a session — an activated device keeps selling offline with the
   // cashier's PIN (ADR-028); every API call is still checked by the device token or the session.
-  if (!hasSession && pathname !== '/login' && pathname !== '/pos') {
+  if (!hasSession && pathname !== '/login' && pathname !== '/pos' && !pathname.startsWith('/pos/')) {
     const url = new URL('/login', request.url);
     if (pathname !== '/') url.searchParams.set('next', pathname);
     return NextResponse.redirect(url);

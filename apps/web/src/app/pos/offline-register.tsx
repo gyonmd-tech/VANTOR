@@ -1,7 +1,8 @@
 'use client';
 
 import { PAYMENT_METHODS, PETTY_CATEGORIES, type DenominationCount, type OfflinePackDto, type OverrideKind, type PaymentMethod, type PettyCategory, type PosCatalogItem, type ProviderMethod, type SaleDto, type SyncEvent } from '@vantor/contracts';
-import { discountAuthority, priceLines, receiptFigures, receiptTotals, lineAmount, settlePayments, type PricedLine } from '@vantor/pos-core';
+type VoidRow = Extract<SyncEvent, { type: 'VOID' }>['voids'][number];
+import { discountAuthority, parseWeighedBarcode, priceLines, receiptFigures, saleReceipt, weighedQty, receiptTotals, lineAmount, settlePayments, type PricedLine } from '@vantor/pos-core';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { VantorSymbol } from '@/components/brand';
 import { Alert, Button, Field, Input } from '@/components/ui';
@@ -9,14 +10,20 @@ import { Modal, Notice } from '@/components/kit';
 import type { PosDevice } from '@/features/pos/api';
 import { DenominationCounter, countTotal } from '@/features/pos/count';
 import { SearchDialog, compress } from '@/features/pos/dialogs';
-import { Receipt } from '@/features/pos/receipt';
+import { PrintArea, touchesCash, usePosDevices } from '@/features/pos/devices/use-devices';
+import { beep } from '@/features/pos/devices/feedback';
+import { CameraScan, cameraSupported } from '@/features/pos/devices/camera';
+import { WeighDialog, weightUom } from '@/features/pos/devices/scale';
+import { useDisplayFeed } from '@/features/pos/devices/display-feed';
+import { simulator } from '@/features/pos/devices/simulator';
+import { SimulatorPanel } from '@/features/pos/devices/simulator-panel';
 import { CartFooter, CartTable, Icons, LastSale, PanelTabs, PayPanel, QtyPad, QuickGrid, ScanBar, ScanToast, TillActions, TillHeader, TotalsCard, type CartRow, type PanelTab, type PayMethodOption, type Toast } from '@/features/pos/till';
 import { approve, enqueue, expectedCash, hoursLeft, jakartaToday, numbersLeft, refreshPack, signIn, signOut, start, takeNumber, updateState, useOffline, type LocalSession, type Snapshot } from '@/features/pos/offline/engine';
 import { formatQty, formatRupiah } from '@/lib/format';
 
 const uuid = () => crypto.randomUUID();
 const msg = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
-type Line = { key: string; productId: string; uomCode: string; qty: string; discPct: string };
+type Line = { key: string; productId: string; uomCode: string; qty: string; discPct: string; weightSource: 'SCALE' | 'MANUAL' | 'BARCODE' | null };
 type Ask = { kind: OverrideKind; value: string; clientId: string; resolve: (a: Awaited<ReturnType<typeof approve>> | null) => void } | null;
 
 /**
@@ -260,6 +267,7 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
         name: p.name,
         categoryId: p.categoryId,
         baseUom: p.baseUom,
+        soldByWeight: p.soldByWeight,
         barcodes: p.barcodes,
         uoms: [{ code: p.baseUom, factor: '1' }, ...Object.entries(p.factors).map(([code, factor]) => ({ code, factor }))].map((u) => ({ ...u, price: pack.snapshot.prices[`${p.id}|${u.code}`] ?? null })),
       })),
@@ -287,16 +295,32 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
   }, [lines, products, pack]);
   const figures = priced && 'lines' in priced ? priced : null;
   const focusScan = () => setTimeout(() => scanRef.current?.focus(), 0);
-  const add = (p: PosCatalogItem, uom: string, qty = 1) => {
-    if (!p.uoms.find((u) => u.code === uom)?.price) return setToast({ tone: 'error', text: `Harga ${p.code} (${uom}) belum ada di paket offline` });
+  // POS-R28: lines taken off the cart are recorded, offline too (sent in the signed queue).
+  const [voids, setVoids] = useState<VoidRow[]>([]);
+  const [paidInfo, setPaidInfo] = useState<{ total: string; paid: string; change: string } | null>(null);
+  const [weigh, setWeigh] = useState<PosCatalogItem | null>(null);
+  const [camera, setCamera] = useState(false);
+  const voidOf = (l: Line, kind: 'LINE' | 'QTY', qty: number): VoidRow => {
+    const pl = figures?.lines.filter((x) => !x.isBonus)[lines.indexOf(l)];
+    const unit = pl ? Number(pl.amount) / Number(pl.qty) : Number(pack.snapshot.prices[`${l.productId}|${l.uomCode}`] ?? 0);
+    return { clientId: uuid(), kind, productId: l.productId, uomCode: l.uomCode, qty: String(qty), amount: (unit * qty).toFixed(2), lines: 1, occurredAt: new Date().toISOString() };
+  };
+  const add = (p: PosCatalogItem, uom: string, qty = 1, weightSource: Line['weightSource'] = null) => {
+    if (p.soldByWeight && !weightSource) return setWeigh(p);
+    if (!p.uoms.find((u) => u.code === uom)?.price) {
+      beep(false);
+      return setToast({ tone: 'error', text: `Harga ${p.code} (${uom}) belum ada di paket offline` });
+    }
+    beep(true);
+    setPaidInfo(null);
     setLines((ls) => {
-      const i = ls.findIndex((l) => l.productId === p.productId && l.uomCode === uom && Number(l.discPct) === 0);
+      const i = weightSource ? -1 : ls.findIndex((l) => l.productId === p.productId && l.uomCode === uom && Number(l.discPct) === 0 && !l.weightSource);
       const now = i >= 0 ? Number(ls[i]!.qty) + qty : qty;
       setToast({
         tone: 'ok',
         text: (
           <>
-            <b className="font-semibold">{p.name}</b> ditambahkan · sekarang {formatQty(String(now))} {uom}
+            <b className="font-semibold">{p.name}</b> ditambahkan · {weightSource ? `${formatQty(String(qty))} kg` : `sekarang ${formatQty(String(now))} ${uom}`}
           </>
         ),
       });
@@ -305,10 +329,12 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
         return ls.map((l, j) => (j === i ? { ...l, qty: String(now) } : l));
       }
       setSel(ls.length);
-      return [...ls, { key: uuid(), productId: p.productId, uomCode: uom, qty: String(qty), discPct: '0' }];
+      return [...ls, { key: uuid(), productId: p.productId, uomCode: uom, qty: String(qty), discPct: '0', weightSource }];
     });
   };
   const remove = (i: number) => {
+    const l = lines[i];
+    if (l) setVoids((v) => [...v, voidOf(l, 'LINE', Number(l.qty))]);
     setLines((ls) => ls.filter((_, j) => j !== i));
     setSel((x) => Math.max(0, Math.min(x, lines.length - 2)));
   };
@@ -317,26 +343,70 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
     if (!l) return;
     const q = Number(l.qty) + d;
     if (q <= 0) return remove(i);
+    if (d < 0) setVoids((v) => [...v, voidOf(l, 'QTY', -d)]);
     setSel(i);
     setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: String(q) } : x)));
   };
-  const cancel = () => {
+  const reset = () => {
     setLines([]);
+    setVoids([]);
     setTab('quick');
   };
-  const requestApproval = (kind: OverrideKind, value: string, clientId: string) => new Promise<Awaited<ReturnType<typeof approve>> | null>((resolve) => setAsk({ kind, value, clientId, resolve }));
-  const print = (sale: SaleDto) => {
-    setLast(sale);
-    setTimeout(() => window.print(), 80);
+  const cancel = () => {
+    if (lines.length) {
+      const all = [...voids, { clientId: uuid(), kind: 'CART' as const, productId: null, uomCode: null, qty: '0', amount: figures?.total ?? '0', lines: lines.length, occurredAt: new Date().toISOString() }];
+      void enqueue({ type: 'VOID', clientId: uuid(), sessionId: s.id, voids: all }, `Batal keranjang (${lines.length} baris)`).catch(() => undefined);
+    }
+    reset();
   };
-  const onScan = () => {
-    const raw = scan.trim();
+  const requestApproval = (kind: OverrideKind, value: string, clientId: string) => new Promise<Awaited<ReturnType<typeof approve>> | null>((resolve) => setAsk({ kind, value, clientId, resolve }));
+  // Devices (ADR-029); a drawer opening offline goes into the signed queue like any event (POS-R24).
+  const devices = usePosDevices(pack.terminal.deviceProfile, (reason, ref) => void enqueue({ type: 'DRAWER', clientId: uuid(), sessionId: s.id, drawer: { reason, ref, occurredAt: new Date().toISOString() } }, `Laci dibuka (${reason})`).catch(() => undefined));
+  const print = async (sale: SaleDto, reprint = false) => {
+    setLast(sale);
+    const doc = saleReceipt(sale);
+    const error = await devices.print(doc, { drawer: !reprint && touchesCash(sale) ? 'SALE' : null, ref: sale.docNo });
+    if (error)
+      setToast({
+        tone: 'error',
+        text: (
+          <>
+            Printer: {error}.{' '}
+            <button type="button" className="font-medium underline" onClick={() => devices.browserPrint(doc)}>
+              Cetak lewat browser
+            </button>
+          </>
+        ),
+      });
+  };
+  const scanCode = (raw: string) => {
     if (!raw) return;
     const m = /^(\d+(?:[.,]\d+)?)\*(.+)$/.exec(raw);
     const code = (m ? m[2]! : raw).trim();
+    let weighed = null;
+    try {
+      weighed = parseWeighedBarcode(code, pack.weighed);
+    } catch (x) {
+      beep(false);
+      return setToast({ tone: 'error', text: msg(x, 'Barcode timbang rusak') });
+    }
+    if (weighed) {
+      const hit = byCode.get(weighed.plu);
+      if (!hit) {
+        beep(false);
+        return setToast({ tone: 'error', text: `PLU ${weighed.plu} tidak terdaftar` });
+      }
+      const uom = weightUom(hit.p);
+      return add(hit.p, uom, weighedQty(weighed, Number(hit.p.uoms.find((u) => u.code === uom)?.price ?? 0)), 'BARCODE');
+    }
     const hit = byCode.get(code) ?? byCode.get(code.toUpperCase());
-    if (!hit) setToast({ tone: 'error', text: `Barcode/kode ${code} tidak ada di paket offline` });
-    else add(hit.p, hit.uom, m ? Number(m[1]!.replace(',', '.')) : 1);
+    if (!hit) {
+      beep(false);
+      setToast({ tone: 'error', text: `Barcode/kode ${code} tidak ada di paket offline` });
+    } else add(hit.p, hit.uom, m ? Number(m[1]!.replace(',', '.')) : 1);
+  };
+  const onScan = () => {
+    scanCode(scan.trim());
     setScan('');
   };
   const canPay = !!figures;
@@ -380,17 +450,19 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
       clientId,
       sessionId: s.id,
       docNo: no,
-      lines: lines.map(({ productId, uomCode, qty, discPct }) => ({ productId, uomCode, qty, discPct })),
+      lines: lines.map(({ productId, uomCode, qty, discPct, weightSource }) => ({ productId, uomCode, qty, discPct, weightSource })),
       priced: withIds.map((l) => ({ id: l.id, productId: l.productId, uomCode: l.uomCode, qty: l.qty, discPct: l.discPct, listPrice: l.listPrice, promoPct: l.promoPct, netPrice: l.netPrice, amount: l.amount, isBonus: l.isBonus, promotionId: l.promotionId })),
       payments,
       total: figures.total,
+      voids,
     };
     await enqueue(ev, `Struk ${no} · ${formatRupiah(figures.total)}`, approval);
     const sale = localSale(pack, me, s, clientId, no, withIds, figures, payments, result.change);
     await updateState((st) => ({ ...st, sales: [sale, ...st.sales], session: st.session ? { ...st.session, cashNet: st.session.cashNet + Number(result.cashNet), sales: st.session.sales + 1, salesTotal: st.session.salesTotal + Number(figures.total) } : st.session }));
-    cancel();
+    reset();
+    setPaidInfo({ total: figures.total, paid: payments.reduce((t, p) => t + Number(p.amount), 0).toFixed(2), change: result.change });
     setToast({ tone: 'ok', text: `${no} · ${formatRupiah(figures.total)}${Number(result.change) > 0 ? ` · kembali ${formatRupiah(result.change)}` : ''} · tersimpan offline` });
-    print(sale);
+    void print(sale);
     focusScan();
   };
 
@@ -402,6 +474,18 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
       });
   const options: PayMethodOption[] = [{ method: 'CASH', label: 'Tunai', sub: 'kembalian', providerId: null }, ...pack.providers.map((p) => ({ method: p.method as PaymentMethod, label: PAYMENT_METHODS[p.method], sub: p.name, providerId: p.id }))];
   const expected = expectedCash(s);
+  // Customer display: a second window on this PC keeps working offline (BroadcastChannel).
+  useDisplayFeed(pack.terminal.deviceProfile.display.kind, { terminalId: pack.terminal.id, token: '', code: pack.terminal.code }, {
+    state: lines.length ? (tab === 'pay' ? 'PAY' : 'CART') : paidInfo ? 'PAID' : 'IDLE',
+    store: pack.terminal.branch.name,
+    lines: lines.length ? rows.map((r) => ({ name: r.name, qty: r.qty, uom: r.uom, amount: r.amount ?? '0', note: r.promo, isBonus: r.isBonus })) : [],
+    saving: figures?.discountAmount ?? '0',
+    total: lines.length ? (figures?.total ?? '0') : (paidInfo?.total ?? '0'),
+    paid: paidInfo?.paid ?? null,
+    change: paidInfo?.change ?? null,
+    message: null,
+    at: '',
+  });
   return (
     <>
       <main className="flex h-dvh flex-col gap-3 bg-background p-3 print:hidden">
@@ -422,13 +506,14 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
             { label: 'Retur', icon: Icons.ret, onClick: () => setDialog('return') },
             { label: 'Uang laci', icon: Icons.cash, onClick: () => setDialog('cash') },
             { label: 'Tutup sesi', icon: Icons.power, onClick: () => setDialog('close') },
+            ...(pack.terminal.deviceProfile.display.kind === 'WINDOW' ? [{ label: 'Layar pelanggan', icon: Icons.display, onClick: () => void window.open(`/pos/display?terminal=${pack.terminal.id}`, 'vantor-display', 'popup,width=1280,height=800'), iconOnly: true }] : []),
             { label: 'Kunci', icon: Icons.lock, onClick: signOut, iconOnly: true },
           ]}
         />
         {expected >= pack.limits.cashDropAt ? <Notice tone="danger">Uang di laci sudah {formatRupiah(String(expected))} — minta Kepala Toko mengambil ke brankas.</Notice> : null}
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(400px,520px)]">
           <section aria-label="Keranjang" className="flex min-h-0 min-w-0 flex-col rounded-[20px] bg-surface">
-            <ScanBar inputRef={scanRef} value={scan} onChange={setScan} onSubmit={onScan} onSearch={() => setDialog('search')} placeholder="Scan barcode atau ketik kode barang" />
+            <ScanBar inputRef={scanRef} value={scan} onChange={setScan} onSubmit={onScan} onSearch={() => setDialog('search')} onCamera={cameraSupported() ? () => setCamera(true) : undefined} placeholder="Scan barcode atau ketik kode barang" />
             <ScanToast toast={toast} />
             <CartTable rows={rows} sel={sel} onSelect={setSel} onQty={step} onRemove={remove} empty="Scan barang untuk mulai (mode offline)." />
             <CartFooter items={lines.reduce((t, l) => t + Number(l.qty), 0)} lines={lines.length} />
@@ -461,6 +546,7 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
                 <PayPanel
                   total={figures.total}
                   options={options}
+                  edc={pack.terminal.deviceProfile.edc.kind === 'SIMULATOR' ? (method, amount) => simulator.charge(amount, PAYMENT_METHODS[method]) : undefined}
                   busy={busy}
                   error={payErr}
                   allowShort={false}
@@ -493,7 +579,7 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
                 onPay={() => setTab('pay')}
               />
             ) : null}
-            {last ? <LastSale docNo={last.docNo} total={last.total} change={last.changeAmount} onReprint={() => window.print()} /> : null}
+            {last ? <LastSale docNo={last.docNo} total={last.total} change={last.changeAmount} onReprint={() => void print(last, true)} /> : null}
           </aside>
         </div>
       </main>
@@ -537,15 +623,15 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
         onDone={(m) => {
           setDialog(null);
           setToast({ tone: 'ok', text: m });
+          void devices.openDrawer('CASH_MOVE', null);
         }}
       />
       <CloseDialog open={dialog === 'close'} session={s} pack={pack} onClose={() => setDialog(null)} />
       <ApproveDialog ask={ask} pack={pack} onDone={() => setAsk(null)} />
-      {last ? (
-        <div className="hidden print:block">
-          <Receipt sale={last} />
-        </div>
-      ) : null}
+      <WeighDialog product={weigh} scale={pack.terminal.deviceProfile.scale.kind} baudRate={pack.terminal.deviceProfile.scale.baudRate} onClose={() => setWeigh(null)} onWeighed={(w) => (add(weigh!, w.uom, Number(w.qty), w.source), setWeigh(null), focusScan())} />
+      <CameraScan open={camera} onClose={() => setCamera(false)} onCode={(c) => (setCamera(false), scanCode(c), focusScan())} />
+      <PrintArea devices={devices} />
+      <SimulatorPanel profile={pack.terminal.deviceProfile} />
     </>
   );
 }

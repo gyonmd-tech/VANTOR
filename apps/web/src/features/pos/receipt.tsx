@@ -1,90 +1,57 @@
 'use client';
 
-import { PAYMENT_METHODS, REFUND_METHODS, RETURN_CONDITIONS, type PosReturnDto, type SaleDto } from '@vantor/contracts';
-import { formatDateTime, formatQty, formatRupiah } from '@/lib/format';
+import type { PosReturnDto, SaleDto } from '@vantor/contracts';
+import { returnReceipt, saleReceipt, type ReceiptDoc } from '@vantor/pos-core';
+import qrcode from 'qrcode-generator';
+import { useMemo } from 'react';
 
 /**
- * Thermal receipt (58/80 mm) rendered for the browser print dialog (ADR-027: HTML target in M7a).
- * Only this element is visible when printing the register page (`print:block`).
+ * Thermal receipt (58/80 mm) for the browser print dialog and the screen, rendered from the same
+ * ReceiptDoc the ESC/POS printer gets (ADR-029 §2). Only this element is visible when printing.
  */
-export function Receipt({ sale, ret }: { sale?: SaleDto | null; ret?: PosReturnDto | null }) {
-  const doc = sale ?? ret?.exchangeSale ?? null;
-  const store = sale?.store ?? ret?.store;
-  const width = sale?.receiptWidth ?? ret?.receiptWidth ?? 80;
-  if (!store) return null;
-  const row = (l: string, r: string, strong = false) => (
-    <div className={`flex justify-between gap-2 ${strong ? 'font-bold' : ''}`}>
-      <span>{l}</span>
-      <span className="tabular whitespace-nowrap">{r}</span>
-    </div>
-  );
+export function Receipt({ sale, ret, doc }: { sale?: SaleDto | null; ret?: PosReturnDto | null; doc?: ReceiptDoc | null }) {
+  const d = doc ?? (ret ? returnReceipt(ret) : sale ? saleReceipt(sale) : null);
+  if (!d) return null;
+  return <ReceiptView doc={d} />;
+}
+
+export function ReceiptView({ doc }: { doc: ReceiptDoc }) {
   return (
-    <div id="pos-receipt" className="mx-auto bg-white p-2 font-mono text-[11px] leading-snug text-black" style={{ width: `${width}mm` }}>
-      <div className="text-center">
-        <p className="text-[13px] font-bold">{store.name}</p>
-        {store.address ? <p>{store.address}</p> : null}
-        {store.phone ? <p>Telp {store.phone}</p> : null}
-        {store.npwp ? <p>NPWP {store.npwp}</p> : null}
-      </div>
-      <hr className="my-1 border-dashed border-black" />
-      {ret ? (
-        <>
-          <p className="text-center font-bold">RETUR {ret.docNo}</p>
-          {row('Struk asal', ret.sale.docNo)}
-          {row('Kasir', ret.cashier.fullName)}
-          {row('Waktu', formatDateTime(ret.createdAt))}
-          {ret.customer ? row('Pelanggan', ret.customer.name) : null}
-          <hr className="my-1 border-dashed border-black" />
-          {ret.lines.map((l) => (
-            <div key={l.id}>
-              <p>{l.name}</p>
-              {row(`  ${formatQty(l.qty)} ${l.uomCode} · ${RETURN_CONDITIONS[l.condition].split(' ')[0]}`, `-${formatRupiah(l.amount)}`)}
-            </div>
-          ))}
-          <hr className="my-1 border-dashed border-black" />
-          {row('Total retur', formatRupiah(ret.total), true)}
-          {ret.refundMethod === 'EXCHANGE' ? row('Dipakai tukar barang', formatRupiah(String(Number(ret.total) - Number(ret.refundAmount)))) : null}
-          {row(ret.refundMethod === 'EXCHANGE' ? 'Dikembalikan tunai' : `Dikembalikan (${REFUND_METHODS[ret.refundMethod as keyof typeof REFUND_METHODS] ?? ret.refundMethod})`, formatRupiah(ret.refundAmount))}
-          {ret.voucher ? (
-            <div className="my-1 border border-black p-1 text-center">
-              <p className="font-bold">VOUCHER {ret.voucher.code}</p>
-              <p>{formatRupiah(ret.voucher.amount)} · berlaku s.d. {ret.voucher.expiresOn}</p>
-            </div>
-          ) : null}
-          <p className="mt-1">Alasan: {ret.reason}</p>
-          {ret.exchangeSale ? <hr className="my-2 border-black" /> : null}
-        </>
-      ) : null}
-      {doc ? (
-        <>
-          <p className="text-center font-bold">{doc.docNo}</p>
-          {row('Kasir', doc.cashier.fullName)}
-          {row('Waktu', formatDateTime(doc.occurredAt))}
-          {row('Terminal', doc.terminal.code)}
-          {doc.customer ? row('Pelanggan', `${doc.customer.code} ${doc.customer.name}`) : null}
-          <hr className="my-1 border-dashed border-black" />
-          {doc.lines.map((l) => (
-            <div key={l.id}>
-              <p>{l.name}</p>
-              {row(`  ${formatQty(l.qty)} ${l.uomCode} × ${formatRupiah(l.listPrice)}`, l.isBonus ? 'GRATIS' : formatRupiah(l.amount))}
-              {Number(l.promoPct) > 0 && !l.isBonus ? <p>{`  Promo ${l.promotion?.name ?? ''} -${Number(l.promoPct)}%`}</p> : null}
-              {Number(l.discPct) > 0 ? <p>{`  Diskon -${Number(l.discPct)}%`}</p> : null}
-            </div>
-          ))}
-          <hr className="my-1 border-dashed border-black" />
-          {Number(doc.discountAmount) > 0 ? row('Hemat', `-${formatRupiah(doc.discountAmount)}`) : null}
-          {row(doc.pricesIncludeVat ? 'DPP' : 'Subtotal', formatRupiah(doc.subtotal))}
-          {row(`PPN ${Number(doc.vatRate)}%`, formatRupiah(doc.vatAmount))}
-          {row('TOTAL', formatRupiah(doc.total), true)}
-          {doc.payments.map((p, i) => (
-            <div key={i}>{row(`${PAYMENT_METHODS[p.method]}${p.provider ? ` ${p.provider}` : ''}${p.voucherCode ? ` ${p.voucherCode}` : ''}`, formatRupiah(p.amount))}</div>
-          ))}
-          {Number(doc.creditAmount) > 0 ? row('Bon (piutang)', formatRupiah(doc.creditAmount), true) : null}
-          {Number(doc.changeAmount) > 0 ? row('Kembali', formatRupiah(doc.changeAmount), true) : null}
-        </>
-      ) : null}
-      <hr className="my-1 border-dashed border-black" />
-      <p className="text-center">Terima kasih · barang dapat ditukar ≤ 7 hari dengan struk</p>
+    <div id="pos-receipt" className="mx-auto bg-white p-2 font-mono text-[11px] leading-snug text-black" style={{ width: `${doc.width}mm` }}>
+      {doc.blocks.map((b, i) => {
+        switch (b.t) {
+          case 'text':
+            return (
+              <p key={i} className={`${b.align === 'center' ? 'text-center' : b.align === 'right' ? 'text-right' : ''} ${b.bold ? 'font-bold' : ''} ${b.big ? 'text-[13px]' : ''}`}>
+                {b.text}
+              </p>
+            );
+          case 'row':
+            return (
+              <div key={i} className={`flex justify-between gap-2 ${b.bold ? 'font-bold' : ''}`}>
+                <span>{b.left}</span>
+                <span className="tabular whitespace-nowrap">{b.right}</span>
+              </div>
+            );
+          case 'rule':
+            return <hr key={i} className={`my-1 border-black ${b.char === '=' ? 'border-double border-t-2' : 'border-dashed'}`} />;
+          case 'qr':
+            return <Qr key={i} data={b.data} />;
+          case 'feed':
+            return <div key={i} style={{ height: `${b.lines * 0.6}em` }} />;
+        }
+      })}
     </div>
   );
+}
+
+function Qr({ data }: { data: string }) {
+  const src = useMemo(() => {
+    const q = qrcode(0, 'M');
+    q.addData(data);
+    q.make();
+    return q.createDataURL(3, 0);
+  }, [data]);
+  // eslint-disable-next-line @next/next/no-img-element -- a generated data URL, not a remote image
+  return <img src={src} alt={`QR ${data}`} className="mx-auto my-1 h-20 w-20 [image-rendering:pixelated]" />;
 }

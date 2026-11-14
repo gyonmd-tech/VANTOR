@@ -64,3 +64,36 @@ def test_offline_key_opens_with_the_pin_and_signs():
     assert open_key(user, "284617") == key
     e = envelope(key, "u1", "p1", {"type": "DAY_OPEN", "clientId": "c"})
     assert len(e["signature"]) == 64 and e["occurredAt"].endswith("Z")
+
+
+# ── M7c: seed-pos --days (C13) ──
+def test_history_dates_are_past_days_oldest_first():
+    from vantor_data.pos.history import plan_history
+
+    assert plan_history("2026-11-14", 3) == ["2026-11-11", "2026-11-12", "2026-11-13"]
+    assert plan_history("2026-03-01", 1) == ["2026-02-28"]
+
+
+def test_history_times_are_jakarta_business_hours():
+    from vantor_data.pos.history import jakarta_at
+
+    # 08:00 WIB = 01:00 UTC; 90 minutes later = 09:30 WIB.
+    assert jakarta_at("2026-11-13", 90) == "2026-11-13T02:30:00.000Z"
+
+
+def test_history_numbers_use_the_active_block_then_the_next():
+    from vantor_data.pos.history import Numbers
+
+    n = Numbers(
+        [
+            {"prefix": "T-B", "startNo": 11, "endNo": 12, "status": "NEXT"},
+            {"prefix": "T-A", "startNo": 1, "endNo": 2, "status": "ACTIVE"},
+        ]
+    )
+    assert [n.next() for _ in range(5)] == [
+        "T-A-000001",
+        "T-A-000002",
+        "T-B-000011",
+        "T-B-000012",
+        None,
+    ]

@@ -55,7 +55,7 @@ export function ProductCreateForm({ onSubmit }: { onSubmit: (values: CreateProdu
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<CreateProductInput, unknown, CreateProductDto>({
     resolver: zodResolver(createProductSchema),
-    defaultValues: { baseUom: 'PCS', trackBatch: false, retailPrice: '', barcode: '', categoryId: '', brandId: '' },
+    defaultValues: { baseUom: 'PCS', trackBatch: false, soldByWeight: false, retailPrice: '', barcode: '', categoryId: '', brandId: '' },
   });
   const e = form.formState.errors;
   const submit = form.handleSubmit(async (values) => {
@@ -97,6 +97,7 @@ export function ProductCreateForm({ onSubmit }: { onSubmit: (values: CreateProdu
           </Field>
         </div>
         <Checkbox label="Lacak batch & tanggal kedaluwarsa" {...form.register('trackBatch')} />
+        <Checkbox label="Dijual per timbang (kg) di kasir" {...form.register('soldByWeight')} />
         <div className="flex gap-2 border-t border-border pt-5">
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? 'Menyimpan…' : 'Simpan produk'}
@@ -121,6 +122,7 @@ export function ProductEditForm({ product, onSubmit }: { product: ProductDto; on
       categoryId: product.category.id,
       brandId: product.brand?.id ?? '',
       trackBatch: product.trackBatch,
+      soldByWeight: product.soldByWeight,
       isActive: product.isActive,
       version: product.version,
     },
@@ -149,6 +151,7 @@ export function ProductEditForm({ product, onSubmit }: { product: ProductDto; on
         </div>
         <div className="space-y-2">
           <Checkbox label="Lacak batch & tanggal kedaluwarsa" {...form.register('trackBatch')} />
+          <Checkbox label="Dijual per timbang (kg) di kasir" {...form.register('soldByWeight')} />
           <Checkbox label="Aktif (bisa dipakai di transaksi)" {...form.register('isActive')} />
         </div>
         <div className="flex gap-2 border-t border-border pt-5">

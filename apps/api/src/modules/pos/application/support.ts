@@ -125,6 +125,10 @@ export class PosScope {
     return this.users.names(db, companyId, ids.filter((x): x is string => !!x));
   }
 
+  weighed(p: PosPolicy): PosContextDto['weighed'] {
+    return { prefix: p.weighedPrefix, pluLength: p.weighedPluLength, value: p.weighedValue, decimals: p.weighedDecimals };
+  }
+
   limits(p: PosPolicy): PosContextDto['limits'] {
     return { maxDiscountCashier: p.maxDiscountCashier, maxDiscountHead: p.maxDiscountHead, cashDropAt: p.cashDropAt, returnPinFrom: p.returnPinFrom, returnDays: p.returnDays, drawerVarianceMax: p.drawerVarianceMax };
   }

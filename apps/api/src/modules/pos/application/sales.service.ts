@@ -7,6 +7,7 @@ import {
   type PaymentMethod,
   type PosCatalogItem,
   type PosQuickItemsDto,
+  type VoidIn,
   type PricedLineDto,
   type SaleDto,
   type SaleListQuery,
@@ -22,10 +23,11 @@ import type { CustomerRef } from '../../core/partners/public/partners.facade.js'
 import { bonusProductIds, creditDecision, discountAuthority, priceLines, receiptFigures, receiptTotals, settlePayments, type PaymentLine, type Promo } from '../domain/pos.js';
 import { PosScope, dateOnly, jakartaToday, toDate, type Db, type TerminalRow } from './support.js';
 import { SessionsService } from './sessions.service.js';
+import { PosControlsService } from './controls.service.js';
 
-export type SaleLineIn = { productId: string; uomCode: string; qty: string; discPct: string; overrideToken: string | null };
+export type SaleLineIn = { productId: string; uomCode: string; qty: string; discPct: string; overrideToken: string | null; weightSource?: 'SCALE' | 'MANUAL' | 'BARCODE' | null };
 export type SalePayIn = { method: PaymentMethod; providerId: string | null; reference: string | null; amount: string; voucherCode: string | null };
-export type SaleIn = { clientId: string; customerId: string | null; lines: SaleLineIn[]; payments: SalePayIn[]; credit: boolean; creditOverrideToken: string | null; expectedTotal: string; occurredAt?: string };
+export type SaleIn = { clientId: string; customerId: string | null; lines: SaleLineIn[]; payments: SalePayIn[]; credit: boolean; creditOverrideToken: string | null; expectedTotal: string; occurredAt?: string; voids?: VoidIn[] };
 type Priced = PricedLineDto & { factor: string; promotionId: string | null; overrideToken: string | null };
 /** The register's own figures of a line (M7b, kept when they differ from the server, POS-R17). */
 export type TerminalLine = { id: string; productId: string; uomCode: string; qty: string; discPct: string; listPrice: string; promoPct: string; netPrice: string; amount: string; isBonus: boolean; promotionId: string | null };
@@ -45,6 +47,7 @@ export class PosSalesService {
     private readonly numbering: NumberingFacade,
     private readonly scope: PosScope,
     private readonly sessions: SessionsService,
+    private readonly controls: PosControlsService,
   ) {}
 
   // ── Catalog (cached in the browser for fast scanning) ──
@@ -53,7 +56,7 @@ export class PosSalesService {
     const retail = await this.scope.pricing.priceListId(this.prisma, actor.companyId, 'RETAIL');
     const prices = await this.scope.pricing.listPrices(this.prisma, { companyId: actor.companyId, priceListId: retail, branchId: t.branchId });
     const products = await this.scope.products.catalog(this.prisma, actor.companyId);
-    return products.map((p) => ({ productId: p.id, code: p.code, name: p.name, categoryId: p.categoryId, baseUom: p.baseUom, barcodes: p.barcodes, uoms: p.uoms.map((u) => ({ ...u, price: prices.get(`${p.id}|${u.code}`) ?? null })) }));
+    return products.map((p) => ({ productId: p.id, code: p.code, name: p.name, categoryId: p.categoryId, baseUom: p.baseUom, soldByWeight: p.soldByWeight, barcodes: p.barcodes, uoms: p.uoms.map((u) => ({ ...u, price: prices.get(`${p.id}|${u.code}`) ?? null })) }));
   }
 
   async quick(actor: Actor, terminalId?: string, token?: string): Promise<PosQuickItemsDto> {
@@ -140,7 +143,10 @@ export class PosSalesService {
           }
           if (dto.payments.some((p) => p.method === 'EXCHANGE')) throw new DomainError('POS_PAYMENT_INVALID', 'Metode tukar barang hanya lewat retur');
           const s = await this.sessions.lockOpen(tx, actor, t);
-          return (await this.createTx(tx, actor, t, s.id, dto, [])).id;
+          const sale = await this.createTx(tx, actor, t, s.id, dto, []);
+          // POS-R28: lines taken off this cart before payment.
+          await this.controls.recordVoids(tx, t, actor.userId, s.id, dto.voids ?? [], sale.id, false);
+          return sale.id;
         },
         { timeoutMs: 60_000 },
       )
@@ -207,6 +213,9 @@ export class PosSalesService {
     const costOf = new Map(posted.lines.map((l) => [l.productId, l.unitCost]));
     const gross = Money.sum(lines.filter((l) => !l.isBonus).map((l) => Money.of(l.listPrice).times(l.qty))).round();
     const net = Money.sum(lines.map((l) => Money.of(l.amount))).round();
+    // Each priced line's own input line (bonus lines have none).
+    let nb = 0;
+    const nonBonusIndex = lines.map((l) => (l.isBonus ? -1 : nb++));
     await tx.posSale.create({
       data: {
         id,
@@ -240,6 +249,7 @@ export class PosSalesService {
           create: lines.map((l, i) => ({
             // Offline: the register's own line ids (same order as its priced lines).
             id: off?.priced[i]?.id ?? uuidv7(),
+            weightSource: l.isBonus ? null : (dto.lines[nonBonusIndex[i]!]?.weightSource ?? null),
             lineNo: i + 1,
             productId: l.productId,
             uomCode: l.uomCode,

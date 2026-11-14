@@ -21,6 +21,7 @@ import { PosOfflineService } from './offline.service.js';
 import { SessionsService } from './sessions.service.js';
 import { PosSalesService, type OfflineSale } from './sales.service.js';
 import { PosReturnsService } from './returns.service.js';
+import { PosControlsService } from './controls.service.js';
 
 type Envelope = { payload: string; actorId: string; occurredAt: string; packId: string; signature: string; approval: { approverId: string; kind: OverrideKind; value: string | null; signature: string } | null };
 type Pack = { id: string; snapshotHash: string; createdAt: Date; expiresAt: Date; keys: Record<string, { key: string; pinSetAt: string | null }> };
@@ -46,6 +47,7 @@ export class PosSyncService {
     private readonly sessions: SessionsService,
     private readonly sales: PosSalesService,
     private readonly returns: PosReturnsService,
+    private readonly controls: PosControlsService,
   ) {}
 
   async sync(terminalId: string | undefined, token: string | undefined, batch: { events: Envelope[]; queued: number }, ctx: Ctx): Promise<SyncBatchDto> {
@@ -151,7 +153,8 @@ export class PosSyncService {
           if (needs && !token) token = await approval('DISCOUNT');
           lines.push({ ...l, overrideToken: needs ? token : null });
         }
-        await this.sales.createTx(tx, actor, t, s.id, { clientId: ev.clientId, customerId: null, lines, payments: ev.payments.map((p) => ({ ...p, voucherCode: null })), credit: false, creditOverrideToken: null, expectedTotal: ev.total }, [], this.offlineSale(pack, at, ev.docNo, ev.priced, ev.total, ev.clientId, issue));
+        const sale = await this.sales.createTx(tx, actor, t, s.id, { clientId: ev.clientId, customerId: null, lines, payments: ev.payments.map((p) => ({ ...p, voucherCode: null })), credit: false, creditOverrideToken: null, expectedTotal: ev.total }, [], this.offlineSale(pack, at, ev.docNo, ev.priced, ev.total, ev.clientId, issue));
+        await this.controls.recordVoids(tx, t, actor.userId, s.id, ev.voids ?? [], sale.id, true);
         return 'OK';
       }
       case 'RETURN': {
@@ -179,6 +182,16 @@ export class PosSyncService {
           exchange: ev.exchange ? this.offlineSale(pack, at, ev.exchange.docNo, ev.exchange.priced, ev.exchange.total, ev.exchange.clientId, issue) : undefined,
           onExceeds: (lines) => issue({ kind: 'RETURN_EXCEEDS', entityType: 'RETURN', entityId: ev.clientId, docNo: ev.docNo, detail: { saleNo: sale.docNo, lines } }),
         });
+        return 'OK';
+      }
+      case 'VOID': {
+        const s = await this.session(tx, t, actor, ev.sessionId);
+        await this.controls.recordVoids(tx, t, actor.userId, s.id, ev.voids, null, true);
+        return 'OK';
+      }
+      case 'DRAWER': {
+        if (ev.sessionId) await this.session(tx, t, actor, ev.sessionId);
+        await this.controls.recordDrawer(tx, t, actor.userId, ev.sessionId, ev.drawer);
         return 'OK';
       }
       case 'CASH_MOVE': {

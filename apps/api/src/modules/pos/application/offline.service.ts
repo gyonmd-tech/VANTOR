@@ -167,6 +167,7 @@ export class PosOfflineService {
         method: p.method as ProviderMethod,
       })),
       limits: this.scope.limits(policy),
+      weighed: this.scope.weighed(policy),
       tax: await this.scope.tax(this.prisma, t.companyId),
       products: catalog.map((p) => ({
         id: p.id,
@@ -175,6 +176,7 @@ export class PosOfflineService {
         categoryId: p.categoryId,
         baseUom: p.baseUom,
         isActive: true,
+        soldByWeight: p.soldByWeight,
         factors: Object.fromEntries(
           p.uoms.filter((u) => u.code !== p.baseUom).map((u) => [u.code, u.factor]),
         ),

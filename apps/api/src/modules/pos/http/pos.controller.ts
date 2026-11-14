@@ -17,6 +17,13 @@ import {
   settlementInputSchema,
   settlementQuerySchema,
   storeDepositSchema,
+  controlQuerySchema,
+  displayClaimSchema,
+  displaySnapshotSchema,
+  drawerEventSchema,
+  noReceiptQuoteSchema,
+  noReceiptReturnSchema,
+  voidBatchSchema,
   syncBatchSchema,
   syncIssueQuerySchema,
   syncIssueResolveSchema,
@@ -34,6 +41,8 @@ import { PosReportsService } from '../application/reports.service.js';
 import { PosOfflineService } from '../application/offline.service.js';
 import { PosSyncService } from '../application/sync.service.js';
 import { PosIssuesService } from '../application/issues.service.js';
+import { PosControlsService } from '../application/controls.service.js';
+import { PosDisplayService } from '../application/display.service.js';
 
 const id = { schema: z.uuid('ID tidak valid') };
 type Out<T extends z.ZodType> = z.output<T>;
@@ -53,7 +62,65 @@ export class PosController {
     private readonly returns: PosReturnsService,
     private readonly offline: PosOfflineService,
     private readonly syncer: PosSyncService,
+    private readonly controls: PosControlsService,
+    private readonly display: PosDisplayService,
   ) {}
+
+  // ── M7c: voids, drawer, returns without a receipt, customer display (ADR-029) ──
+  @Post('voids')
+  @HttpCode(204)
+  @RequirePermission(P.posSale.create)
+  voids(@CurrentActor() a: Actor, @Body({ schema: voidBatchSchema }) dto: Out<typeof voidBatchSchema>, @Headers(T) t?: string, @Headers(D) d?: string) {
+    return this.controls.voids(a, t, d, dto.voids);
+  }
+
+  @Post('drawer-events')
+  @HttpCode(204)
+  @RequirePermission(P.posSale.create)
+  drawer(@CurrentActor() a: Actor, @Body({ schema: drawerEventSchema }) dto: Out<typeof drawerEventSchema>, @Headers(T) t?: string, @Headers(D) d?: string) {
+    return this.controls.drawer(a, t, d, dto);
+  }
+
+  @Get('returns/no-receipt/quote')
+  @RequirePermission(P.posSale.create)
+  noReceiptQuote(@CurrentActor() a: Actor, @Query({ schema: noReceiptQuoteSchema }) q: Out<typeof noReceiptQuoteSchema>, @Headers(T) t?: string, @Headers(D) d?: string) {
+    return this.returns.noReceiptQuote(a, t, d, q);
+  }
+
+  @Post('returns/no-receipt')
+  @RequirePermission(P.posSale.create)
+  noReceipt(@CurrentActor() a: Actor, @Body({ schema: noReceiptReturnSchema }) dto: Out<typeof noReceiptReturnSchema>, @Headers(T) t?: string, @Headers(D) d?: string) {
+    return this.returns.createNoReceipt(a, t, d, dto);
+  }
+
+  @Post('display/pair')
+  @HttpCode(200)
+  @RequirePermission(P.posSale.create)
+  displayPair(@CurrentActor() a: Actor, @Headers(T) t?: string, @Headers(D) d?: string) {
+    return this.display.pair(a, t, d);
+  }
+
+  /** The tablet has no account: the one-time code is the credential (POS-R29). */
+  @Post('display/claim')
+  @Public()
+  @HttpCode(200)
+  displayClaim(@Body({ schema: displayClaimSchema }) dto: Out<typeof displayClaimSchema>) {
+    return this.display.claim(dto.code);
+  }
+
+  @Post('display/snapshot')
+  @Public()
+  @HttpCode(200)
+  displaySnapshot(@Body({ schema: displaySnapshotSchema }) dto: Out<typeof displaySnapshotSchema>, @Headers(T) t?: string, @Headers(D) d?: string) {
+    return this.display.push(t, d, dto);
+  }
+
+  @Get('display/current')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  displayCurrent(@Query({ schema: z.object({ since: z.coerce.number().int().min(0).default(0) }) }) q: { since: number }, @Headers('x-display-token') token?: string) {
+    return this.display.current(token, q.since);
+  }
 
   /**
    * M7b (ADR-028): the device token alone authenticates these two — the register may have restarted
@@ -209,7 +276,21 @@ export class StoreController {
     private readonly money: PosMoneyService,
     private readonly reports: PosReportsService,
     private readonly issues: PosIssuesService,
+    private readonly controls: PosControlsService,
   ) {}
+
+  // ── Kontrol kasir (M7c, C12) ──
+  @Get('control')
+  @RequirePermission(P.posReport.view)
+  control(@CurrentActor() a: Actor, @Query({ schema: controlQuerySchema }) q: Out<typeof controlQuerySchema>) {
+    return this.controls.report(a, q);
+  }
+
+  @Get('control/detail')
+  @RequirePermission(P.posReport.view)
+  controlDetail(@CurrentActor() a: Actor, @Query({ schema: z.object({ branchId: z.uuid(), cashierId: z.uuid(), date: z.iso.date() }) }) q: { branchId: string; cashierId: string; date: string }) {
+    return this.controls.detail(a, q);
+  }
 
   // ── Perlu dicek (M7b, POS-R18) ──
   @Get('sync-issues')

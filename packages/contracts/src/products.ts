@@ -57,6 +57,8 @@ export const createProductSchema = z.object({
   brandId: nullableUuid,
   baseUom: uomCodeSchema,
   trackBatch: z.boolean().default(false),
+  /** M7c: sold per KG at the register (scale or weighed barcode). */
+  soldByWeight: z.boolean().default(false),
   /** Optional convenience: barcode of the base unit. */
   barcode: z
     .union([barcodeSchema, z.literal(''), z.null()])
@@ -77,6 +79,7 @@ export const updateProductSchema = z.object({
   // Omitted = unchanged; '' or null = remove the brand.
   brandId: z.union([z.uuid(), z.literal('').transform(() => null), z.null()]).optional(),
   trackBatch: z.boolean().optional(),
+  soldByWeight: z.boolean().optional(),
   isActive: z.boolean().optional(),
   version: z.number().int().min(1),
 });
@@ -127,6 +130,7 @@ export type ProductDto = {
   /** RETAIL price of the base unit, all branches, min qty 1, valid today (null if none). */
   retailPrice: string | null;
   trackBatch: boolean;
+  soldByWeight: boolean;
   isActive: boolean;
   version: number;
   uoms: ProductUomDto[];

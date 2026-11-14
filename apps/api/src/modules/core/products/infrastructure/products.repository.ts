@@ -67,6 +67,7 @@ export class ProductsRepository {
       brandId: r.brandId,
       baseUom: r.baseUom,
       trackBatch: r.trackBatch,
+      soldByWeight: r.soldByWeight,
       isActive: r.isActive,
       version: r.version,
     };
@@ -84,6 +85,7 @@ export class ProductsRepository {
           brandId: p.brandId,
           baseUom: p.baseUom,
           trackBatch: p.trackBatch,
+          soldByWeight: p.soldByWeight,
           isActive: p.isActive,
           createdBy: actorId,
           updatedBy: actorId,
@@ -102,6 +104,7 @@ export class ProductsRepository {
         categoryId: p.categoryId,
         brandId: p.brandId,
         trackBatch: p.trackBatch,
+        soldByWeight: p.soldByWeight,
         isActive: p.isActive,
         version: p.version,
         updatedBy: actorId,
@@ -130,6 +133,7 @@ export function toDto(r: ProductRow, retailPrice: string | null): ProductDto {
     baseUom: r.baseUom,
     retailPrice,
     trackBatch: r.trackBatch,
+    soldByWeight: r.soldByWeight,
     isActive: r.isActive,
     version: r.version,
     uoms: r.uoms.map((u) => ({

@@ -438,12 +438,13 @@ function StoreStrip() {
   const up = Number(s.salesYesterday) > 0 ? Math.round(((Number(s.salesToday) - Number(s.salesYesterday)) / Number(s.salesYesterday)) * 100) : null;
   return (
     <Panel title="Toko" subtitle="Kasir hari ini, sesi laci, dana belum cair" href="/store/sessions" hrefLabel="Sesi kasir">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">
         <MiniStat label="Penjualan hari ini" value={formatRupiahShort(s.salesToday)} hint={up === null ? 'kemarin –' : `${up >= 0 ? '+' : ''}${up}% vs kemarin`} href="/store/reports" />
         <MiniStat label="Transaksi" value={s.transactions} hint={`rata-rata ${formatRupiahShort(s.avgBasket)}`} href="/store/sessions" />
         <MiniStat label="Sesi berjalan" value={s.openSessions} href="/store/sessions" />
         <MiniStat label="Selisih perlu verifikasi" value={s.toVerify} href="/store/sessions" warn={s.toVerify > 0} />
         <MiniStat label="Perlu dicek (offline)" value={s.syncIssues} href="/store/sessions?tab=issues" warn={s.syncIssues > 0} />
+        <MiniStat label="Kasir ditandai" value={s.flaggedCashiers} href="/store/reports?tab=cashiers&flagged=1" warn={s.flaggedCashiers > 0} />
         <MiniStat label="EDC/QRIS belum cair" value={formatRupiahShort(s.unsettled)} href="/store/money" />
         <MiniStat label="Voucher beredar" value={formatRupiahShort(s.vouchersOutstanding)} href="/store/money" />
       </div>

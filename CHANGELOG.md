@@ -4,6 +4,23 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.8.2] — 2026-11-14 — M7c POS perangkat & kontrol
+
+### Ditambahkan
+- **Profil perangkat per terminal** (Toko › Terminal & pembayaran): printer browser, browser senyap (kiosk), ESC/POS lewat USB atau serial, atau simulator; potong kertas & laci saat tunai; layar pelanggan; timbangan; EDC.
+- **Struk thermal ESC/POS**: struk & retur dari satu dokumen (`ReceiptDoc`) dengan QR nomor struk, langsung ke printer USB/serial; gagal cetak → struk tetap tersimpan dan bisa dicetak lewat browser. **Laci** terbuka otomatis saat ada tunai, setiap buka laci tercatat.
+- **Layar pelanggan**: monitor kedua di PC kasir (jalan juga saat offline) atau tablet terpisah yang dipasangkan lewat kode QR — belanjaan, total, hemat, kembalian, "Terima kasih".
+- **Barang timbang**: produk "dijual per timbang", panel Timbang membaca timbangan (atau ketik berat — tercatat manual); **barcode timbang EAN-13** (awalan 2, PLU, berat atau harga; format di Pengaturan) ditolak bila digit kontrol salah.
+- **Scan kamera** (browser yang mendukung) dan bunyi berhasil/gagal untuk setiap scan.
+- **EDC**: tombol Kirim ke EDC saat bayar debit/kartu (simulator: Setujui/Tolak/Waktu habis), nomor referensi terisi otomatis.
+- **Simulator perangkat** di kasir: struk yang tercetak, status laci, berat timbangan, jawaban EDC — untuk demo & latihan tanpa perangkat.
+- **Retur tanpa struk** (Retur › Tanpa struk): harga bersih terendah 30 hari di toko itu (atau harga ritel), selalu PIN Kepala Toko, maks. Rp 200.000 per retur & 3 per kasir per hari, refund tunai/voucher.
+- **Void tercatat**: hapus baris, kurangi qty, batal keranjang — online maupun offline, tidak bisa dihapus.
+- **Kontrol kasir** (Toko › Laporan toko): per kasir per hari — void, batal keranjang, retur tanpa struk, diskon manual, berat manual, selisih laci — dengan tanda otomatis bila lewat ambang, plus rincian. Strip Toko di dashboard menampilkan **Kasir ditandai**.
+- **Pengaturan › Kasir toko**: semua aturan kasir (wewenang diskon, laci, retur, ambang kontrol, format barcode timbang) kini bisa diubah dari layar.
+- `uv run seed-pos --days 14`: riwayat dua minggu per toko lewat sinkron offline, dengan satu kasir yang ditandai; `seed-pos` biasa menambah batal keranjang & retur tanpa struk hari ini.
+- README: panduan perangkat kasir & cetak kiosk (`--kiosk-printing`).
+
 ## [0.8.1] — 2026-11-13 — M7b POS Kasir offline
 
 ### Ditambahkan

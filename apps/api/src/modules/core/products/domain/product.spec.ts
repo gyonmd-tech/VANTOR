@@ -9,6 +9,7 @@ const base = createProduct('p-1', 'c-1', {
   brandId: null,
   baseUom: 'PCS',
   trackBatch: true,
+  soldByWeight: false,
   barcode: null,
   retailPrice: null,
 });
