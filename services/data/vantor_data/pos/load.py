@@ -22,7 +22,7 @@ import os
 import random
 import sys
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 
 from vantor_data.env import load_env
 from vantor_data.pos.plan import StorePlan, plan_day
@@ -296,6 +296,54 @@ class Seeder:
                 },
             )
             stats["returns"] += code_ == 201
+        # M7c: a cart the shopper gave up (voids) and one return without a receipt (POS-R27/R28).
+        if sellable:
+            p = sellable[rng.randrange(len(sellable))]
+            price = next(float(u["price"]) for u in p["uoms"] if u["code"] == p["baseUom"])
+            now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+            line = {
+                "productId": p["productId"],
+                "uomCode": p["baseUom"],
+                "qty": "1",
+                "amount": f"{price:.2f}",
+                "occurredAt": now,
+            }
+            reg.post(
+                "/pos/voids",
+                {
+                    "voids": [
+                        {"clientId": str(uuid.uuid4()), "kind": "LINE", "lines": 1, **line},
+                        {
+                            "clientId": str(uuid.uuid4()),
+                            "kind": "CART",
+                            "productId": None,
+                            "uomCode": None,
+                            "qty": "0",
+                            "amount": f"{price * 1.11:.2f}",
+                            "lines": 2,
+                            "occurredAt": now,
+                        },
+                    ]
+                },
+            )
+            code_, _r = reg.post(
+                "/pos/returns/no-receipt",
+                {
+                    "clientId": str(uuid.uuid4()),
+                    "lines": [
+                        {
+                            "productId": p["productId"],
+                            "uomCode": p["baseUom"],
+                            "qty": "1",
+                            "condition": "GOOD",
+                        }
+                    ],
+                    "refundMethod": "CASH",
+                    "reason": "Struk hilang, barang masih tersegel",
+                    "overrideToken": self.override(reg, "RETURN"),
+                },
+            )
+            stats["returns"] += code_ == 201
         reg.post(
             "/pos/cash-moves",
             {
@@ -388,6 +436,12 @@ def main() -> int:
     p.add_argument("--baskets", type=int, default=40)
     p.add_argument("--seed", type=int, default=None)
     p.add_argument(
+        "--days",
+        type=int,
+        default=0,
+        help="riwayat N hari per toko lewat sinkron offline (M7c: void, timbang, kasir ditandai)",
+    )
+    p.add_argument(
         "--offline",
         action="store_true",
         help="satu sesi per toko seperti register tanpa internet (M7b, kiriman bertanda tangan)",
@@ -403,6 +457,12 @@ def main() -> int:
     catalog_sizes = [60] * len(stores)
     plans = plan_day(len(stores), catalog_sizes, 8, a.baskets, date.today().weekday() >= 5, seed)
     counted: dict[str, int] = {}
+    if a.days:
+        from vantor_data.pos.history import run_history
+
+        for i, store in enumerate(stores):
+            run_history(s, store, rng, a.days, suspicious=i == 0)
+        return 0
     if a.offline:
         from vantor_data.pos.offline import run_offline_store
 
