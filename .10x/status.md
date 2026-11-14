@@ -162,3 +162,4 @@
 - [x] Q1 **C** layar pelanggan: monitor kedua di PC yang sama (standar, jalan offline) + perangkat terpisah (tablet/HP) dipasangkan lewat QR, data lewat server (online saja)
 - [x] Q2 **C** barang timbang: timbangan di meja kasir (serial/USB, atau ketik berat) + barcode timbang EAN-13 awalan 2 (berat/harga tertanam, format diatur di Pengaturan)
 - [x] Q3 **B** kontrol: laporan kontrol per kasir (void, retur tanpa struk, diskon, override, selisih) + void dicatat (juga offline) + tanda otomatis bila melewati batas (Pengaturan) di laporan & dashboard Kepala Toko
+- [x] Q4 **A** satu rilis v0.8.2 (perangkat + kontrol, ± 3 minggu)
