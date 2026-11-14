@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7c dirilis v0.8.2 — berikutnya M8 Data Platform & Dashboard
+**Fase saat ini:** M8 Data Platform, Analitik & Ruang kerja — spec & ADR-030..032 ditulis, menunggu tinjauan pemilik
 **Terakhir diupdate:** 2026-11-14
 
 ## Lingkungan
@@ -174,3 +174,16 @@
 - [x] Tes: integration `m7c.int.ts` (10), E2E simulator (1), pytest history (3); `seed-pos --days 14` di DB dev
 - [x] Review `.10x/reviews/2026-11-14-m7c-review.md`, keputusan `decisions/{sde,dba,security}/m7c-pos-devices.md`, CHANGELOG 0.8.2
 - [x] Merge ke main + tag v0.8.2; CI hijau (run 43567207959)
+
+## M8 Data Platform & Dashboard — Phase 0 Brainstorming (mulai 2026-11-14)
+- Dasar: docs/foundation/10-platform-data-python.md (simulator lewat API, dbt staging/marts, analytics), ROADMAP M8 (± 3 mgg).
+- Temuan: semua `seed-*` hanya membuat transaksi hari ini (kecuali `seed-pos --days` lewat sinkron offline); "hari ini" tersebar di ± 59 file modul API; belum ada schema `analytics`/dbt.
+- [x] Q1 **C** riwayat 12 bulan: jam simulasi di API (hanya pengguna simulator, dev/demo) untuk semua modul + struk kasir lewat sinkron offline (tanggal lampau sudah didukung)
+- [x] Q2 **A** 12 bulan volume penuh (± 270 rb struk, ± 12 rb SO, ± 300 PO, ± 1,5 jt pergerakan stok); simulator tetap punya `--profile small` & skala volume
+- [x] Q3 **B** menu Analitik per topik (Penjualan, Stok, Piutang & kas, Toko & kasir, Pengiriman) sesuai izin; beranda per peran dapat 1–2 kartu tren yang menautkan
+- [x] Q4 **A** forecast menghitung ulang min/max (permintaan × lead time + stok pengaman, ABC/XYZ) → usulan lewat API, disetujui Manajer Purchasing; alur PR tidak berubah
+- [x] Q5 **A** satu rilis v0.9.0 (± 4–5 mgg)
+- [x] Q6 **A** masuk M8: halaman pilih ruang kerja (hanya pengguna dengan ≥ 2 ruang kerja, pilihan diingat, pindah lewat kepala sidebar) + strip ringkasan seragam di halaman daftar utama; direktori karyawan → parking lot; estimasi M8 ± 5–6 mgg
+- [x] Desain bagian 1 (jam simulasi & simulator) disetujui; bagian 2 (dbt, Analitik 5 halaman) + visual canvas 15–19; ruang kerja + strip ringkasan visual canvas 20–23 (kartu 1:1 bold, HP 2 kolom) + alur auth disetujui
+- [x] Desain bagian 3 (forecast, usulan min/max, ruang kerja, tes, rilis) disetujui → spec `.10x/specs/2026-11-14-m8-data-platform-design.md`, ADR-030/031/032, rencana 10 tugas (`decisions/engineering-manager/m8-data-platform.md`), branch `feat/m8-data-platform`
+- [ ] Tinjauan spec oleh pemilik → implementasi

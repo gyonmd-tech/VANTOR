@@ -1,3 +1,11 @@
+# Handoff → pemilik (tinjau spec M8) / SDE (M8 Data Platform, Analitik & Ruang kerja)
+
+Spec: `.10x/specs/2026-11-14-m8-data-platform-design.md` · ADR-030 (jam simulasi & simulator), ADR-031 (dbt, modul analitik, forecast → usulan min/max), ADR-032 (ruang kerja) · rencana 10 tugas `decisions/engineering-manager/m8-data-platform.md` · branch `feat/m8-data-platform`. Visual: canvas *Vantor Design System* artboard 15–23.
+
+Titik sambung: `jakartaToday()` ada di `core/pricing/domain/price.ts` dan `inventory/domain/stock.ts` (dua salinan) → satu `Clock`; tutup periode ADR-018; sinkron offline `/pos/sync` (ADR-028) untuk struk lampau; min/max M2 (`/inventory/reorder`, `reorder.importer.ts`); seed Python `services/data/vantor_data/*` (pola `Client`, `Register`, `history.py`).
+
+---
+
 # Handoff → pemilik (M7c siap rilis v0.8.2) / SDE berikutnya (M8 Data Platform)
 
 Status: M7c selesai di `feat/m7c-pos-devices` — review `.10x/reviews/2026-11-14-m7c-review.md`, keputusan `decisions/{sde,dba,security}/m7c-pos-devices.md`, CHANGELOG 0.8.2. Menunggu persetujuan merge + tag v0.8.2 + push.
