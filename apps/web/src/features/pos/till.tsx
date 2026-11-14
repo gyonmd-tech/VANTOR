@@ -92,6 +92,12 @@ export const Icons = {
   ),
   power: ico(<path d="M12 3v9M6.2 6.2a8 8 0 1 0 11.6 0" />),
   exit: ico(<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3" />),
+  display: ico(
+    <>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </>,
+  ),
   lock: ico(
     <>
       <rect x="5" y="11" width="14" height="10" rx="2" />
@@ -101,7 +107,7 @@ export const Icons = {
 };
 
 // ── Scan bar & feedback ──
-export function ScanBar({ inputRef, value, onChange, onSubmit, onSearch, disabled, placeholder }: { inputRef: RefObject<HTMLInputElement | null>; value: string; onChange: (v: string) => void; onSubmit: () => void; onSearch: () => void; disabled?: boolean; placeholder: string }) {
+export function ScanBar({ inputRef, value, onChange, onSubmit, onSearch, onCamera, disabled, placeholder }: { inputRef: RefObject<HTMLInputElement | null>; value: string; onChange: (v: string) => void; onSubmit: () => void; onSearch: () => void; onCamera?: () => void; disabled?: boolean; placeholder: string }) {
   const id = useId();
   return (
     <form
@@ -119,6 +125,14 @@ export function ScanBar({ inputRef, value, onChange, onSubmit, onSearch, disable
         <input ref={inputRef} id={id} aria-label="Scan barcode" autoFocus autoComplete="off" disabled={disabled} placeholder={placeholder} style={{ outline: 'none' }} className="min-w-0 flex-1 bg-transparent text-lg" value={value} onChange={(e) => onChange(e.target.value)} />
         <Key>3*kode</Key>
       </label>
+      {onCamera ? (
+        <button type="button" aria-label="Scan dengan kamera" title="Scan dengan kamera" onClick={onCamera} className="inline-flex h-[60px] w-[60px] items-center justify-center rounded-2xl border border-border bg-surface hover:border-foreground">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <circle cx="12" cy="13" r="3.5" />
+          </svg>
+        </button>
+      ) : null}
       <button type="button" onClick={onSearch} className="inline-flex h-[60px] items-center gap-2.5 rounded-2xl border border-border bg-surface px-5 text-[15px] font-medium hover:border-foreground">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
@@ -442,9 +456,12 @@ const NEEDS_REF: PaymentMethod[] = ['QRIS', 'DEBIT', 'CREDIT_CARD', 'EWALLET', '
  * payments. `allowShort` (bon) lets the rest stay unpaid; `extra` renders what a method needs more
  * (voucher check, bon & credit PIN) in the online register.
  */
-export function PayPanel({ total, options, busy, error, allowShort, extra, onSubmit, onBack }: { total: string; options: PayMethodOption[]; busy: boolean; error: string | null; allowShort: boolean; extra?: (a: { due: number; line: { method: PaymentMethod; voucherCode: string }; setVoucher: (code: string, amount?: number) => void }) => ReactNode; onSubmit: (payments: PayLineOut[]) => void; onBack: () => void }) {
+export type EdcAnswer = { status: 'APPROVED'; reference: string; card: string } | { status: 'DECLINED' | 'TIMEOUT'; message: string };
+export function PayPanel({ total, options, busy, error, allowShort, extra, onSubmit, onBack, edc }: { total: string; options: PayMethodOption[]; busy: boolean; error: string | null; allowShort: boolean; edc?: (method: PaymentMethod, amount: string) => Promise<EdcAnswer>; extra?: (a: { due: number; line: { method: PaymentMethod; voucherCode: string }; setVoucher: (code: string, amount?: number) => void }) => ReactNode; onSubmit: (payments: PayLineOut[]) => void; onBack: () => void }) {
   const t = Number(total);
   const [done, setDone] = useState<Line[]>([]);
+  const [edcBusy, setEdcBusy] = useState(false);
+  const [edcMsg, setEdcMsg] = useState<string | null>(null);
   const [cur, setCur] = useState<Line>({ method: 'CASH', providerId: null, reference: '', amount: '', voucherCode: '' });
   const paidBefore = done.reduce((s, l) => s + Number(l.amount || 0), 0);
   const nonCashBefore = done.filter((l) => l.method !== 'CASH').reduce((s, l) => s + Number(l.amount || 0), 0);
@@ -497,11 +514,31 @@ export function PayPanel({ total, options, busy, error, allowShort, extra, onSub
         ))}
       </div>
       {NEEDS_REF.includes(cur.method) ? (
-        <label className="flex flex-col gap-0.5 rounded-2xl border border-border px-4 py-2">
-          <span className="text-xs text-muted">No. referensi {sel?.sub ?? ''} (dari mesin/aplikasi)</span>
-          <input aria-label="No. referensi" autoComplete="off" className="bg-transparent text-lg outline-none" value={cur.reference} onChange={(e) => setCur({ ...cur, reference: e.target.value })} />
-        </label>
+        <div className="flex gap-2">
+          <label className="flex flex-1 flex-col gap-0.5 rounded-2xl border border-border px-4 py-2">
+            <span className="text-xs text-muted">No. referensi {sel?.sub ?? ''} (dari mesin/aplikasi)</span>
+            <input aria-label="No. referensi" autoComplete="off" className="bg-transparent text-lg outline-none" value={cur.reference} onChange={(e) => setCur({ ...cur, reference: e.target.value })} />
+          </label>
+          {edc && (cur.method === 'DEBIT' || cur.method === 'CREDIT_CARD') ? (
+            <button
+              type="button"
+              disabled={edcBusy || !(curAmount > 0)}
+              onClick={async () => {
+                setEdcBusy(true);
+                setEdcMsg(null);
+                const r = await edc(cur.method, String(curAmount));
+                setEdcBusy(false);
+                if (r.status === 'APPROVED') setCur((c) => ({ ...c, reference: `${r.reference} ·${r.card}` }));
+                else setEdcMsg(r.message);
+              }}
+              className="w-36 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40"
+            >
+              {edcBusy ? 'Menunggu kartu…' : 'Kirim ke EDC'}
+            </button>
+          ) : null}
+        </div>
       ) : null}
+      {edcMsg ? <Alert>EDC: {edcMsg}</Alert> : null}
       {extra?.({ due, line: cur, setVoucher: (code, amount) => setCur({ ...cur, voucherCode: code, ...(amount !== undefined ? { amount: String(amount) } : {}) }) })}
       <div className="grid grid-cols-[3fr_1fr] gap-2">
         <Numpad keyClass="h-12" value={cur.amount.replace(/\.\d+$/, '')} onChange={(v) => setCur({ ...cur, amount: v })} />
