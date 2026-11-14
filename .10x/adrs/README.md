@@ -50,3 +50,4 @@ ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename l
 | [026](026-pos-payments-clearing-and-session-journal.md) | Pembayaran kasir lewat akun perantara & jurnal ringkas per sesi laci | Accepted |
 | [027](027-pos-device-driver-layer.md) | Lapisan driver perangkat kasir dengan simulator | Accepted |
 | [028](028-pos-offline-pack-number-ranges-sync.md) | Paket offline, jatah nomor, dan sinkron register POS | Accepted |
+| [029](029-pos-devices-receiptdoc-display-controls.md) | Perangkat kasir — profil, ReceiptDoc/ESC-POS, layar pelanggan, barcode timbang, void & kontrol | Accepted |

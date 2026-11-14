@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7c POS perangkat & kontrol — Phase 0 brainstorming (branch `feat/m7c-pos-devices`)
+**Fase saat ini:** M7c POS perangkat & kontrol — spec & ADR-029 ditulis, menunggu persetujuan pemilik
 **Terakhir diupdate:** 2026-11-13
 
 ## Lingkungan
@@ -163,3 +163,5 @@
 - [x] Q2 **C** barang timbang: timbangan di meja kasir (serial/USB, atau ketik berat) + barcode timbang EAN-13 awalan 2 (berat/harga tertanam, format diatur di Pengaturan)
 - [x] Q3 **B** kontrol: laporan kontrol per kasir (void, retur tanpa struk, diskon, override, selisih) + void dicatat (juga offline) + tanda otomatis bila melewati batas (Pengaturan) di laporan & dashboard Kepala Toko
 - [x] Q4 **A** satu rilis v0.8.2 (perangkat + kontrol, ± 3 minggu)
+- [x] Desain 3 bagian disetujui → spec `.10x/specs/2026-11-14-m7c-pos-devices-design.md`, ADR-029, rencana 8 tugas
+- [ ] Persetujuan pemilik → implementasi

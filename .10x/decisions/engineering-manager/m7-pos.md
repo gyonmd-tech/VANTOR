@@ -29,3 +29,13 @@ ReceiptDoc → ESC/POS, WebUSB/WebSerial printer & laci, cetak kiosk, layar pela
 7. Back-office: tab Perlu dicek, info terminal, strip dashboard
 8. Integration + E2E offline + `seed-pos --offline`
 9. Docs, review, rilis v0.8.1
+
+### M7c rinci (2026-11-14, spec `specs/2026-11-14-m7c-pos-devices-design.md`, ADR-029)
+1. Schema & kontrak: voids, display_pairings, drawer_events, returns tanpa struk, weight_source, sold_by_weight, pengaturan noReceipt/weighedBarcode/control, device_profile
+2. `pos-core`: ReceiptDoc, ESC/POS, barcode timbang, parser timbangan, ambang kontrol + unit
+3. API: retur tanpa struk, void (online & sync), laporan kontrol & tanda, pemasangan layar + SSE, drawer events, profil perangkat
+4. Web: lapisan perangkat (printer browser/kiosk/ESC-POS USB/serial/simulator, laci), cetak dari ReceiptDoc
+5. Web: layar pelanggan (monitor + terpasang), kamera, timbangan & barcode timbang, EDC + simulator
+6. Web: retur tanpa struk, void, laporan Kontrol kasir, strip dashboard, form profil perangkat & pengaturan
+7. `seed-pos --days 14` + integration + E2E simulator
+8. Docs, review, rilis v0.8.2
