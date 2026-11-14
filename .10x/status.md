@@ -187,3 +187,5 @@
 - [x] Desain bagian 1 (jam simulasi & simulator) disetujui; bagian 2 (dbt, Analitik 5 halaman) + visual canvas 15–19; ruang kerja + strip ringkasan visual canvas 20–23 (kartu 1:1 bold, HP 2 kolom) + alur auth disetujui
 - [x] Desain bagian 3 (forecast, usulan min/max, ruang kerja, tes, rilis) disetujui → spec `.10x/specs/2026-11-14-m8-data-platform-design.md`, ADR-030/031/032, rencana 10 tugas (`decisions/engineering-manager/m8-data-platform.md`), branch `feat/m8-data-platform`
 - [ ] Tinjauan spec oleh pemilik → implementasi
+- [x] Tugas 1 jam simulasi (de3c70e); DB demo `vantor_demo` + api-demo :4100; setup simulator + aktor kasir (4d0f921, uji 3 hari: 245 struk, 0 Perlu dicek)
+- [ ] Lanjut: aktor purchasing (`sim/purchasing.py` ditulis, belum dipasang di `sim/actors.py` & belum diuji), lalu grosir/distribusi (pakai ulang `distribution/load.Seeder.run_trip`), keuangan & tutup periode
