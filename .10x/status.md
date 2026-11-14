@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7c POS perangkat & kontrol — selesai di `feat/m7c-pos-devices`, menunggu persetujuan merge + tag v0.8.2 + push
+**Fase saat ini:** M7c dirilis v0.8.2 — berikutnya M8 Data Platform & Dashboard
 **Terakhir diupdate:** 2026-11-14
 
 ## Lingkungan
@@ -173,4 +173,4 @@
 - [x] Retur tanpa struk, Kontrol kasir + rincian, "Kasir ditandai" di dashboard, Pengaturan › Kasir toko
 - [x] Tes: integration `m7c.int.ts` (10), E2E simulator (1), pytest history (3); `seed-pos --days 14` di DB dev
 - [x] Review `.10x/reviews/2026-11-14-m7c-review.md`, keputusan `decisions/{sde,dba,security}/m7c-pos-devices.md`, CHANGELOG 0.8.2
-- [ ] Merge ke main + tag v0.8.2 + push (menunggu pemilik)
+- [x] Merge ke main + tag v0.8.2; CI hijau (run 43567207959)
