@@ -1,7 +1,7 @@
 'use client';
 
 import { PAYMENT_METHODS, PETTY_CATEGORIES, type DenominationCount, type OfflinePackDto, type OverrideKind, type PaymentMethod, type PettyCategory, type PosCatalogItem, type ProviderMethod, type SaleDto, type SyncEvent } from '@vantor/contracts';
-import { discountAuthority, priceLines, receiptFigures, receiptTotals, lineAmount, settlePayments, type PricedLine } from '@vantor/pos-core';
+import { discountAuthority, priceLines, receiptFigures, saleReceipt, receiptTotals, lineAmount, settlePayments, type PricedLine } from '@vantor/pos-core';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { VantorSymbol } from '@/components/brand';
 import { Alert, Button, Field, Input } from '@/components/ui';
@@ -9,7 +9,8 @@ import { Modal, Notice } from '@/components/kit';
 import type { PosDevice } from '@/features/pos/api';
 import { DenominationCounter, countTotal } from '@/features/pos/count';
 import { SearchDialog, compress } from '@/features/pos/dialogs';
-import { Receipt } from '@/features/pos/receipt';
+import { PrintArea, touchesCash, usePosDevices } from '@/features/pos/devices/use-devices';
+import { SimulatorPanel } from '@/features/pos/devices/simulator-panel';
 import { CartFooter, CartTable, Icons, LastSale, PanelTabs, PayPanel, QtyPad, QuickGrid, ScanBar, ScanToast, TillActions, TillHeader, TotalsCard, type CartRow, type PanelTab, type PayMethodOption, type Toast } from '@/features/pos/till';
 import { approve, enqueue, expectedCash, hoursLeft, jakartaToday, numbersLeft, refreshPack, signIn, signOut, start, takeNumber, updateState, useOffline, type LocalSession, type Snapshot } from '@/features/pos/offline/engine';
 import { formatQty, formatRupiah } from '@/lib/format';
@@ -326,9 +327,24 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
     setTab('quick');
   };
   const requestApproval = (kind: OverrideKind, value: string, clientId: string) => new Promise<Awaited<ReturnType<typeof approve>> | null>((resolve) => setAsk({ kind, value, clientId, resolve }));
-  const print = (sale: SaleDto) => {
+  // Devices (ADR-029); a drawer opening offline goes into the signed queue like any event (POS-R24).
+  const devices = usePosDevices(pack.terminal.deviceProfile, (reason, ref) => void enqueue({ type: 'DRAWER', clientId: uuid(), sessionId: s.id, drawer: { reason, ref, occurredAt: new Date().toISOString() } }, `Laci dibuka (${reason})`).catch(() => undefined));
+  const print = async (sale: SaleDto, reprint = false) => {
     setLast(sale);
-    setTimeout(() => window.print(), 80);
+    const doc = saleReceipt(sale);
+    const error = await devices.print(doc, { drawer: !reprint && touchesCash(sale) ? 'SALE' : null, ref: sale.docNo });
+    if (error)
+      setToast({
+        tone: 'error',
+        text: (
+          <>
+            Printer: {error}.{' '}
+            <button type="button" className="font-medium underline" onClick={() => devices.browserPrint(doc)}>
+              Cetak lewat browser
+            </button>
+          </>
+        ),
+      });
   };
   const onScan = () => {
     const raw = scan.trim();
@@ -392,7 +408,7 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
     await updateState((st) => ({ ...st, sales: [sale, ...st.sales], session: st.session ? { ...st.session, cashNet: st.session.cashNet + Number(result.cashNet), sales: st.session.sales + 1, salesTotal: st.session.salesTotal + Number(figures.total) } : st.session }));
     cancel();
     setToast({ tone: 'ok', text: `${no} · ${formatRupiah(figures.total)}${Number(result.change) > 0 ? ` · kembali ${formatRupiah(result.change)}` : ''} · tersimpan offline` });
-    print(sale);
+    void print(sale);
     focusScan();
   };
 
@@ -495,7 +511,7 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
                 onPay={() => setTab('pay')}
               />
             ) : null}
-            {last ? <LastSale docNo={last.docNo} total={last.total} change={last.changeAmount} onReprint={() => window.print()} /> : null}
+            {last ? <LastSale docNo={last.docNo} total={last.total} change={last.changeAmount} onReprint={() => void print(last, true)} /> : null}
           </aside>
         </div>
       </main>
@@ -539,15 +555,13 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
         onDone={(m) => {
           setDialog(null);
           setToast({ tone: 'ok', text: m });
+          void devices.openDrawer('CASH_MOVE', null);
         }}
       />
       <CloseDialog open={dialog === 'close'} session={s} pack={pack} onClose={() => setDialog(null)} />
       <ApproveDialog ask={ask} pack={pack} onDone={() => setAsk(null)} />
-      {last ? (
-        <div className="hidden print:block">
-          <Receipt sale={last} />
-        </div>
-      ) : null}
+      <PrintArea devices={devices} />
+      <SimulatorPanel profile={pack.terminal.deviceProfile} />
     </>
   );
 }

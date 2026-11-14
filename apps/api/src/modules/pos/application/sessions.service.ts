@@ -68,6 +68,7 @@ export class SessionsService {
       providers: providers.map((p) => ({ id: p.id, code: p.code, name: p.name, method: p.method as ProviderMethod })),
       limits: this.scope.limits(policy),
       tax: await this.scope.tax(this.prisma, actor.companyId),
+      weighed: this.scope.weighed(policy),
     };
   }
 

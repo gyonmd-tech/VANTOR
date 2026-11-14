@@ -1,6 +1,6 @@
 'use client';
 
-import { PAYMENT_METHODS, type DenominationCount, type OverrideKind, type PaymentMethod, type PosCatalogItem, type PosContextDto, type PosQuickItemsDto, type PosReturnDto, type PosSessionDto, type SaleDto, type SalePayment, type SalePreviewDto, type VoucherDto, type ZReportDto } from '@vantor/contracts';
+import { PAYMENT_METHODS, PRINTER_KINDS, type DenominationCount, type OverrideKind, type PaymentMethod, type PosCatalogItem, type PosContextDto, type PosQuickItemsDto, type PosReturnDto, type PosSessionDto, type SaleDto, type SalePayment, type SalePreviewDto, type VoucherDto, type ZReportDto } from '@vantor/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -11,7 +11,9 @@ import { posApi, posKeys, setDevice, useCatalog, useDevice, usePosContext, type 
 import { DenominationCounter, countTotal } from '@/features/pos/count';
 import { CashDialog, CustomerDialog, PinDialog, ReturnDialog, SearchDialog } from '@/features/pos/dialogs';
 import { CartFooter, CartTable, Icons, Key, LastSale, PanelTabs, PayPanel, QtyPad, QuickGrid, ScanBar, ScanToast, TillActions, TillHeader, TotalsCard, type CartRow, type PanelTab, type PayLineOut, type PayMethodOption, type Toast } from '@/features/pos/till';
-import { Receipt } from '@/features/pos/receipt';
+import { PrintArea, touchesCash, usePosDevices } from '@/features/pos/devices/use-devices';
+import { SimulatorPanel } from '@/features/pos/devices/simulator-panel';
+import { returnReceipt, saleReceipt } from '@vantor/pos-core';
 import { signOut, start, useOffline, wipe } from '@/features/pos/offline/engine';
 import { registerPosWorker } from '@/features/pos/offline/sw';
 import { OfflineRegister, SyncStatus } from './offline-register';
@@ -374,9 +376,26 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const print = (r: { sale?: SaleDto; ret?: PosReturnDto }) => {
+  // Devices of this terminal (ADR-029): printer & drawer; every drawer opening is recorded (POS-R24).
+  const devices = usePosDevices(ctx.terminal.deviceProfile, (reason, ref) => void posApi(device, '/pos/drawer-events', { method: 'POST', body: { reason, ref, occurredAt: new Date().toISOString() } }).catch(() => undefined));
+  const print = async (r: { sale?: SaleDto; ret?: PosReturnDto }, reprint = false) => {
     setLast(r);
-    setTimeout(() => window.print(), 80);
+    const doc = r.ret ? returnReceipt(r.ret) : saleReceipt(r.sale!);
+    const cash = !reprint && (r.sale ? touchesCash(r.sale) : r.ret?.refundMethod === 'CASH' || r.ret?.refundMethod === 'EXCHANGE');
+    // POS-R23: the receipt is stored already; a printer problem only changes how it is printed.
+    const error = await devices.print(doc, { drawer: cash ? (r.ret ? 'RETURN' : 'SALE') : null, ref: (r.sale ?? r.ret)!.docNo });
+    if (error)
+      setToast({
+        tone: 'error',
+        text: (
+          <>
+            Printer: {error}.{' '}
+            <button type="button" className="font-medium underline" onClick={() => devices.browserPrint(doc)}>
+              Cetak lewat browser
+            </button>
+          </>
+        ),
+      });
   };
   const pay = async (payments: PayLineOut[]) => {
     if (!preview) return;
@@ -389,7 +408,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
       });
       cancel();
       setToast({ tone: 'ok', text: `${sale.docNo} · ${formatRupiah(sale.total)}${Number(sale.changeAmount) > 0 ? ` · kembali ${formatRupiah(sale.changeAmount)}` : ''}` });
-      print({ sale });
+      void print({ sale });
       void qc.invalidateQueries({ queryKey: posKeys.of('context', { t: device.terminalId }) });
       focusScan();
     } catch (x) {
@@ -441,6 +460,14 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
             { label: 'Keluar', icon: Icons.exit, onClick: () => router.push('/dashboard'), iconOnly: true },
           ]}
         />
+        {!devices.paired ? (
+          <Notice tone="danger">
+            Printer {PRINTER_KINDS[ctx.terminal.deviceProfile.printer.kind]} belum dihubungkan di PC ini.{' '}
+            <button type="button" className="font-medium underline" onClick={() => void devices.connect().then((n) => setToast({ tone: 'ok', text: `${n} terhubung` }), (x: unknown) => setToast({ tone: 'error', text: x instanceof Error ? x.message : 'Gagal menghubungkan' }))}>
+              Hubungkan printer
+            </button>
+          </Notice>
+        ) : null}
         {drawerHigh ? <Notice tone="danger">Uang di laci sudah {formatRupiah(s.expectedCash)} — minta Kepala Toko mengambil ke brankas (Uang laci › Ambil ke brankas).</Notice> : null}
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(400px,520px)]">
           <section aria-label="Keranjang" className="flex min-h-0 min-w-0 flex-col rounded-[20px] bg-surface">
@@ -559,7 +586,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
                 onPay={() => setTab('pay')}
               />
             ) : null}
-            {lastSale ? <LastSale docNo={lastSale.docNo} total={lastSale.total} change={lastSale.changeAmount} onReprint={() => window.print()} /> : null}
+            {lastSale ? <LastSale docNo={lastSale.docNo} total={lastSale.total} change={lastSale.changeAmount} onReprint={() => void print(last!, true)} /> : null}
           </aside>
         </div>
       </main>
@@ -614,7 +641,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
           setDialog(null);
           if (r.exchangeSale) cancel();
           setToast({ tone: 'ok', text: `Retur ${r.docNo} · ${formatRupiah(r.total)}${r.voucher ? ` · voucher ${r.voucher.code}` : ''}` });
-          print({ ret: r });
+          void print({ ret: r });
           void qc.invalidateQueries({ queryKey: posKeys.of('context', { t: device.terminalId }) });
         }}
       />
@@ -626,6 +653,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
         onDone={(m) => {
           setDialog(null);
           setToast({ tone: 'ok', text: m });
+          void devices.openDrawer('CASH_MOVE', null);
           void qc.invalidateQueries({ queryKey: posKeys.of('context', { t: device.terminalId }) });
         }}
       />
@@ -641,11 +669,8 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
           cb?.(g.token);
         }}
       />
-      {last ? (
-        <div className="hidden print:block">
-          <Receipt sale={last.sale} ret={last.ret} />
-        </div>
-      ) : null}
+      <PrintArea devices={devices} />
+      <SimulatorPanel profile={ctx.terminal.deviceProfile} />
     </>
   );
 }

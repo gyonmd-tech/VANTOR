@@ -1,6 +1,6 @@
 'use client';
 
-import { P, PROVIDER_METHODS, PAYMENT_METHODS, type ProviderDto, type ProviderMethod, type TerminalDto } from '@vantor/contracts';
+import { DEFAULT_DEVICE_PROFILE, DISPLAY_KINDS, EDC_KINDS, P, PAYMENT_METHODS, PRINTER_KINDS, PROVIDER_METHODS, SCALE_KINDS, type DeviceProfile, type DisplayKind, type EdcKind, type PrinterKind, type ProviderDto, type ProviderMethod, type ScaleKind, type TerminalDto } from '@vantor/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Alert, Badge, Button, Field, Input } from '@/components/ui';
@@ -144,12 +144,12 @@ function TerminalForm({ value, onClose, onSaved }: { value: TerminalDto | 'new' 
   const uid = useId();
   const stores = useStores();
   const t = value && value !== 'new' ? value : null;
-  const [form, setForm] = useState({ code: '', name: '', warehouseId: '', receiptWidth: 80, isActive: true });
+  const [form, setForm] = useState<{ code: string; name: string; warehouseId: string; receiptWidth: number; isActive: boolean; deviceProfile: DeviceProfile }>({ code: '', name: '', warehouseId: '', receiptWidth: 80, isActive: true, deviceProfile: DEFAULT_DEVICE_PROFILE });
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const key = value === 'new' ? 'new' : (t?.id ?? null);
   if (key !== loadedFor) {
     setLoadedFor(key);
-    setForm(t ? { code: t.code, name: t.name, warehouseId: t.warehouse.id, receiptWidth: t.receiptWidth, isActive: t.isActive } : { code: '', name: '', warehouseId: '', receiptWidth: 80, isActive: true });
+    setForm(t ? { code: t.code, name: t.name, warehouseId: t.warehouse.id, receiptWidth: t.receiptWidth, isActive: t.isActive, deviceProfile: t.deviceProfile } : { code: '', name: '', warehouseId: '', receiptWidth: 80, isActive: true, deviceProfile: DEFAULT_DEVICE_PROFILE });
   }
   const [e, setE] = useState<string | null>(null);
   const whs = (stores.data ?? []).flatMap((s) => s.warehouses.map((w) => ({ ...w, store: s.code })));
@@ -191,6 +191,18 @@ function TerminalForm({ value, onClose, onSaved }: { value: TerminalDto | 'new' 
             <option value={80}>80 mm</option>
           </select>
         </Field>
+        <fieldset className="space-y-2 rounded-card bg-surface-2 p-3">
+          <legend className="px-1 text-sm font-medium">Perangkat</legend>
+          <DeviceSelect id={`${uid}-pr`} label="Printer struk" options={PRINTER_KINDS} value={form.deviceProfile.printer.kind} onChange={(v) => setForm({ ...form, deviceProfile: { ...form.deviceProfile, printer: { ...form.deviceProfile.printer, kind: v as PrinterKind } } })} />
+          <div className="flex flex-wrap gap-4">
+            <Checkbox id={`${uid}-cut`} label="Potong kertas otomatis" checked={form.deviceProfile.printer.cut} onChange={(x) => setForm({ ...form, deviceProfile: { ...form.deviceProfile, printer: { ...form.deviceProfile.printer, cut: x.target.checked } } })} />
+            <Checkbox id={`${uid}-dr`} label="Buka laci saat bayar tunai" checked={form.deviceProfile.printer.drawerOnCash} onChange={(x) => setForm({ ...form, deviceProfile: { ...form.deviceProfile, printer: { ...form.deviceProfile.printer, drawerOnCash: x.target.checked } } })} />
+          </div>
+          <DeviceSelect id={`${uid}-dp`} label="Layar pelanggan" options={DISPLAY_KINDS} value={form.deviceProfile.display.kind} onChange={(v) => setForm({ ...form, deviceProfile: { ...form.deviceProfile, display: { kind: v as DisplayKind } } })} />
+          <DeviceSelect id={`${uid}-sc`} label="Timbangan" options={SCALE_KINDS} value={form.deviceProfile.scale.kind} onChange={(v) => setForm({ ...form, deviceProfile: { ...form.deviceProfile, scale: { ...form.deviceProfile.scale, kind: v as ScaleKind } } })} />
+          <DeviceSelect id={`${uid}-edc`} label="Mesin EDC" options={EDC_KINDS} value={form.deviceProfile.edc.kind} onChange={(v) => setForm({ ...form, deviceProfile: { ...form.deviceProfile, edc: { kind: v as EdcKind } } })} />
+          <p className="text-xs text-muted">Printer & timbangan USB/serial dihubungkan sekali di PC kasir (tombol di layar kasir; Chrome/Edge). Mode kiosk: jalankan Chrome dengan <code>--kiosk-printing</code>.</p>
+        </fieldset>
         <Checkbox id={`${uid}-a`} label="Aktif" checked={form.isActive} onChange={(x) => setForm({ ...form, isActive: x.target.checked })} />
         <Button type="submit" className="w-full">
           Simpan
@@ -262,5 +274,19 @@ function ProviderForm({ value, onClose, onSaved }: { value: ProviderDto | 'new' 
         </Button>
       </form>
     </Modal>
+  );
+}
+
+function DeviceSelect({ id, label, options, value, onChange }: { id: string; label: string; options: Record<string, string>; value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <select id={id} className="h-10 w-full rounded-field border border-border bg-surface px-2 text-sm" value={value} onChange={(x) => onChange(x.target.value)}>
+        {Object.entries(options).map(([k, v]) => (
+          <option key={k} value={k}>
+            {v}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }

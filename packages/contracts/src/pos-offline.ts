@@ -70,6 +70,7 @@ export type OfflinePackDto = {
   providers: { id: string; code: string; name: string; method: ProviderMethod }[];
   limits: { maxDiscountCashier: number; maxDiscountHead: number; cashDropAt: number; returnPinFrom: number; returnDays: number; drawerVarianceMax: number };
   tax: { vatRate: string; pricesIncludeVat: boolean };
+  weighed: { prefix: string; pluLength: number; value: 'WEIGHT' | 'PRICE'; decimals: number };
   products: PackProduct[];
   snapshot: PackSnapshot;
   users: PackUser[];

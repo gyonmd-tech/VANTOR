@@ -195,6 +195,8 @@ export type PosContextDto = {
   providers: { id: string; code: string; name: string; method: ProviderMethod }[];
   limits: { maxDiscountCashier: number; maxDiscountHead: number; cashDropAt: number; returnPinFrom: number; returnDays: number; drawerVarianceMax: number };
   tax: { vatRate: string; pricesIncludeVat: boolean };
+  /** M7c: weighed-item barcode format (Pengaturan › Kasir). */
+  weighed: { prefix: string; pluLength: number; value: 'WEIGHT' | 'PRICE'; decimals: number };
 };
 
 // ── Quick items: the store's best sellers for one-tap selling (register redesign) ──
