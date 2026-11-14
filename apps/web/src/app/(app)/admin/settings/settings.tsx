@@ -20,15 +20,17 @@ export function Settings() {
   const tax = settingOf(data, 'tax');
   const sales = settingOf(data, 'sales');
   const distribution = settingOf(data, 'distribution');
+  const pos = settingOf(data, 'pos');
   return (
     <>
-      <PageHeader title="Pengaturan" description="Profil perusahaan dan pajak. Setiap perubahan tercatat di audit log." />
+      <PageHeader title="Pengaturan" description="Profil perusahaan, pajak, penjualan, distribusi, dan kasir toko. Setiap perubahan tercatat di audit log." />
       {error ? <Alert>{error.message}</Alert> : null}
       {isLoading ? <p className="text-sm text-muted">Memuat…</p> : null}
       {profile ? <ProfileForm key={`profile-${profile.version}`} setting={profile} readOnly={!canManage} /> : null}
       {tax ? <TaxForm key={`tax-${tax.version}`} setting={tax} readOnly={!canManage} /> : null}
       {sales ? <SalesForm key={`sales-${sales.version}`} setting={sales} readOnly={!canManage} /> : null}
       {distribution ? <DistributionForm key={`dist-${distribution.version}`} setting={distribution} readOnly={!canManage} /> : null}
+      {pos ? <PosForm key={`pos-${pos.version}`} setting={pos} readOnly={!canManage} /> : null}
     </>
   );
 }
@@ -217,6 +219,80 @@ function SalesForm({ setting, readOnly }: { setting: SettingDto<'sales'>; readOn
           <Field label="Tunggakan perlu approval (> hari)" htmlFor={`${uid}-o`} error={errs.overdueDays?.message}>
             <Input id={`${uid}-o`} type="number" min={0} className="tabular text-right" {...form.register('overdueDays')} />
           </Field>
+        </fieldset>
+        <Footer setting={setting} readOnly={readOnly} submitting={form.formState.isSubmitting} saved={saved} />
+      </form>
+    </Card>
+  );
+}
+
+type PosIn = z.input<(typeof SETTINGS_SCHEMAS)['pos']>;
+type PosOut = z.output<(typeof SETTINGS_SCHEMAS)['pos']>;
+type PosNum = Exclude<keyof PosIn, 'weighedPrefix' | 'weighedValue'>;
+const POS_GROUPS: { title: string; note: string; fields: [PosNum, string][] }[] = [
+  { title: 'Wewenang & laci', note: 'Batas diskon kasir/Kepala Toko, selisih laci, dan kapan uang laci perlu diambil.', fields: [['maxDiscountCashier', 'Diskon kasir maks. (%)'], ['maxDiscountHead', 'Diskon Kepala Toko maks. (%)'], ['drawerVarianceMax', 'Selisih laci perlu verifikasi (Rp)'], ['cashDropAt', 'Ambil uang laci di atas (Rp)'], ['creditTolerancePct', 'Toleransi limit bon (%)']] },
+  { title: 'Retur', note: 'Retur tanpa struk selalu perlu PIN Kepala Toko dan hanya tunai/voucher.', fields: [['returnPinFrom', 'Retur perlu PIN mulai (Rp)'], ['returnDays', 'Batas hari retur dengan struk'], ['voucherDays', 'Masa berlaku voucher (hari)'], ['noReceiptMax', 'Retur tanpa struk maks. (Rp)'], ['noReceiptPerDay', 'Retur tanpa struk per kasir/hari']] },
+  { title: 'Kontrol kasir', note: 'Kasir ditandai di Laporan toko › Kontrol kasir bila melewati ambang ini.', fields: [['controlVoidsPerSession', 'Void per sesi'], ['controlNoReceiptPerDay', 'Retur tanpa struk per hari'], ['controlDiscountPct', 'Diskon manual (% penjualan)'], ['controlVarianceRepeat', 'Selisih laci berulang (7 hari)']] },
+];
+
+/** M7/M7c: cashier authority, returns, cashier control flags and weighed-item barcodes. */
+function PosForm({ setting, readOnly }: { setting: SettingDto<'pos'>; readOnly: boolean }) {
+  const uid = useId();
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const form = useForm<PosIn, unknown, PosOut>({ resolver: zodResolver(SETTINGS_SCHEMAS.pos), defaultValues: setting.value });
+  const save = useSaveSetting('pos');
+  const errs = form.formState.errors;
+  const submit = form.handleSubmit(async (value) => {
+    setFormError(null);
+    setSaved(false);
+    try {
+      await save.mutateAsync({ value, version: setting.version });
+      setSaved(true);
+    } catch (err) {
+      applyApiError(err, form.setError, setFormError);
+    }
+  });
+  return (
+    <Card className="p-5">
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <h2 className="font-semibold">Kasir toko</h2>
+        {formError ? <Alert>{formError}</Alert> : null}
+        <fieldset disabled={readOnly} className="space-y-5">
+          {POS_GROUPS.map((g) => (
+            <div key={g.title} className="space-y-2">
+              <h3 className="text-sm font-medium">{g.title}</h3>
+              <p className="text-sm text-muted">{g.note}</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {g.fields.map(([k, label]) => (
+                  <Field key={k} label={label} htmlFor={`${uid}-${k}`} error={errs[k]?.message}>
+                    <Input id={`${uid}-${k}`} inputMode="decimal" className="tabular text-right" {...form.register(k)} />
+                  </Field>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium">Barcode barang timbang</h3>
+            <p className="text-sm text-muted">Label EAN-13 dari timbangan: awalan + PLU (barcode produk) + berat/harga + check digit.</p>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <Field label="Awalan" htmlFor={`${uid}-wp`} error={errs.weighedPrefix?.message}>
+                <Input id={`${uid}-wp`} className="tabular text-right" {...form.register('weighedPrefix')} />
+              </Field>
+              <Field label="Digit PLU" htmlFor={`${uid}-wl`} error={errs.weighedPluLength?.message}>
+                <Input id={`${uid}-wl`} type="number" min={4} max={6} className="tabular text-right" {...form.register('weighedPluLength')} />
+              </Field>
+              <Field label="Isi nilai" htmlFor={`${uid}-wv`}>
+                <select id={`${uid}-wv`} className="h-10 w-full rounded-field border border-border bg-surface px-2 text-sm" {...form.register('weighedValue')}>
+                  <option value="WEIGHT">Berat</option>
+                  <option value="PRICE">Harga</option>
+                </select>
+              </Field>
+              <Field label="Desimal berat" htmlFor={`${uid}-wd`} error={errs.weighedDecimals?.message}>
+                <Input id={`${uid}-wd`} type="number" min={0} max={3} className="tabular text-right" {...form.register('weighedDecimals')} />
+              </Field>
+            </div>
+          </div>
         </fieldset>
         <Footer setting={setting} readOnly={readOnly} submitting={form.formState.isSubmitting} saved={saved} />
       </form>

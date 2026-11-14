@@ -15,6 +15,7 @@ import {
   type RefundMethod,
   type SaleDto,
   type SalePreviewDto,
+  type NoReceiptQuoteDto,
 } from '@vantor/contracts';
 import { useId, useMemo, useState } from 'react';
 import { Alert, Button, Field, Input } from '@/components/ui';
@@ -167,10 +168,12 @@ export function ReturnDialog({
   onClose,
   onDone,
   requestPin,
+  catalog = [],
 }: {
   open: boolean;
   ctx: PosContextDto;
   device: PosDevice;
+  catalog?: PosCatalogItem[];
   cart: { productId: string; uomCode: string; qty: string; discPct: string; overrideToken: string | null }[];
   cartPreview: SalePreviewDto | null;
   onClose: () => void;
@@ -188,7 +191,9 @@ export function ReturnDialog({
   const [token, setToken] = useState<string | null>(null);
   const [e, setE] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<'receipt' | 'none'>('receipt');
   const reset = () => {
+    setMode('receipt');
     setNo('');
     setSale(null);
     setLines([]);
@@ -253,7 +258,27 @@ export function ReturnDialog({
       wide
     >
       <div className="space-y-3">
-        {e ? <Alert>{e}</Alert> : null}
+        <div className="flex gap-2" role="radiogroup" aria-label="Jenis retur">
+          <Button size="sm" variant={mode === 'receipt' ? 'primary' : 'secondary'} aria-pressed={mode === 'receipt'} onClick={() => setMode('receipt')}>
+            Dengan struk
+          </Button>
+          <Button size="sm" variant={mode === 'none' ? 'primary' : 'secondary'} aria-pressed={mode === 'none'} onClick={() => setMode('none')}>
+            Tanpa struk
+          </Button>
+        </div>
+        {mode === 'none' ? (
+          <NoReceiptReturn
+            device={device}
+            catalog={catalog}
+            requestPin={requestPin}
+            onDone={(r) => {
+              reset();
+              onDone(r);
+            }}
+          />
+        ) : null}
+        {mode === 'receipt' && e ? <Alert>{e}</Alert> : null}
+        {mode === 'receipt' ? (
         <form
           className="flex gap-2"
           onSubmit={(ev) => {
@@ -266,7 +291,8 @@ export function ReturnDialog({
             Cari struk
           </Button>
         </form>
-        {sale ? (
+        ) : null}
+        {mode === 'receipt' && sale ? (
           <>
             <p className="text-sm text-muted">
               {sale.docNo} · {sale.saleDate} · {formatRupiah(sale.total)} {sale.customer ? `· ${sale.customer.name}` : ''}
@@ -330,6 +356,118 @@ export function ReturnDialog({
         ) : null}
       </div>
     </Modal>
+  );
+}
+
+// ── Return without a receipt (spec m7c C10, POS-R27) ──
+type NrLine = { quote: NoReceiptQuoteDto; qty: string; condition: 'GOOD' | 'DAMAGED' };
+function NoReceiptReturn({ device, catalog, requestPin, onDone }: { device: PosDevice; catalog: PosCatalogItem[]; requestPin: (kind: OverrideKind, value: string, cb: (token: string) => void) => void; onDone: (r: PosReturnDto) => void }) {
+  const uid = useId();
+  const [q, setQ] = useState('');
+  const [lines, setLines] = useState<NrLine[]>([]);
+  const [method, setMethod] = useState<'CASH' | 'VOUCHER'>('CASH');
+  const [reason, setReason] = useState('');
+  const [e, setE] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const hits = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (t.length < 2) return [];
+    return catalog.filter((p) => p.code.toLowerCase().includes(t) || p.name.toLowerCase().includes(t) || p.barcodes.some((b) => b.code === q.trim())).slice(0, 6);
+  }, [q, catalog]);
+  const pick = async (p: PosCatalogItem) => {
+    setE(null);
+    try {
+      const quote = await posApi<NoReceiptQuoteDto>(device, '/pos/returns/no-receipt/quote', { query: { productId: p.productId, uomCode: p.uoms[0]!.code } });
+      setLines((ls) => [...ls, { quote, qty: '1', condition: 'GOOD' }]);
+      setQ('');
+    } catch (x) {
+      setE(err(x, 'Harga retur tidak bisa dihitung'));
+    }
+  };
+  const total = lines.reduce((t, l) => t + Number(l.quote.unitPrice) * (Number(l.qty) || 0), 0);
+  const limits = lines[0]?.quote.limits;
+  const over = !!limits && total > limits.maxAmount;
+  const used = !!limits && limits.usedToday >= limits.perDay;
+  const submit = (token: string) => {
+    setBusy(true);
+    setE(null);
+    posApi<PosReturnDto>(device, '/pos/returns/no-receipt', {
+      method: 'POST',
+      body: { clientId: uuid(), lines: lines.map((l) => ({ productId: l.quote.productId, uomCode: l.quote.uomCode, qty: l.qty, condition: l.condition })), refundMethod: method, reason, overrideToken: token },
+    }).then(
+      (r) => {
+        setLines([]);
+        setReason('');
+        onDone(r);
+      },
+      (x) => setE(err(x, 'Retur gagal')),
+    ).finally(() => setBusy(false));
+  };
+  return (
+    <div className="space-y-3">
+      {e ? <Alert>{e}</Alert> : null}
+      <p className="text-sm text-muted">Harga retur = harga jual terendah 30 hari terakhir (atau harga eceran). Selalu perlu PIN Kepala Toko; hanya tunai atau voucher.</p>
+      <div className="relative">
+        <Input aria-label="Cari barang retur" placeholder="Ketik kode / nama / barcode barang" value={q} onChange={(x) => setQ(x.target.value)} />
+        {hits.length ? (
+          <ul className="absolute z-10 mt-1 w-full divide-y divide-border rounded-card border border-border bg-surface shadow-lg">
+            {hits.map((p) => (
+              <li key={p.productId}>
+                <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-surface-2" onClick={() => void pick(p)}>
+                  <span className="font-mono text-xs text-muted">{p.code}</span> {p.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      {lines.length ? (
+        <ul className="divide-y divide-border rounded-card bg-surface-2">
+          {lines.map((l, i) => (
+            <li key={`${l.quote.productId}-${i}`} className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1 text-sm">
+                {l.quote.name}{' '}
+                <span className="text-xs text-muted">
+                  · {formatRupiah(l.quote.unitPrice)}/{l.quote.uomCode} · {l.quote.source === 'MIN_30D' ? 'terendah 30 hari' : 'harga eceran'}
+                </span>
+              </span>
+              <Input aria-label={`Qty retur ${l.quote.name}`} inputMode="decimal" className="w-20 text-right" value={l.qty} onChange={(x) => setLines((ls) => ls.map((y, j) => (j === i ? { ...y, qty: x.target.value } : y)))} />
+              <select aria-label={`Kondisi ${l.quote.name}`} className="h-10 rounded-field border border-border bg-surface px-2 text-sm" value={l.condition} onChange={(x) => setLines((ls) => ls.map((y, j) => (j === i ? { ...y, condition: x.target.value as 'GOOD' | 'DAMAGED' } : y)))}>
+                <option value="GOOD">Bagus</option>
+                <option value="DAMAGED">Rusak/ED</option>
+              </select>
+              <Button size="sm" variant="ghost" aria-label={`Hapus ${l.quote.name}`} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
+                ×
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Field label="Alasan retur" htmlFor={`${uid}-r`}>
+        <Input id={`${uid}-r`} value={reason} onChange={(x) => setReason(x.target.value)} placeholder="mis. struk hilang, barang rusak" />
+      </Field>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Cara pengembalian">
+        {(['CASH', 'VOUCHER'] as const).map((m) => (
+          <Button key={m} size="sm" variant={method === m ? 'primary' : 'secondary'} aria-pressed={method === m} onClick={() => setMethod(m)}>
+            {REFUND_METHODS[m]}
+          </Button>
+        ))}
+      </div>
+      <div className="flex items-center justify-between rounded-card bg-surface-2 px-3 py-2">
+        <span className="text-sm">Nilai retur</span>
+        <span className="tabular font-medium" data-testid="no-receipt-total">
+          {formatRupiah(String(Math.round(total * 100) / 100))}
+        </span>
+      </div>
+      {limits ? (
+        <p className={`text-xs ${over || used ? 'text-danger' : 'text-muted'}`}>
+          Maks. {formatRupiah(String(limits.maxAmount))} per retur · {limits.usedToday}/{limits.perDay} retur tanpa struk hari ini
+        </p>
+      ) : null}
+      <Button className="w-full" disabled={busy || !lines.length || over || used || reason.trim().length < 5 || lines.some((l) => !(Number(l.qty) > 0))} onClick={() => requestPin('RETURN', `Tanpa struk ${formatRupiah(String(Math.round(total)))}`, submit)}>
+        Minta PIN & simpan retur
+      </Button>
+    </div>
   );
 }
 

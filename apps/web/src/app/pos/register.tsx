@@ -707,6 +707,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
         open={dialog === 'return'}
         ctx={ctx}
         device={device}
+        catalog={catalog.data ?? []}
         cart={lines.map(({ productId, uomCode, qty, discPct, overrideToken }) => ({ productId, uomCode, qty, discPct, overrideToken }))}
         cartPreview={preview}
         onClose={() => setDialog(null)}

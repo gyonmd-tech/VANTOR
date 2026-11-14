@@ -1,6 +1,8 @@
 'use client';
 
 import type {
+  ControlDetailDto,
+  ControlRowDto,
   OverrideDto,
   Paginated,
   PosCatalogItem,
@@ -92,4 +94,6 @@ export const useStoreBanks = (enabled = true) => useQuery({ queryKey: posKeys.of
 export const useSafe = (branchId: string) => useQuery({ queryKey: posKeys.of('safe', { branchId }), queryFn: () => api<{ account: { id: string; code: string; name: string }; balance: string }>('/store/safe', { query: { branchId } }), enabled: !!branchId });
 export const usePosReport = (q: { branchId?: string; from: string; to: string }) => useQuery({ queryKey: posKeys.of('report', q), queryFn: () => api<PosReportDto>('/store/reports/sales', { query: clean(q) }), placeholderData: keepPreviousData });
 export const useOverrides = (q: { branchId?: string; from: string; to: string }) => useQuery({ queryKey: posKeys.of('overrides', q), queryFn: () => api<OverrideDto[]>('/store/reports/overrides', { query: clean(q) }) });
+export const useControl = (q: { branchId?: string; from: string; to: string; flaggedOnly?: boolean }) => useQuery({ queryKey: posKeys.of('control', q), queryFn: () => api<ControlRowDto[]>('/store/control', { query: clean({ ...q, flaggedOnly: q.flaggedOnly ? 'true' : undefined }) }), placeholderData: keepPreviousData });
+export const useControlDetail = (q: { branchId: string; cashierId: string; date: string } | null) => useQuery({ queryKey: posKeys.of('control-detail', q ?? {}), queryFn: () => api<ControlDetailDto>('/store/control/detail', { query: q! }), enabled: !!q });
 export const usePosSummary = (enabled = true) => useQuery({ queryKey: posKeys.of('summary'), queryFn: () => api<PosSummaryDto>('/store/summary'), enabled, refetchInterval: 60_000 });
