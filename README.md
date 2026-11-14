@@ -119,6 +119,22 @@ Lalu stok awal (gudang pusat dengan batch & ED, 3 toko) dan min/max — jalankan
 cd services/data && uv run seed-stock
 ```
 
+### Perangkat kasir (M7c)
+
+Setiap terminal punya profil perangkat di **Toko › Terminal & pembayaran** (ubah terminal → bagian Perangkat): printer (browser, browser senyap/kiosk, ESC/POS USB atau serial, simulator), layar pelanggan (monitor kedua atau tablet terpisah lewat QR), timbangan (serial atau simulator), EDC (simulator). Pilih **Simulator** untuk mencoba tanpa perangkat: panel "Simulator perangkat" di kasir menampilkan struk yang tercetak, laci, berat timbangan, dan tombol Setujui/Tolak EDC.
+
+Printer ESC/POS lewat USB/serial butuh Chrome atau Edge (WebUSB/WebSerial) dan izin sekali per perangkat ("Hubungkan printer"). Untuk cetak tanpa dialog dengan printer biasa (profil **Browser senyap (mode kiosk)**), jalankan Chrome dalam mode kiosk dengan printer bawaan Windows diset ke printer struk:
+
+```powershell
+& "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --kiosk-printing http://localhost:3000/pos
+```
+
+Riwayat 14 hari untuk laporan Kontrol kasir (void, batal keranjang, berat manual, satu kasir ditandai):
+
+```bash
+cd services/data && uv run seed-pos --days 14
+```
+
 ### Pemeriksaan
 
 | Perintah | Isi |

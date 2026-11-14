@@ -1,3 +1,13 @@
+# Handoff → pemilik (M7c siap rilis v0.8.2) / SDE berikutnya (M8 Data Platform)
+
+Status: M7c selesai di `feat/m7c-pos-devices` — review `.10x/reviews/2026-11-14-m7c-review.md`, keputusan `decisions/{sde,dba,security}/m7c-pos-devices.md`, CHANGELOG 0.8.2. Menunggu persetujuan merge + tag v0.8.2 + push.
+
+Mencoba tanpa perangkat: ubah terminal di Toko › Terminal & pembayaran → Perangkat → pilih Simulator (printer, timbangan, EDC) dan Monitor kedua (layar pelanggan). Riwayat kontrol: `cd services/data && uv run seed-pos --days 14` (kasir TK-BKS ditandai di beberapa hari).
+
+Sisa POS: TD-37..40 (M7b), TD-41..44 (ReceiptDoc untuk laporan sesi & Z, layar terpisah saat offline, snapshot layar di memori, EDC & printer fisik). M8 berikutnya: simulator 12 bulan, dbt marts, dashboard per peran, forecast reorder.
+
+---
+
 # Handoff → pemilik (M7b siap rilis v0.8.1) / SDE berikutnya (M7c perangkat & kontrol)
 
 Status: M7b selesai di `feat/m7b-pos-offline` — review `.10x/reviews/2026-11-13-m7b-review.md`, keputusan `decisions/*/m7b-pos-offline.md`, CHANGELOG 0.8.1. Menunggu persetujuan merge + tag v0.8.1 + push.

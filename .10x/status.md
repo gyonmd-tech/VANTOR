@@ -1,7 +1,7 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7c POS perangkat & kontrol — spec & ADR-029 ditulis, menunggu persetujuan pemilik
-**Terakhir diupdate:** 2026-11-13
+**Fase saat ini:** M7c POS perangkat & kontrol — selesai di `feat/m7c-pos-devices`, menunggu persetujuan merge + tag v0.8.2 + push
+**Terakhir diupdate:** 2026-11-14
 
 ## Lingkungan
 - Node 26.13 LTS (CI juga 26), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
@@ -164,4 +164,13 @@
 - [x] Q3 **B** kontrol: laporan kontrol per kasir (void, retur tanpa struk, diskon, override, selisih) + void dicatat (juga offline) + tanda otomatis bila melewati batas (Pengaturan) di laporan & dashboard Kepala Toko
 - [x] Q4 **A** satu rilis v0.8.2 (perangkat + kontrol, ± 3 minggu)
 - [x] Desain 3 bagian disetujui → spec `.10x/specs/2026-11-14-m7c-pos-devices-design.md`, ADR-029, rencana 8 tugas
-- [ ] Persetujuan pemilik → implementasi
+- [x] Persetujuan pemilik → implementasi (2026-11-14)
+
+## M7c POS perangkat & kontrol (2026-11-14)
+- [x] Skema & API: profil perangkat, void, buka laci, retur tanpa struk, laporan kontrol, pemasangan layar; `pos-core` ReceiptDoc/ESC-POS/EAN-13 timbang/ambang kontrol
+- [x] Lapisan perangkat web: printer (browser/kiosk/ESC-POS USB & serial/simulator), laci, simulator panel, profil di form terminal
+- [x] Kedua register: layar pelanggan, kamera, timbangan & barcode timbang, EDC simulator, void
+- [x] Retur tanpa struk, Kontrol kasir + rincian, "Kasir ditandai" di dashboard, Pengaturan › Kasir toko
+- [x] Tes: integration `m7c.int.ts` (10), E2E simulator (1), pytest history (3); `seed-pos --days 14` di DB dev
+- [x] Review `.10x/reviews/2026-11-14-m7c-review.md`, keputusan `decisions/{sde,dba,security}/m7c-pos-devices.md`, CHANGELOG 0.8.2
+- [ ] Merge ke main + tag v0.8.2 + push (menunggu pemilik)

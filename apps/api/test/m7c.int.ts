@@ -217,6 +217,26 @@ describe('control report (C12)', () => {
   });
 });
 
+/** Counted notes for an amount (largest first; the rest under 100 is a small variance). */
+function countOf(amount: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  let left = Math.floor(amount);
+  for (const d of [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100]) {
+    const n = Math.floor(left / d);
+    if (n) out[String(d)] = n;
+    left -= n * d;
+  }
+  return out;
+}
+
+describe('closing (the shared test DB must not keep open sessions: stock out without COGS)', () => {
+  it('closes the session and the day', async () => {
+    const cur = (await regGet(kasir, '/api/v1/pos/sessions/current').expect(200)).body as { expectedCash: string };
+    await reg(kasir, '/api/v1/pos/sessions/close', { count: countOf(Number(cur.expectedCash)), note: 'Tutup tes M7c' }).expect(200);
+    await reg(kasir, '/api/v1/pos/days/close').expect(200);
+  });
+});
+
 describe('customer display pairing (POS-R29)', () => {
   it('code → read-only token; snapshots flow; a revoked terminal ends the display', async () => {
     const pair = (await reg(kasir, '/api/v1/pos/display/pair').expect(200)).body as { code: string };
