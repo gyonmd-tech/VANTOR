@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7b dirilis v0.8.1 — berikutnya M7c perangkat & kontrol (v0.8.2)
+**Fase saat ini:** M7c POS perangkat & kontrol — Phase 0 brainstorming (branch `feat/m7c-pos-devices`)
 **Terakhir diupdate:** 2026-11-13
 
 ## Lingkungan
@@ -153,3 +153,9 @@
 - [x] `seed-pos --offline`; E2E offline (dev + build produksi); perbaikan build produksi `/admin/audit`
 - [x] Review `.10x/reviews/2026-11-13-m7b-review.md`
 - [x] Merge ke main + tag v0.8.1; CI hijau (run 43419351471, setelah perbaikan E2E/`navigator.onLine` di run 43417734518)
+
+## Perbaikan & desain ulang kasir (2026-11-13)
+- [x] Tombol Ganti terminal; layar kasir baru (canvas 13–14): barang cepat, numpad, panel bayar, kartu total; `/pos/quick-items` — main 1c1efc5, CI hijau (run 43453412676)
+
+## M7c POS perangkat & kontrol — Phase 0 Brainstorming (mulai 2026-11-14)
+- Dasar: ADR-027 (antarmuka perangkat di web, ReceiptDoc, WebUSB/WebSerial + simulator, EDC vendor → parking lot), spec m7 P12/P13.
