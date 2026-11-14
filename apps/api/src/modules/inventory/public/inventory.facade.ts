@@ -209,6 +209,12 @@ export class InventoryFacade {
   }
 
   /** Signed value a document posted to the stock ledger (e.g. a purchase return, for its journal). */
+  /** M7c: moving-average cost per base unit (0 when never received). */
+  async avgCosts(db: Tx | PrismaService, companyId: string, productIds: string[]): Promise<Map<string, string>> {
+    const rows = await db.productCost.findMany({ where: { companyId, productId: { in: [...new Set(productIds)] } }, select: { productId: true, avgCost: true } });
+    return new Map(rows.map((r) => [r.productId, r.avgCost.toString()]));
+  }
+
   async sourceValue(db: Tx | PrismaService, companyId: string, sourceType: string, sourceId: string): Promise<string> {
     const rows = await db.$queryRaw<{ value: string | null }[]>`
       SELECT ROUND(SUM(qty_base * unit_cost), 2)::text AS value FROM inventory.stock_movements

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { moneyString, qtyString } from './common';
 import { orgCodeSchema } from './organization';
+import { deviceProfileSchema, voidInSchema, type DeviceProfile } from './pos-devices';
 
 /** POS kasir (M7, spec 2026-11-12-m7-pos-design, ADR-025/026/027). */
 
@@ -67,6 +68,8 @@ export const terminalInputSchema = z.object({
   warehouseId: z.uuid('Pilih gudang toko'),
   receiptWidth: z.coerce.number().refine((v) => v === 58 || v === 80, 'Pilih 58 atau 80 mm').default(80),
   isActive: z.boolean().default(true),
+  /** M7c: devices of this register (ADR-029 §1). */
+  deviceProfile: deviceProfileSchema.optional(),
 });
 export type TerminalInput = z.input<typeof terminalInputSchema>;
 export type TerminalDto = {
@@ -77,6 +80,7 @@ export type TerminalDto = {
   warehouse: Ref;
   location: { id: string; code: string };
   receiptWidth: number;
+  deviceProfile: DeviceProfile;
   isActive: boolean;
   activated: boolean;
   activatedAt: string | null;
@@ -203,6 +207,8 @@ export type PosCatalogItem = {
   name: string;
   categoryId: string | null;
   baseUom: string;
+  /** M7c: sold per KG (scale / weighed barcode). */
+  soldByWeight: boolean;
   barcodes: { code: string; uom: string }[];
   uoms: { code: string; factor: string; price: string | null }[];
 };
@@ -214,6 +220,8 @@ const saleLine = z.object({
   qty: positiveQty,
   discPct: percent,
   overrideToken: optionalToken,
+  /** M7c: how the quantity of a weighed item was taken (POS-R26). */
+  weightSource: z.enum(['SCALE', 'MANUAL', 'BARCODE']).nullable().optional().transform((v) => v ?? null),
 });
 const salePayment = z.object({
   method: z.enum(Object.keys(PAYMENT_METHODS) as [PaymentMethod, ...PaymentMethod[]]),
@@ -236,6 +244,8 @@ export const saleInputSchema = salePreviewSchema.extend({
   /** Total the register showed; a different server total → 409 POS_PRICE_CHANGED. */
   expectedTotal: moneyString,
   occurredAt: z.iso.datetime({ offset: true }).optional(),
+  /** M7c (POS-R28): lines taken off this cart before payment. */
+  voids: z.array(voidInSchema).max(200).default([]),
 });
 export type SaleInput = z.input<typeof saleInputSchema>;
 export type SalePayment = z.input<typeof salePayment>;
@@ -328,7 +338,9 @@ export type PosReturnInput = z.input<typeof posReturnInputSchema>;
 export type PosReturnDto = {
   id: string;
   docNo: string;
-  sale: { id: string; docNo: string };
+  /** null = a return without a receipt (M7c, POS-R27). */
+  sale: { id: string; docNo: string } | null;
+  noReceipt: boolean;
   terminal: { id: string; code: string; name: string };
   branch: Ref;
   cashier: { id: string; fullName: string };
@@ -420,6 +432,8 @@ export type PosSummaryDto = {
   avgBasket: string;
   openSessions: number;
   toVerify: number;
+  /** M7c: cashiers flagged by the control report today. */
+  flaggedCashiers: number;
   /** M7b: open "Perlu dicek" items from offline registers. */
   syncIssues: number;
   unsettled: string;

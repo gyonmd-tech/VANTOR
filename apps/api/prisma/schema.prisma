@@ -145,21 +145,22 @@ model Session {
 }
 
 model Product {
-  id         String   @id @db.Uuid
-  companyId  String   @map("company_id") @db.Uuid
-  code       String   @db.VarChar(32)
-  name       String   @db.VarChar(150)
-  categoryId String   @map("category_id") @db.Uuid
-  brandId    String?  @map("brand_id") @db.Uuid
-  baseUom    String   @map("base_uom") @db.VarChar(8)
-  trackBatch Boolean  @default(false) @map("track_batch")
-  weightKg   Decimal  @default(0) @map("weight_kg") @db.Decimal(10, 3) // per base unit (M6: load vs vehicle capacity)
-  isActive   Boolean  @default(true) @map("is_active")
-  version    Int      @default(1)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy  String   @map("created_by") @db.Uuid
-  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-  updatedBy  String   @map("updated_by") @db.Uuid
+  id           String   @id @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  code         String   @db.VarChar(32)
+  name         String   @db.VarChar(150)
+  categoryId   String   @map("category_id") @db.Uuid
+  brandId      String?  @map("brand_id") @db.Uuid
+  baseUom      String   @map("base_uom") @db.VarChar(8)
+  trackBatch   Boolean  @default(false) @map("track_batch")
+  weightKg     Decimal  @default(0) @map("weight_kg") @db.Decimal(10, 3) // per base unit (M6: load vs vehicle capacity)
+  soldByWeight Boolean  @default(false) @map("sold_by_weight") // M7c: sold per KG at the register (scale / weighed barcode)
+  isActive     Boolean  @default(true) @map("is_active")
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String   @map("created_by") @db.Uuid
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy    String   @map("updated_by") @db.Uuid
 
   company  Company         @relation(fields: [companyId], references: [id])
   category Category        @relation(fields: [categoryId], references: [id])
@@ -2050,6 +2051,7 @@ model PosSaleLine {
   overrideId   String? @map("override_id") @db.Uuid
   unitCostBase Decimal @default(0) @map("unit_cost_base") @db.Decimal(18, 4)
   qtyReturned  Decimal @default(0) @map("qty_returned") @db.Decimal(18, 4)
+  weightSource String? @map("weight_source") @db.VarChar(8) // M7c: SCALE | MANUAL | BARCODE
   sale         PosSale @relation(fields: [saleId], references: [id], onDelete: Cascade)
 
   @@unique([saleId, lineNo])
@@ -2083,7 +2085,8 @@ model PosReturn {
   branchId         String          @map("branch_id") @db.Uuid
   warehouseId      String          @map("warehouse_id") @db.Uuid
   cashierId        String          @map("cashier_id") @db.Uuid
-  saleId           String          @map("sale_id") @db.Uuid
+  saleId           String?         @map("sale_id") @db.Uuid // null = without a receipt (M7c, POS-R27)
+  noReceipt        Boolean         @default(false) @map("no_receipt")
   customerId       String?         @map("customer_id") @db.Uuid
   exchangeSaleId   String?         @map("exchange_sale_id") @db.Uuid
   returnDate       DateTime        @map("return_date") @db.Date
@@ -2117,7 +2120,7 @@ model PosReturnLine {
   id           String    @id @db.Uuid
   returnId     String    @map("return_id") @db.Uuid
   lineNo       Int       @map("line_no")
-  saleLineId   String    @map("sale_line_id") @db.Uuid
+  saleLineId   String?   @map("sale_line_id") @db.Uuid
   productId    String    @map("product_id") @db.Uuid
   uomCode      String    @map("uom_code") @db.VarChar(8)
   factor       Decimal   @db.Decimal(18, 4)
@@ -2349,5 +2352,64 @@ model PosSyncIssue {
   @@unique([kind, clientId])
   @@index([companyId, branchId, status])
   @@map("sync_issues")
+  @@schema("pos")
+}
+
+/// M7c (ADR-029 §5): lines taken off a cart before payment, and whole carts cancelled — append-only (POS-R28).
+model PosVoid {
+  id         String   @id @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  clientId   String   @unique @map("client_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  terminalId String   @map("terminal_id") @db.Uuid
+  sessionId  String   @map("session_id") @db.Uuid
+  cashierId  String   @map("cashier_id") @db.Uuid
+  saleId     String?  @map("sale_id") @db.Uuid // the receipt the cart became, if any
+  kind       String   @db.VarChar(6) // LINE | QTY | CART
+  productId  String?  @map("product_id") @db.Uuid
+  uomCode    String?  @map("uom_code") @db.VarChar(8)
+  qty        Decimal  @default(0) @db.Decimal(18, 4)
+  amount     Decimal  @default(0) @db.Decimal(18, 2)
+  lines      Int      @default(1) // CART: lines on the cancelled cart
+  offline    Boolean  @default(false)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([sessionId])
+  @@index([companyId, branchId, occurredAt(sort: Desc)])
+  @@map("voids")
+  @@schema("pos")
+}
+
+/// M7c (ADR-029 §3): a separate customer display paired to a terminal by a one-time code.
+model PosDisplayPairing {
+  id          String    @id @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  terminalId  String    @map("terminal_id") @db.Uuid
+  codeHash    String    @map("code_hash") @db.VarChar(128)
+  codeExpires DateTime  @map("code_expires") @db.Timestamptz(6)
+  tokenHash   String?   @unique @map("token_hash") @db.VarChar(128)
+  pairedAt    DateTime? @map("paired_at") @db.Timestamptz(6)
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([terminalId])
+  @@map("display_pairings")
+  @@schema("pos")
+}
+
+/// M7c (POS-R24): every time the cash drawer was opened, and why.
+model PosDrawerEvent {
+  id         String   @id @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  terminalId String   @map("terminal_id") @db.Uuid
+  sessionId  String?  @map("session_id") @db.Uuid
+  cashierId  String   @map("cashier_id") @db.Uuid
+  reason     String   @db.VarChar(10) // SALE | CASH_MOVE | RETURN | TEST
+  ref        String?  @db.VarChar(48)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(6)
+
+  @@index([terminalId, occurredAt(sort: Desc)])
+  @@map("drawer_events")
   @@schema("pos")
 }

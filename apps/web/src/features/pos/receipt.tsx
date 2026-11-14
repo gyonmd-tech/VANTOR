@@ -30,7 +30,7 @@ export function Receipt({ sale, ret }: { sale?: SaleDto | null; ret?: PosReturnD
       {ret ? (
         <>
           <p className="text-center font-bold">RETUR {ret.docNo}</p>
-          {row('Struk asal', ret.sale.docNo)}
+          {row('Struk asal', ret.sale?.docNo ?? 'tanpa struk')}
           {row('Kasir', ret.cashier.fullName)}
           {row('Waktu', formatDateTime(ret.createdAt))}
           {ret.customer ? row('Pelanggan', ret.customer.name) : null}

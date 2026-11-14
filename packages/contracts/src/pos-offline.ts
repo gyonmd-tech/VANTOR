@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { moneyString, qtyString } from './common';
+import { voidInSchema, drawerEventSchema } from './pos-devices';
 import { denominationCountSchema, type OverrideKind, type PosQuickItemsDto, type PosSessionDto, type ProviderMethod, type SaleDto, type TerminalDto } from './pos';
 
 // M7b — offline register (ADR-025, ADR-028).
@@ -31,6 +32,7 @@ export type PackProduct = {
   categoryId: string | null;
   baseUom: string;
   isActive: boolean;
+  soldByWeight: boolean;
   factors: Record<string, string>;
   barcodes: { code: string; uom: string }[];
 };
@@ -81,7 +83,7 @@ export type OfflinePackDto = {
 // ── Sync (POST /pos/sync) ──
 const uuid = z.uuid();
 const positiveQty = qtyString.refine((v) => Number(v) > 0, 'Harus lebih dari 0');
-const lineIn = z.object({ productId: uuid, uomCode: z.string().trim().min(1).max(8), qty: positiveQty, discPct: moneyString });
+const lineIn = z.object({ productId: uuid, uomCode: z.string().trim().min(1).max(8), qty: positiveQty, discPct: moneyString, weightSource: z.enum(['SCALE', 'MANUAL', 'BARCODE']).nullable().optional() });
 /** The register's own figures for a line (kept as-is when they differ from the server, POS-R17). */
 const pricedIn = lineIn.extend({
   /** The line id the register gave it (offline returns refer to it before any sync). */
@@ -107,7 +109,9 @@ export const syncEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('DAY_CLOSE'), clientId: uuid, dayId: uuid }),
   z.object({ type: z.literal('SESSION_OPEN'), clientId: uuid, dayId: uuid, count: denominationCountSchema }),
   z.object({ type: z.literal('SESSION_CLOSE'), clientId: uuid, sessionId: uuid, count: denominationCountSchema, note }),
-  z.object({ type: z.literal('SALE'), clientId: uuid, sessionId: uuid, docNo, lines: z.array(lineIn).min(1).max(200), priced: z.array(pricedIn).min(1).max(400), payments: z.array(payIn).min(1).max(8), total: moneyString }),
+  z.object({ type: z.literal('SALE'), clientId: uuid, sessionId: uuid, docNo, lines: z.array(lineIn).min(1).max(200), priced: z.array(pricedIn).min(1).max(400), payments: z.array(payIn).min(1).max(8), total: moneyString, voids: z.array(voidInSchema).max(200).default([]) }),
+  z.object({ type: z.literal('VOID'), clientId: uuid, sessionId: uuid, voids: z.array(voidInSchema).min(1).max(200) }),
+  z.object({ type: z.literal('DRAWER'), clientId: uuid, sessionId: uuid.nullable(), drawer: drawerEventSchema }),
   z.object({
     type: z.literal('RETURN'),
     clientId: uuid,

@@ -3,13 +3,13 @@ import { Injectable } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { DomainError, Money, uuidv7 } from '@vantor/domain-kit';
 import { Prisma } from '../../../generated/prisma/client.js';
-import type { OverrideGrantDto, OverrideKind, ProviderDto, ProviderMethod, TerminalDto } from '@vantor/contracts';
+import { DEFAULT_DEVICE_PROFILE, deviceProfileSchema, type DeviceProfile, type OverrideGrantDto, type OverrideKind, type ProviderDto, type ProviderMethod, type TerminalDto } from '@vantor/contracts';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../../platform/audit/audit.service.js';
 import { canAccessBranch, type Actor } from '../../../platform/auth/actor.js';
 import { PosScope, dateOnly, randomCode, sha256, type Db } from './support.js';
 
-export type TerminalData = { code: string; name: string; warehouseId: string; receiptWidth: number; isActive: boolean };
+export type TerminalData = { code: string; name: string; warehouseId: string; receiptWidth: number; isActive: boolean; deviceProfile?: DeviceProfile };
 export type ProviderData = { code: string; name: string; method: ProviderMethod; mdrPct: string; bankCashAccountId: string | null; isActive: boolean };
 export type OverrideData = { kind: OverrideKind; username: string; pin: string; value: string | null; context: string | null };
 const ACTIVATION_TTL_MS = 24 * 3600_000;
@@ -66,6 +66,7 @@ export class TerminalsService {
         warehouse: { id: r.warehouseId, code: w?.code ?? '?', name: w?.name ?? '?' },
         location: { id: r.locationId, code: locs.get(r.locationId)?.code ?? '?' },
         receiptWidth: r.receiptWidth,
+        deviceProfile: deviceProfileSchema.parse(r.deviceProfile ?? {}),
         isActive: r.isActive,
         activated: !!r.deviceTokenHash,
         activatedAt: r.activatedAt?.toISOString() ?? null,
@@ -92,7 +93,7 @@ export class TerminalsService {
       const wh = await this.scope.storeWarehouse(tx, actor, dto.warehouseId);
       const id = uuidv7();
       try {
-        await tx.posTerminal.create({ data: { id, companyId: actor.companyId, code: dto.code, name: dto.name, branchId: wh.branchId, warehouseId: wh.id, locationId: await this.saleLocation(tx, actor, wh.id), receiptWidth: dto.receiptWidth, isActive: dto.isActive } });
+        await tx.posTerminal.create({ data: { id, companyId: actor.companyId, code: dto.code, name: dto.name, branchId: wh.branchId, warehouseId: wh.id, locationId: await this.saleLocation(tx, actor, wh.id), receiptWidth: dto.receiptWidth, isActive: dto.isActive, deviceProfile: (dto.deviceProfile ?? DEFAULT_DEVICE_PROFILE) as Prisma.InputJsonValue } });
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new DomainError('POS_DUPLICATE_TERMINAL', `Kode terminal ${dto.code} sudah dipakai`);
         throw e;
@@ -109,7 +110,7 @@ export class TerminalsService {
       if (wh.branchId !== t.branchId) throw new DomainError('POS_TERMINAL_STORE_FIXED', 'Toko terminal tidak bisa dipindah — buat terminal baru');
       const open = await tx.posDrawerSession.count({ where: { terminalId: id, status: 'OPEN' } });
       if (!dto.isActive && open > 0) throw new DomainError('POS_TERMINAL_STATE_CONFLICT', 'Tutup sesi kasir yang masih berjalan dulu');
-      await tx.posTerminal.update({ where: { id }, data: { code: dto.code, name: dto.name, warehouseId: wh.id, locationId: wh.id === t.warehouseId ? t.locationId : await this.saleLocation(tx, actor, wh.id), receiptWidth: dto.receiptWidth, isActive: dto.isActive } });
+      await tx.posTerminal.update({ where: { id }, data: { code: dto.code, name: dto.name, warehouseId: wh.id, locationId: wh.id === t.warehouseId ? t.locationId : await this.saleLocation(tx, actor, wh.id), receiptWidth: dto.receiptWidth, isActive: dto.isActive, ...(dto.deviceProfile ? { deviceProfile: dto.deviceProfile as Prisma.InputJsonValue } : {}) } });
       await this.audit.record(tx, actor, { action: 'UPDATE', entity: 'pos.terminal', entityId: id, after: { code: dto.code, isActive: dto.isActive } });
       return (await this.dtos(tx, actor, [await tx.posTerminal.findUniqueOrThrow({ where: { id } })]))[0]!;
     });
@@ -132,6 +133,8 @@ export class TerminalsService {
     return this.prisma.tx(async (tx) => {
       const t = await this.own(tx, actor, id);
       await tx.posTerminal.update({ where: { id }, data: { deviceTokenHash: null, activatedAt: null, activationCodeHash: null, activationExpiresAt: null } });
+      // POS-R29: paired customer displays stop with the terminal.
+      await tx.posDisplayPairing.deleteMany({ where: { terminalId: id } });
       await this.audit.record(tx, actor, { action: 'REVOKE', entity: 'pos.terminal', entityId: id, after: { code: t.code } });
       return (await this.dtos(tx, actor, [await tx.posTerminal.findUniqueOrThrow({ where: { id } })]))[0]!;
     });

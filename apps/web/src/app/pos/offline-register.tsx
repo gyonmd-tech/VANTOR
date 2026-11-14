@@ -260,6 +260,7 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
         name: p.name,
         categoryId: p.categoryId,
         baseUom: p.baseUom,
+        soldByWeight: p.soldByWeight,
         barcodes: p.barcodes,
         uoms: [{ code: p.baseUom, factor: '1' }, ...Object.entries(p.factors).map(([code, factor]) => ({ code, factor }))].map((u) => ({ ...u, price: pack.snapshot.prices[`${p.id}|${u.code}`] ?? null })),
       })),
@@ -384,6 +385,7 @@ function Till({ off, me, session: s, pack }: { off: Snapshot; me: { id: string; 
       priced: withIds.map((l) => ({ id: l.id, productId: l.productId, uomCode: l.uomCode, qty: l.qty, discPct: l.discPct, listPrice: l.listPrice, promoPct: l.promoPct, netPrice: l.netPrice, amount: l.amount, isBonus: l.isBonus, promotionId: l.promotionId })),
       payments,
       total: figures.total,
+      voids: [],
     };
     await enqueue(ev, `Struk ${no} · ${formatRupiah(figures.total)}`, approval);
     const sale = localSale(pack, me, s, clientId, no, withIds, figures, payments, result.change);

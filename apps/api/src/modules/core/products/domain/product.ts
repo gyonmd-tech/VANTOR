@@ -11,12 +11,13 @@ export type Product = {
   brandId: string | null;
   baseUom: string;
   trackBatch: boolean;
+  soldByWeight: boolean;
   isActive: boolean;
   version: number;
 };
 
 type Changes = Record<string, { from: unknown; to: unknown }>;
-const EDITABLE = ['name', 'categoryId', 'brandId', 'trackBatch', 'isActive'] as const;
+const EDITABLE = ['name', 'categoryId', 'brandId', 'trackBatch', 'soldByWeight', 'isActive'] as const;
 
 export function createProduct(id: string, companyId: string, dto: CreateProductDto): Product {
   return {
@@ -28,6 +29,7 @@ export function createProduct(id: string, companyId: string, dto: CreateProductD
     brandId: dto.brandId,
     baseUom: dto.baseUom,
     trackBatch: dto.trackBatch,
+    soldByWeight: dto.soldByWeight,
     isActive: true,
     version: 1,
   };

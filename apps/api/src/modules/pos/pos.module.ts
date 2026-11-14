@@ -10,13 +10,15 @@ import { PosReportsService } from './application/reports.service.js';
 import { PosOfflineService } from './application/offline.service.js';
 import { PosSyncService } from './application/sync.service.js';
 import { PosIssuesService } from './application/issues.service.js';
+import { PosControlsService } from './application/controls.service.js';
+import { PosDisplayService } from './application/display.service.js';
 import { PosFacade } from './public/pos.facade.js';
 
 /** POS kasir (M7, PostgreSQL schema `pos`, ADR-025/026/027): register, drawer sessions, store money. */
 @Global()
 @Module({
   controllers: [PosController, StoreController],
-  providers: [PosScope, TerminalsService, SessionsService, PosSalesService, PosReturnsService, PosMoneyService, PosReportsService, PosOfflineService, PosSyncService, PosIssuesService, PosFacade],
+  providers: [PosScope, TerminalsService, SessionsService, PosSalesService, PosReturnsService, PosMoneyService, PosReportsService, PosOfflineService, PosSyncService, PosIssuesService, PosControlsService, PosDisplayService, PosFacade],
   exports: [PosFacade],
 })
 export class PosModule {}

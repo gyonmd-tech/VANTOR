@@ -175,6 +175,7 @@ export class PosOfflineService {
         categoryId: p.categoryId,
         baseUom: p.baseUom,
         isActive: true,
+        soldByWeight: p.soldByWeight,
         factors: Object.fromEntries(
           p.uoms.filter((u) => u.code !== p.baseUom).map((u) => [u.code, u.factor]),
         ),
