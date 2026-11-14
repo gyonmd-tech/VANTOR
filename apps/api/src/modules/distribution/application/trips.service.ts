@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, uuidv7, clock } from '@vantor/domain-kit';
 import {
   PHOTO_MAX_BYTES,
   SIGNATURE_MAX_BYTES,
@@ -220,7 +220,7 @@ export class TripsService {
               actor.userId,
             );
           }
-          await tx.trip.update({ where: { id }, data: { status: 'DEPARTED', departedAt: new Date(), kmStart: dto.kmStart, driverCashAccountId: kas.id, version: { increment: 1 } } });
+          await tx.trip.update({ where: { id }, data: { status: 'DEPARTED', departedAt: clock.now(), kmStart: dto.kmStart, driverCashAccountId: kas.id, version: { increment: 1 } } });
           await this.event(tx, actor, DistributionEvents.TripDeparted, trip, { stops: trip.stops.length, cashAdvance: trip.cashAdvance.toFixed(2) });
           await this.audit.record(tx, actor, { action: 'DEPART', entity: 'distribution.trip', entityId: id, after: { docNo: trip.docNo, via, cashAdvance: trip.cashAdvance.toFixed(2) } });
         },
@@ -273,8 +273,8 @@ export class TripsService {
           pickedUp: kind === 'DELIVERY' || !dto.pickedUp ? Prisma.DbNull : (dto.pickedUp as Prisma.InputJsonValue),
           confirmedVia: via,
           confirmedBy: actor.userId,
-          confirmedAt: new Date(),
-          occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : new Date(),
+          confirmedAt: clock.now(),
+          occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : clock.now(),
           gpsLat: dto.gps ? dto.gps.lat.toFixed(6) : null,
           gpsLng: dto.gps ? dto.gps.lng.toFixed(6) : null,
           gpsAccuracy: dto.gps?.accuracy !== undefined ? Math.round(dto.gps.accuracy) : null,
@@ -327,7 +327,7 @@ export class TripsService {
         });
         status = r.status === 'AUTO_APPROVED' ? 'APPROVED' : 'PENDING_APPROVAL';
       }
-      await tx.tripExpense.create({ data: { id, tripId: trip.id, kind: dto.kind, amount: Money.of(dto.amount).round().toString(), notes: dto.notes, status, attachmentId, occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : new Date(), createdBy: actor.userId } });
+      await tx.tripExpense.create({ data: { id, tripId: trip.id, kind: dto.kind, amount: Money.of(dto.amount).round().toString(), notes: dto.notes, status, attachmentId, occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : clock.now(), createdBy: actor.userId } });
       await this.audit.record(tx, actor, { action: 'EXPENSE', entity: 'distribution.trip', entityId: trip.id, after: { docNo: trip.docNo, kind: dto.kind, amount: dto.amount, status, via } });
     });
   }
@@ -351,11 +351,11 @@ export class TripsService {
               const brief = (await this.scope.sales.deliveryBriefs(tx, actor.companyId, { ids: [s.docId] }))[0]!;
               await this.scope.sales.confirmDelivery(tx, op, s.docId, { receiverName: 'Tidak dikunjungi', notes: 'Tidak dikunjungi', lines: brief.lines.map((l) => ({ deliveryLineId: l.id, qtyAccepted: '0' })) });
             }
-            await tx.tripStop.update({ where: { id: s.id }, data: { status: 'FAILED', reason: 'Tidak dikunjungi', confirmedVia: via, confirmedBy: actor.userId, confirmedAt: new Date() } });
+            await tx.tripStop.update({ where: { id: s.id }, data: { status: 'FAILED', reason: 'Tidak dikunjungi', confirmedVia: via, confirmedBy: actor.userId, confirmedAt: clock.now() } });
           }
           // DST-R06: what customers did not accept goes back to STAGING now that the truck is home.
           for (const s of [...trip.stops].filter((x) => x.kind === 'DELIVERY').sort((a, b) => a.docId.localeCompare(b.docId))) await this.scope.sales.returnToWarehouse(tx, op, s.docId);
-          await tx.trip.update({ where: { id }, data: { status: 'RETURNED', returnedAt: new Date(), kmEnd: dto.kmEnd, version: { increment: 1 } } });
+          await tx.trip.update({ where: { id }, data: { status: 'RETURNED', returnedAt: clock.now(), kmEnd: dto.kmEnd, version: { increment: 1 } } });
           await this.audit.record(tx, actor, { action: 'RETURN', entity: 'distribution.trip', entityId: id, after: { docNo: trip.docNo, via, kmEnd: dto.kmEnd } });
         },
         { timeoutMs: 120_000 },
@@ -398,7 +398,7 @@ export class TripsService {
           await tx.tripSettlement.create({
             data: { id: sid, companyId: actor.companyId, tripId: id, docNo, settleDate: toDate(dto.settleDate), cashAdvance: pos.cashAdvance, expenseApproved: pos.expenseApproved, expenseRejected: pos.expenseRejected, cashCollected: pos.cashCollected, giroCollected: pos.giroCollected, expectedDeposit: pos.expectedDeposit, actualDeposit: actual.toString(), difference: result.difference, reason: dto.reason, cashAccountId: office.id, journalId: j?.id ?? null, settledBy: actor.userId },
           });
-          await tx.trip.update({ where: { id }, data: { status: 'SETTLED', settledAt: new Date(), version: { increment: 1 } } });
+          await tx.trip.update({ where: { id }, data: { status: 'SETTLED', settledAt: clock.now(), version: { increment: 1 } } });
           await this.event(tx, actor, DistributionEvents.TripSettled, trip, { settlementNo: docNo, expectedDeposit: pos.expectedDeposit, actualDeposit: actual.toString(), difference: result.difference });
           await this.audit.record(tx, actor, { action: 'SETTLE', entity: 'distribution.trip', entityId: id, after: { docNo: trip.docNo, settlement: docNo, expected: pos.expectedDeposit, actual: actual.toString(), difference: result.difference, reason: dto.reason } });
         },
@@ -423,7 +423,7 @@ export class TripsService {
     };
     const done = await replay();
     if (done) return done;
-    const occurredAt = meta.occurredAt ? new Date(meta.occurredAt) : new Date();
+    const occurredAt = meta.occurredAt ? new Date(meta.occurredAt) : clock.now();
     const row = { clientOpId: meta.clientOpId, companyId: actor.companyId, tripId, userId: actor.userId, kind, payload: payload as Prisma.InputJsonValue, occurredAt };
     let authorised = false;
     try {
@@ -472,7 +472,7 @@ export class TripsService {
       const r = await tx.offlineOp.findFirst({ where: { clientOpId, companyId: actor.companyId, status: 'CONFLICT' } });
       if (!r) throw new DomainError('DST_OP_NOT_FOUND', 'Aksi tidak ditemukan');
       await this.lock(tx, actor, r.tripId, 'DISPATCHER');
-      await tx.offlineOp.update({ where: { clientOpId }, data: { resolvedAt: new Date(), resolvedBy: actor.userId } });
+      await tx.offlineOp.update({ where: { clientOpId }, data: { resolvedAt: clock.now(), resolvedBy: actor.userId } });
       await this.audit.record(tx, actor, { action: 'RESOLVE_CONFLICT', entity: 'distribution.offline_op', entityId: clientOpId, after: { kind: r.kind, error: r.error } });
     });
   }

@@ -172,7 +172,7 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
   }
 
   for (const p of ALL_PERMISSIONS) {
-    await db.permission.upsert({ where: { key: p.key }, create: p, update: { description: p.description } });
+    await db.permission.upsert({ where: { key: p.key }, create: { key: p.key, description: p.description }, update: { description: p.description } });
   }
 
   const roleIds: Record<string, string> = {};
@@ -183,7 +183,8 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       update: { isSystem: r.isSystem ?? false },
     });
     roleIds[r.code] = role.id;
-    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.map((p) => p.key) : r.permissions;
+    // ADR-030: 'ALL' (ADMIN) excludes permissions marked admin: false (the simulator clock).
+    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : r.permissions;
     await db.rolePermission.createMany({
       data: keys.map((k) => ({ roleId: role.id, permissionKey: k })),
       skipDuplicates: true,

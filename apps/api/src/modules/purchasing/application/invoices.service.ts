@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import { PRICE_TOLERANCE_PCT, type InvoiceDto, type InvoiceInputDto, type InvoiceStatus, type InvoiceSummaryDto, type Paginated, type PurchasingListQuery } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -77,7 +77,7 @@ export class InvoicesService {
         // Supplier invoices are DPP-based; VAT added at the company rate (input VAT, ADR-015).
         const totals = documentTotals(lines.map((l) => l.amount), { vatRate: vat.vatRate, pricesIncludeVat: false });
         const id = uuidv7();
-        const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PI', branchId: null, date: new Date() });
+        const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PI', branchId: null, date: clock.now() });
         const due = dto.dueDate ?? dueDate(dto.invoiceDate, supplier.paymentTermDays);
         await tx.supplierInvoice.create({
           data: {
@@ -95,7 +95,7 @@ export class InvoicesService {
             mismatchCount: mismatches,
             notes: dto.notes,
             createdBy: actor.userId,
-            decidedAt: mismatches ? null : new Date(),
+            decidedAt: mismatches ? null : clock.now(),
             lines: { create: lines },
           },
         });
@@ -133,7 +133,7 @@ export class InvoicesService {
     if (inv.status !== 'PENDING_APPROVAL') return;
     assertInvoicePending(inv.status as InvoiceStatus);
     if (approved) {
-      await tx.supplierInvoice.update({ where: { id }, data: { status: 'READY', decidedAt: new Date() } });
+      await tx.supplierInvoice.update({ where: { id }, data: { status: 'READY', decidedAt: clock.now() } });
       await this.ready(tx, actor, id);
     } else {
       for (const l of inv.lines) {
@@ -141,7 +141,7 @@ export class InvoicesService {
         const next = Quantity.of(g.qtyInvoiced.toString()).minus(l.qty.toString());
         await tx.goodsReceiptLine.update({ where: { id: g.id }, data: { qtyInvoiced: next.isNegative() ? '0' : next.toString() } });
       }
-      await tx.supplierInvoice.update({ where: { id }, data: { status: 'REJECTED', decidedAt: new Date() } });
+      await tx.supplierInvoice.update({ where: { id }, data: { status: 'REJECTED', decidedAt: clock.now() } });
     }
     await this.audit.record(tx, actor, { action: approved ? 'APPROVE' : 'REJECT', entity: 'purchasing.invoice', entityId: id, after: { docNo: inv.docNo } });
   }

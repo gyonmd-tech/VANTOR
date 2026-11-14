@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { CountDto, CountEntriesDto, CountStatus, CountSummaryDto, CreateCountDto, DocListQuery, Paginated } from '@vantor/contracts';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -51,7 +51,7 @@ export class CountsService {
         throw new DomainError('INV_LOCATION_COUNT_CONFLICT', `Rak ${busy.join(', ')} sedang di-opname sesi lain`, { locations: busy });
       }
 
-      const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'CNT', branchId: wh.branchId, date: new Date() });
+      const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'CNT', branchId: wh.branchId, date: clock.now() });
       const snapshot = await tx.stockBalance.findMany({
         where: { locationId: { in: locationIds }, NOT: { qtyOnHand: 0 } },
         select: { locationId: true, productId: true, batchId: true, qtyOnHand: true },
@@ -85,7 +85,7 @@ export class CountsService {
     return this.act(actor, id, 'count', async (tx, c, wh) => {
       const lockedLocs = new Set((await tx.locationLock.findMany({ where: { countId: c.id } })).map((l) => l.locationId));
       const products = await this.scope.products.stockInfo(tx, actor.companyId, dto.entries.map((e) => e.productId));
-      const now = new Date();
+      const now = clock.now();
       for (const [i, e] of dto.entries.entries()) {
         if (!lockedLocs.has(e.locationId)) throw new DomainError('INV_LOCATION_NOT_IN_COUNT', `Baris ${i + 1}: rak ini bukan bagian opname ${c.docNo}`);
         const p = products.get(e.productId);
@@ -115,7 +115,7 @@ export class CountsService {
       const variances = countVariances(
         c.lines.map((l) => ({ locationId: l.locationId, productId: l.productId, batchId: l.batchId, systemQty: l.systemQty.toString(), countedQty: l.countedQty?.toString() ?? null })),
       );
-      const now = new Date();
+      const now = clock.now();
       if (variances.length === 0) {
         await tx.locationLock.deleteMany({ where: { countId: c.id } });
         return { status: 'POSTED', submittedAt: now, postedAt: now };

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money } from '@vantor/domain-kit';
+import { DomainError, Money, clock } from '@vantor/domain-kit';
 import type { ChecklistItemDto, PeriodChecklistDto, PeriodDto } from '@vantor/contracts';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../../platform/audit/audit.service.js';
@@ -137,7 +137,7 @@ export class PeriodsService {
       if (row.status === 'CLOSED') throw new DomainError('ACC_PERIOD_STATE_CONFLICT', `Periode ${periodLabel(p)} sudah ditutup`);
       const c = await this.checklist(actor, p, tx);
       if (!c.canClose) throw new DomainError('ACC_PERIOD_NOT_READY', `Checklist belum lengkap: ${c.items.filter((i) => i.blocking && !i.ok).map((i) => i.label).join('; ')}`);
-      await tx.fiscalPeriod.update({ where: { id: row.id }, data: { status: 'CLOSED', closedAt: new Date(), closedBy: actor.userId } });
+      await tx.fiscalPeriod.update({ where: { id: row.id }, data: { status: 'CLOSED', closedAt: clock.now(), closedBy: actor.userId } });
       await this.audit.record(tx, actor, { action: 'CLOSE', entity: 'accounting.period', entityId: row.id, after: { period: periodLabel(p) } });
       return (await this.listIn(tx, actor)).find((x) => x.id === row.id)!;
     });

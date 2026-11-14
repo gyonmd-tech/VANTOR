@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError } from '@vantor/domain-kit';
+import { DomainError, clock } from '@vantor/domain-kit';
 import type { PrismaService, Tx } from '../../../platform/prisma/prisma.service.js';
 import { canAccessBranch, type Actor } from '../../../platform/auth/actor.js';
 import { OrganizationFacade, type EmployeeInfo, type WarehouseInfo } from '../../core/organization/public/organization.facade.js';
@@ -15,7 +15,7 @@ import { PurchasingFacade } from '../../purchasing/public/purchasing.facade.js';
 export type Db = Tx | PrismaService;
 export const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 export const toDate = (s: string) => new Date(`${s}T00:00:00Z`);
-export const jakartaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+export const jakartaToday = () => clock.today();
 export const ref = (r: { id: string; code: string; name: string } | undefined, id: string) => (r ? { id: r.id, code: r.code, name: r.name } : { id, code: '?', name: '?' });
 
 /** Lookups & checks shared by the distribution services — other modules only through their facades (ADR-001). */

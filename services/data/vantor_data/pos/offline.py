@@ -21,6 +21,8 @@ import httpx
 from argon2.low_level import Type, hash_secret_raw
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from vantor_data.sim import clock as sim_clock
+
 
 def open_key(user: dict, pin: str) -> bytes:
     """The user's signing key from the pack, opened with their PIN (ADR-028 §7)."""
@@ -78,7 +80,7 @@ class OfflineTerminal:
     """A device: token headers only (no cookie), like a register that restarted offline."""
 
     def __init__(self, api: str, terminal_id: str, token: str) -> None:
-        self.http = httpx.Client(base_url=api, timeout=120)
+        self.http = sim_clock.attach(httpx.Client(base_url=api, timeout=120))
         self.h = {"x-pos-terminal": terminal_id, "x-pos-device": token}
 
     def pack(self) -> dict:

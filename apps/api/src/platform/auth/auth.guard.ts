@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { DomainError } from '@vantor/domain-kit';
 import { IS_PUBLIC, REQUIRED_PERMISSION, type RequestWithActor } from './actor.js';
 import { CSRF_HEADER, SESSION_COOKIE, SessionService } from './session.service.js';
+import { applySimDate } from '../clock/sim-clock.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -38,6 +39,7 @@ export class AuthGuard implements CanActivate {
 
     const { csrfToken: _csrf, ...rest } = actor;
     req.actor = rest;
+    applySimDate(rest.permissions);
 
     const required = this.reflector.getAllAndOverride<string | undefined>(REQUIRED_PERMISSION, targets);
     if (required && !rest.permissions.has(required)) {

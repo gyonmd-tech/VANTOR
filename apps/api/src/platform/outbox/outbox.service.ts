@@ -3,6 +3,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { AppConfig } from '../../config.js';
 import { PrismaService, type Tx } from '../prisma/prisma.service.js';
 import type { DomainEvent, OutboxHandler } from './domain-event.js';
+import { runAtBusinessTime } from '../clock/sim-clock.js';
 
 export const MAX_ATTEMPTS = 5;
 const BATCH_SIZE = 50;
@@ -84,7 +85,10 @@ export class OutboxService implements OnModuleInit, OnModuleDestroy {
         try {
           // Each event gets a savepoint so one failing handler does not roll back the whole batch.
           await tx.$executeRawUnsafe('SAVEPOINT outbox_evt');
-          for (const h of this.handlersFor(row.payload.type)) await h.handle(row.payload, tx);
+          const at = new Date(row.payload.occurredAt);
+          await runAtBusinessTime(Number.isNaN(at.getTime()) ? null : at, async () => {
+            for (const h of this.handlersFor(row.payload.type)) await h.handle(row.payload, tx);
+          });
           await tx.$executeRawUnsafe('RELEASE SAVEPOINT outbox_evt');
           await tx.outboxEvent.update({
             where: { id: row.id },

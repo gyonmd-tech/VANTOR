@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { MovementType } from '@vantor/contracts';
 import { Prisma } from '../../../generated/prisma/client.js';
 import type { Tx } from '../../../platform/prisma/prisma.service.js';
@@ -162,7 +162,7 @@ export class StockEngine {
       UPDATE inventory.stock_balances b SET qty_on_hand = v.qty, qty_reserved = v.reserved, updated_at = now()
       FROM unnest(${updates.map((u) => u.id)}::uuid[], ${updates.map((u) => u.qty)}::numeric[], ${updates.map((u) => u.reserved)}::numeric[]) AS v(id, qty, reserved)
       WHERE b.id = v.id`;
-    const now = new Date();
+    const now = clock.now();
     await tx.stockMovement.createMany({
       data: posted.map((l) => ({
         id: uuidv7(),

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { OpenRequestLineDto, Paginated, PurchasingListQuery, RequestDto, RequestInputDto, RequestStatus, RequestSummaryDto } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -26,7 +26,7 @@ export class RequestsService {
       const wh = await this.scope.warehouse(tx, actor, dto.warehouseId);
       const lines = await this.buildLines(tx, actor, dto);
       const id = uuidv7();
-      const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PR', branchId: wh.branchId, date: new Date() });
+      const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PR', branchId: wh.branchId, date: clock.now() });
       await tx.purchaseRequest.create({
         data: { id, companyId: actor.companyId, docNo, warehouseId: wh.id, status: 'DRAFT', notes: dto.notes, createdBy: actor.userId, lines: { create: lines } },
       });
@@ -46,7 +46,7 @@ export class RequestsService {
   }
 
   submit(actor: Actor, id: string, version: number): Promise<RequestDto> {
-    return this.act(actor, id, version, 'submit', async () => ({ status: 'SUBMITTED', submittedAt: new Date() }));
+    return this.act(actor, id, version, 'submit', async () => ({ status: 'SUBMITTED', submittedAt: clock.now() }));
   }
 
   cancel(actor: Actor, id: string, version: number): Promise<RequestDto> {

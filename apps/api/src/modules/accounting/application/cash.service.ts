@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, uuidv7, clock } from '@vantor/domain-kit';
 import type { AccountingListQuery, CashAccountDto, CashAccountInput, CashBookDto, CashVoucherDto, CashVoucherInput, Paginated } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -166,12 +166,12 @@ export class CashService {
       }),
       { createdBy: v.createdBy },
     );
-    await tx.cashVoucher.update({ where: { id }, data: { status: 'POSTED', journalId: j?.id ?? null, decidedAt: new Date() } });
+    await tx.cashVoucher.update({ where: { id }, data: { status: 'POSTED', journalId: j?.id ?? null, decidedAt: clock.now() } });
     await this.audit.record(tx, actor, { action: 'POST', entity: 'accounting.cash_voucher', entityId: id, after: { docNo: v.docNo, journal: j?.entryNo } });
   }
 
   async rejectVoucher(tx: Tx, actor: Actor, id: string): Promise<void> {
-    const n = await tx.cashVoucher.updateMany({ where: { id, status: 'PENDING_APPROVAL' }, data: { status: 'REJECTED', decidedAt: new Date() } });
+    const n = await tx.cashVoucher.updateMany({ where: { id, status: 'PENDING_APPROVAL' }, data: { status: 'REJECTED', decidedAt: clock.now() } });
     if (n.count) await this.audit.record(tx, actor, { action: 'REJECT', entity: 'accounting.cash_voucher', entityId: id });
   }
 

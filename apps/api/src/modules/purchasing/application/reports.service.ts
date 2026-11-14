@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Money, Quantity } from '@vantor/domain-kit';
+import { Money, Quantity, clock } from '@vantor/domain-kit';
 import type { OutstandingRowDto, PurchasingSummaryDto } from '@vantor/contracts';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import type { Actor } from '../../../platform/auth/actor.js';
 import { PurchasingScope, dateOnly, productRef, supplierRef, whRef } from './support.js';
 
 const OPEN = ['APPROVED', 'PARTIAL'];
-const jakartaToday = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+const jakartaToday = () => clock.today();
 
 /** Read side of purchasing (spec C10). */
 @Injectable()

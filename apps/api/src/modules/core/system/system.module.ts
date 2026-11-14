@@ -14,6 +14,7 @@ import { SystemService } from './system.service.js';
 export const SYSTEM_PERMISSIONS: PermissionDef[] = [
   { key: P.system.view, description: 'Melihat analitik sistem, antrean event, dan sesi' },
   { key: P.system.manage, description: 'Mengulang event gagal dan mencabut sesi pengguna' },
+  { key: P.sim.clock, description: 'Akun simulator: memakai tanggal simulasi (hanya dev/demo, SIMULATION_ENABLED)', admin: false },
 ];
 
 @Controller()

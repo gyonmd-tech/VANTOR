@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, uuidv7, clock } from '@vantor/domain-kit';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import type { PrismaService, Tx } from '../../../../platform/prisma/prisma.service.js';
 import { OutboxService } from '../../../../platform/outbox/outbox.service.js';
@@ -52,7 +52,7 @@ export class ApprovalFacade {
         status,
         currentLevel: plan[0]?.level ?? null,
         summary: input.summary as Prisma.InputJsonValue,
-        decidedAt: status === 'AUTO_APPROVED' ? new Date() : null,
+        decidedAt: status === 'AUTO_APPROVED' ? clock.now() : null,
         steps: {
           create: plan.map((s, i) => ({
             id: uuidv7(),
@@ -92,7 +92,7 @@ export class ApprovalFacade {
   async cancel(tx: Tx, actor: Actor, docType: string, docId: string): Promise<boolean> {
     const r = await tx.approvalRequest.updateMany({
       where: { companyId: actor.companyId, docType, docId, status: 'PENDING' },
-      data: { status: 'CANCELLED', currentLevel: null, decidedAt: new Date() },
+      data: { status: 'CANCELLED', currentLevel: null, decidedAt: clock.now() },
     });
     return r.count > 0;
   }

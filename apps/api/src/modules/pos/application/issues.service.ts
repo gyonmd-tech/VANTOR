@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError } from '@vantor/domain-kit';
+import { DomainError, clock } from '@vantor/domain-kit';
 import type { Paginated, SyncIssueDto, SyncIssueKind } from '@vantor/contracts';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../../platform/audit/audit.service.js';
@@ -54,7 +54,7 @@ export class PosIssuesService {
       const r = await tx.posSyncIssue.findFirst({ where: { id, companyId: actor.companyId } });
       if (!r || !canAccessBranch(actor, r.branchId)) throw new DomainError('POS_ISSUE_NOT_FOUND', 'Catatan tidak ditemukan');
       if (r.status !== 'OPEN') throw new DomainError('POS_ISSUE_STATE_CONFLICT', 'Sudah diselesaikan');
-      await tx.posSyncIssue.update({ where: { id }, data: { status: 'RESOLVED', note, resolvedBy: actor.userId, resolvedAt: new Date() } });
+      await tx.posSyncIssue.update({ where: { id }, data: { status: 'RESOLVED', note, resolvedBy: actor.userId, resolvedAt: clock.now() } });
       await this.audit.record(tx, actor, { action: 'RESOLVE_SYNC_ISSUE', entity: 'pos.sync_issue', entityId: id, after: { kind: r.kind, docNo: r.docNo, note } });
     });
   }

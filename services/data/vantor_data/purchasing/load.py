@@ -19,11 +19,12 @@ import httpx
 from vantor_data.env import load_env
 from vantor_data.master.generate import generate
 from vantor_data.purchasing.plan import plan_orders
+from vantor_data.sim import clock as sim_clock
 
 
 class Client:
     def __init__(self, base: str, username: str, password: str) -> None:
-        self.http = httpx.Client(base_url=base, timeout=120)
+        self.http = sim_clock.attach(httpx.Client(base_url=base, timeout=120))
         r = self.http.post("/api/v1/auth/login", json={"username": username, "password": password})
         if r.status_code != 200:
             sys.exit(f"Login {username} gagal ({r.status_code}): {r.text}")

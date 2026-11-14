@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { Paginated, SalesListQuery, SoApprovalReason, SoDto, SoInput, SoPreviewDto, SoStatus, SoSummaryDto } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -266,7 +266,7 @@ export class OrdersService {
       const picks = await this.scope.inventory.reserve(tx, actor, { warehouseId: so.warehouseId, items: [{ productId: l.productId, qtyBase }] });
       if (picks.length) await tx.soReservation.createMany({ data: picks.map((p) => ({ id: uuidv7(), orderLineId: l.id, locationId: p.locationId, batchId: p.batchId, qtyBase: p.qtyBase })) });
     }
-    await tx.salesOrder.update({ where: { id: so.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), version: { increment: 1 } } });
+    await tx.salesOrder.update({ where: { id: so.id }, data: { status: 'CONFIRMED', confirmedAt: clock.now(), version: { increment: 1 } } });
   }
 
   /** Approval outcome (handler). Out of stock at approval → back to draft with a note. Idempotent. */

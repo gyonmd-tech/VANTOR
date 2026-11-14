@@ -16,6 +16,8 @@ export const P = {
   approvalRule: { manage: 'core.approval_rule.manage' },
   approval: { decide: 'core.approval.decide' },
   system: { view: 'core.system.view', manage: 'core.system.manage' },
+  /** ADR-030: the simulator account moves the business clock (dev/demo only; not granted to ADMIN). */
+  sim: { clock: 'core.sim.clock' },
   audit: { view: 'core.audit.view' },
   stock: { view: 'inventory.stock.view', viewCost: 'inventory.stock.view_cost' },
   transfer: { request: 'inventory.transfer.request', manage: 'inventory.transfer.manage', receive: 'inventory.transfer.receive' },
