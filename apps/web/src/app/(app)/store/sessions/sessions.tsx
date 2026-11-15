@@ -14,6 +14,7 @@ import { SessionSummary } from '@/features/pos/session-summary';
 import { DenominationCounter, countTotal } from '@/features/pos/count';
 import { api, ApiError } from '@/lib/api';
 import { formatDateTime, formatRupiah } from '@/lib/format';
+import { ListStrip } from '@/features/analytics/strip';
 
 type Tab = 'sessions' | 'sales' | 'issues';
 
@@ -37,6 +38,7 @@ export function Sessions() {
   return (
     <>
       <PageHeader title="Sesi kasir & struk" description="Setiap kasir punya sesi laci sendiri. Selisih di atas batas diverifikasi Kepala Toko; struk bisa dicari dan dicetak ulang." />
+      <ListStrip page="sessions" />
       <div className="flex flex-wrap items-center gap-2">
         <Tabs<Tab>
           value={tab}

@@ -14,6 +14,7 @@ import { purKeys, useOpenRequestLines, useOrders } from '@/features/purchasing/a
 import { PurStatus, SupplierSelect, statusOptions } from '@/features/purchasing/ui';
 import { api, ApiError } from '@/lib/api';
 import { formatDate, formatQty, formatRupiah } from '@/lib/format';
+import { ListStrip } from '@/features/analytics/strip';
 
 const day = (iso: string | null) => (iso ? formatDate(`${iso}T00:00:00+07:00`) : '—');
 
@@ -44,6 +45,7 @@ export default function OrdersPage() {
           ) : null
         }
       />
+      <ListStrip page="po" />
       <div className="flex flex-wrap gap-2">
         <Dropdown label="Status" variant="filter" prefix="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={statusOptions('order')} />
         {canManage ? <SupplierSelect variant="filter" allowAll value={supplierId} onChange={(v) => { setSupplierId(v); setPage(1); }} /> : null}

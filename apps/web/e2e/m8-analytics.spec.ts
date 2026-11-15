@@ -31,6 +31,12 @@ test('Analitik: lima halaman tampil dengan waktu data, periode, dan grafik', asy
     await expect(page.getByTestId('workspace-switch')).toContainText('Analitik');
     if (shots) await page.screenshot({ path: `${shots}/analytics-${slug}.png`, fullPage: true });
   }
+  // List pages carry a summary strip: live numbers + a trend from the marts (D11).
+  for (const path of ['/purchasing/orders', '/sales/orders', '/distribution/trips', '/store/sessions', '/inventory']) {
+    await page.goto(path);
+    await expect(page.getByRole('region', { name: 'Ringkasan' })).toBeVisible();
+  }
+  if (shots) await page.goto('/purchasing/orders').then(() => page.waitForTimeout(1500)).then(() => page.screenshot({ path: `${shots}/strip-po.png` }));
   await page.goto('/analytics/sales');
   await page.getByRole('button', { name: '30 hari' }).click();
   await expect(page.getByRole('button', { name: '30 hari' })).toHaveAttribute('aria-pressed', 'true');
