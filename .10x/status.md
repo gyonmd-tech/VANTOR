@@ -188,4 +188,9 @@
 - [x] Desain bagian 3 (forecast, usulan min/max, ruang kerja, tes, rilis) disetujui → spec `.10x/specs/2026-11-14-m8-data-platform-design.md`, ADR-030/031/032, rencana 10 tugas (`decisions/engineering-manager/m8-data-platform.md`), branch `feat/m8-data-platform`
 - [ ] Tinjauan spec oleh pemilik → implementasi
 - [x] Tugas 1 jam simulasi (de3c70e); DB demo `vantor_demo` + api-demo :4100; setup simulator + aktor kasir (4d0f921, uji 3 hari: 245 struk, 0 Perlu dicek)
-- [ ] Lanjut: aktor purchasing (`sim/purchasing.py` ditulis, belum dipasang di `sim/actors.py` & belum diuji), lalu grosir/distribusi (pakai ulang `distribution/load.Seeder.run_trip`), keuangan & tutup periode
+- [x] Simulator lengkap: purchasing, grosir & distribusi (pakai ulang Seeder M6), kasir, keuangan + tutup buku; uji profil kecil 30 hari di `vantor_demo` (986 struk, 119 SO, 45 trip, 12 PO, Okt ditutup)
+- [x] dbt: 15 mart + uji rekonsiliasi (49 lulus), `uv run analytics-dbt`, otomatis di akhir `sim`
+- [x] Ruang kerja: `/start`, sidebar per ruang kerja, alur masuk, preferensi server; E2E
+- [x] Modul API `analytics` + 5 halaman Analitik + strip ringkasan di 9 halaman daftar; E2E
+- [x] Forecast + usulan min/max (API propose/list/decide, UI persetujuan + grafik); integration 5/5, E2E
+- [ ] Run penuh 12 bulan di `vantor_demo` (perlu buat ulang DB demo — menunggu persetujuan pemilik)
