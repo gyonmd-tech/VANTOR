@@ -7,7 +7,7 @@ import { P } from './permissions';
  * `opens`: any one of these permissions makes the workspace available; `paths`: the URL prefixes
  * that belong to it (the active workspace follows the page you open).
  */
-export type WorkspaceIcon = 'box' | 'cart' | 'doc' | 'truck' | 'store' | 'pos' | 'book' | 'trend' | 'gear';
+export type WorkspaceIcon = 'box' | 'cart' | 'doc' | 'truck' | 'store' | 'pos' | 'book' | 'trend' | 'gear' | 'office';
 export type WorkspaceDef = {
   id: WorkspaceId;
   name: string;
@@ -22,7 +22,7 @@ export type WorkspaceDef = {
   paths: string[];
 };
 
-export const WORKSPACE_IDS = ['gudang', 'purchasing', 'penjualan', 'distribusi', 'toko', 'kasir', 'keuangan', 'analitik', 'admin'] as const;
+export const WORKSPACE_IDS = ['gudang', 'purchasing', 'penjualan', 'distribusi', 'toko', 'kasir', 'keuangan', 'analitik', 'kantor', 'admin'] as const;
 export type WorkspaceId = (typeof WORKSPACE_IDS)[number];
 
 export const WORKSPACES: WorkspaceDef[] = [
@@ -34,6 +34,7 @@ export const WORKSPACES: WorkspaceDef[] = [
   { id: 'kasir', name: 'Kasir', short: 'Kasir', description: 'Layar jualan di terminal toko', color: '#16181A', ink: '#FFFFFF', icon: 'pos', home: '/pos', opens: [P.posSale.create], paths: ['/pos'] },
   { id: 'keuangan', name: 'Keuangan', short: 'Keuangan', description: 'Jurnal, kas & bank, dan tutup buku bulanan', color: '#6447B5', ink: '#FFFFFF', icon: 'book', home: '/accounting/payables', opens: [P.ap.view, P.accReport.view], paths: ['/accounting'] },
   { id: 'analitik', name: 'Analitik', short: 'Analitik', description: 'Tren penjualan, stok, piutang, dan kinerja', color: '#0F766E', ink: '#FFFFFF', icon: 'trend', home: '/analytics/sales', opens: [P.analytics.sales, P.analytics.stock, P.analytics.finance, P.analytics.store, P.analytics.delivery], paths: ['/analytics'] },
+  { id: 'kantor', name: 'Kantor 3D', short: 'Kantor 3D', description: 'Lihat perusahaan bekerja: putar ulang hari atau pantau langsung', color: '#0E7490', ink: '#FFFFFF', icon: 'office', home: '/office', opens: [P.office.view], paths: ['/office'] },
   { id: 'admin', name: 'Administrasi', short: 'Admin', description: 'Pengguna, hak akses, dan pengaturan', color: '#BE185D', ink: '#FFFFFF', icon: 'gear', home: '/admin', opens: [P.system.view, P.user.view, P.setting.view, P.branch.view], paths: ['/admin'] },
 ];
 
