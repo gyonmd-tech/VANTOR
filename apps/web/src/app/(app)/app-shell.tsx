@@ -13,6 +13,7 @@ import { useMe } from '@/features/auth/use-me';
 import { roleLabel } from '@/features/dashboard/roles';
 import { useUserCards } from '@/features/profile/api';
 import { useNavTree } from '@/features/shell/nav';
+import { useActiveWorkspace, WorkspaceGlyph } from '@/features/workspace/workspace';
 import { useNavPrefs } from '@/features/shell/prefs';
 import { NAV_SEARCH_ID, NavTree } from '@/features/shell/sidebar';
 import { api, ApiError } from '@/lib/api';
@@ -53,6 +54,34 @@ function UserCard({ rail, onLogout }: { rail?: boolean; onLogout: () => void }) 
         <IconLogout size={16} />
       </button>
     </div>
+  );
+}
+
+/** Head of the sidebar: the active workspace; opens the workspace picker (ADR-032). */
+function WorkspaceSwitch({ rail }: { rail?: boolean }) {
+  const { active, all } = useActiveWorkspace();
+  if (all.length < 2) return null;
+  const label = active ? `Ruang kerja: ${active.name}. Pindah ruang kerja` : 'Pilih ruang kerja';
+  if (rail) {
+    return (
+      <Link href="/start" aria-label={label} title={label} className="inline-flex h-10 w-10 items-center justify-center rounded-full" style={{ background: active?.color ?? 'var(--color-surface-2)', color: active?.ink ?? 'inherit' }}>
+        {active ? <WorkspaceGlyph icon={active.icon} size={18} /> : '…'}
+      </Link>
+    );
+  }
+  return (
+    <Link href="/start" aria-label={label} data-testid="workspace-switch" className="flex items-center gap-2.5 rounded-card bg-surface-2 p-2 hover:brightness-[0.98]">
+      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" style={{ background: active?.color ?? 'var(--color-surface)', color: active?.ink ?? 'inherit' }}>
+        {active ? <WorkspaceGlyph icon={active.icon} size={18} /> : null}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-muted">Ruang kerja</span>
+        <span className="block truncate text-sm font-medium">{active?.name ?? 'Pilih ruang kerja'}</span>
+      </span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M7 7h11l-3-3M17 17H6l3 3" />
+      </svg>
+    </Link>
   );
 }
 
@@ -102,6 +131,7 @@ function DesktopSidebar({ onLogout }: { onLogout: () => void }) {
             <IconSidebar size={16} />
           </button>
         </div>
+        <WorkspaceSwitch rail={rail} />
         <NavTree sections={sections} pathname={pathname} mode={rail ? 'rail' : 'wide'} openGroups={prefs.open} onToggle={toggleGroup} />
         <div className={clsx('mt-auto flex flex-col gap-2.5', rail && 'items-center')}>
           <ApprovalCard pending={pending} rail={rail} />
@@ -152,6 +182,7 @@ function MobileHeader({ onLogout }: { onLogout: () => void }) {
                 <IconClose size={16} />
               </button>
             </div>
+            <WorkspaceSwitch />
             <NavTree sections={sections} pathname={pathname} mode="drawer" openGroups={prefs.open} onToggle={toggleGroup} onNavigate={() => setOpen(false)} />
             <div className="mt-auto flex flex-col gap-2.5">
               <ApprovalCard pending={pending} />

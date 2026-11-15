@@ -16,8 +16,8 @@ test('login: remember this device, then sign in again with password only', async
   await page.getByLabel('Kata sandi', { exact: true }).fill(demoPassword);
   await page.getByLabel('Ingat perangkat ini').check();
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
-  await expect(page.getByRole('link', { name: 'Vantor — dashboard' }).getByRole('img', { name: 'Vantor' }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|admin)(\/|\?|$)/);
+  await expect(page.getByRole('img', { name: 'Vantor' }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Keluar', exact: true }).first().click();
   await expect(page).toHaveURL(/\/login/);
@@ -29,7 +29,7 @@ test('login: remember this device, then sign in again with password only', async
   }
   await page.getByLabel('Kata sandi', { exact: true }).fill(demoPassword);
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|admin)(\/|\?|$)/);
 
   // Switch account → plain form again; forget the saved account
   await page.getByRole('button', { name: 'Keluar', exact: true }).first().click();

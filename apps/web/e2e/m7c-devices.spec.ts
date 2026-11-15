@@ -8,7 +8,7 @@ const shots = process.env.PROFILE_SHOTS;
 const PIN = '730519';
 const RUN = Date.now().toString(36).toUpperCase().slice(-5);
 
-async function login(page: Page, username: string, password: string, home: RegExp = /\/dashboard/) {
+async function login(page: Page, username: string, password: string, home: RegExp = /\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|admin)(\/|\?|$)/) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Username').fill(username);

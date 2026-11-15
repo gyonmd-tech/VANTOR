@@ -5,7 +5,8 @@ import { landingAfterLogin, workspaceOfPath, workspacesFor } from './workspaces'
 describe('ruang kerja (ADR-032)', () => {
   it('dibuka oleh izin', () => {
     expect(workspacesFor([P.posSale.create]).map((w) => w.id)).toEqual(['kasir']);
-    expect(workspacesFor([P.stock.view, P.purchaseOrder.view]).map((w) => w.id)).toEqual(['gudang', 'purchasing']);
+    expect(workspacesFor([P.stock.view, P.posSale.create]).map((w) => w.id)).toEqual(['kasir']); // a cashier may look up stock
+    expect(workspacesFor([P.transfer.manage, P.purchaseOrder.view]).map((w) => w.id)).toEqual(['gudang', 'purchasing']);
     expect(workspacesFor([])).toEqual([]);
   });
 
@@ -16,7 +17,7 @@ describe('ruang kerja (ADR-032)', () => {
   });
 
   it('tujuan setelah masuk', () => {
-    const multi = [P.stock.view, P.purchaseOrder.view];
+    const multi = [P.transfer.manage, P.purchaseOrder.view];
     expect(landingAfterLogin({ next: '/purchasing/orders/x', permissions: multi, lastWorkspace: null, openLast: false })).toBe('/purchasing/orders/x');
     expect(landingAfterLogin({ next: '//evil.example', permissions: multi, lastWorkspace: null, openLast: false })).toBe('/start');
     expect(landingAfterLogin({ next: null, permissions: [P.posSale.create], lastWorkspace: null, openLast: false })).toBe('/pos');

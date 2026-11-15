@@ -26,7 +26,7 @@ export const WORKSPACE_IDS = ['gudang', 'purchasing', 'penjualan', 'distribusi',
 export type WorkspaceId = (typeof WORKSPACE_IDS)[number];
 
 export const WORKSPACES: WorkspaceDef[] = [
-  { id: 'gudang', name: 'Gudang', short: 'Gudang', description: 'Atur stok dan perpindahan barang antar gudang & toko', color: '#1F7A4D', ink: '#FFFFFF', icon: 'box', home: '/inventory', opens: [P.stock.view], paths: ['/inventory', '/products', '/distribution/pick-lists'] },
+  { id: 'gudang', name: 'Gudang', short: 'Gudang', description: 'Atur stok dan perpindahan barang antar gudang & toko', color: '#1F7A4D', ink: '#FFFFFF', icon: 'box', home: '/inventory', opens: [P.transfer.request, P.transfer.manage, P.count.manage, P.adjustment.create], paths: ['/inventory', '/products', '/distribution/pick-lists'] },
   { id: 'purchasing', name: 'Purchasing', short: 'Purchasing', description: 'Pesan barang ke supplier sampai tagihannya dibayar', color: '#C2410C', ink: '#FFFFFF', icon: 'cart', home: '/purchasing/orders', opens: [P.purchaseOrder.view], paths: ['/purchasing'] },
   { id: 'penjualan', name: 'Penjualan grosir', short: 'Penjualan', description: 'Pesanan pelanggan grosir, faktur, dan penagihan', color: '#2F5BD3', ink: '#FFFFFF', icon: 'doc', home: '/sales/orders', opens: [P.salesOrder.view], paths: ['/sales'] },
   { id: 'distribusi', name: 'Distribusi', short: 'Distribusi', description: 'Antar barang ke pelanggan: muat, kirim, setor COD', color: '#B42318', ink: '#FFFFFF', icon: 'truck', home: '/distribution/trips', opens: [P.trip.view], paths: ['/distribution'] },

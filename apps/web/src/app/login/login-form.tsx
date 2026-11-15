@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { loginSchema, type IdentityColor, type LoginInput, type Motif, type MeResponse, type UserCardDto } from '@vantor/contracts';
+import { landingAfterLogin, loginSchema, type IdentityColor, type LoginInput, type Motif, type MeResponse, type UserCardDto, type WorkspacePrefDto } from '@vantor/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
@@ -126,13 +126,15 @@ export function LoginForm() {
       } else {
         write(saved.filter((a) => a.username !== values.username.trim()));
       }
-      const next = params.get('next');
-      // Driver-only accounts work on the phone page (M6), cashier-only accounts at the register (M7);
-      // everyone else starts at the dashboard.
+      // ADR-032: where to go — `next`, the only workspace, the last one, or the workspace picker.
+      // Driver-only accounts work on the phone page (M6).
       const only = (m: MeResponse, role: string) => m.roles.length > 0 && m.roles.every((r) => r === role);
-      const home = await api<MeResponse>('/auth/me').then((m) => (only(m, 'DRIVER') ? '/driver' : only(m, 'CASHIER') ? '/pos' : '/dashboard')).catch(() => '/dashboard');
-      // Only allow same-site relative paths (prevents open redirect).
-      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : home);
+      const target = await Promise.all([api<MeResponse>('/auth/me'), api<WorkspacePrefDto>('/me/workspace').catch(() => null)])
+        .then(([m, pref]) =>
+          only(m, 'DRIVER') ? '/driver' : landingAfterLogin({ next: params.get('next'), permissions: m.permissions, lastWorkspace: pref?.lastWorkspace ?? null, openLast: pref?.openLastOnLogin ?? true }),
+        )
+        .catch(() => '/start');
+      router.replace(target);
       router.refresh();
     } catch (e) {
       if (e instanceof ApiError) {
