@@ -272,8 +272,8 @@ class Wholesale:
                 paid += 1
         return {"pelunasan": paid} if paid else {}
 
+    def refresh_products(self) -> None:
         """Salesmen offer what the warehouse has: every Monday, items with plenty of stock."""
-        """Salesmen offer what the warehouse has: every Monday, items with plenty of stock (by carton)."""
         avail: dict[str, float] = {}
         page = 1
         while True:
