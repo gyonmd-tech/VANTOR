@@ -97,7 +97,8 @@ class StoreRegister:
             )
             if r.status_code >= 400:
                 raise RuntimeError(f"{self.code}: sesi {s['docNo']} gagal ditutup: {r.text[:200]}")
-            print(f"  ~ {self.code}: sesi {s['docNo']} ({s['businessDate'][:10]}) ditutup saat lanjut")
+            day = s["businessDate"][:10]
+            print(f"  ~ {self.code}: sesi {s['docNo']} ({day}) ditutup saat lanjut")
         return len(rows)
 
     def day(self, d: date, rng: random.Random) -> dict[str, int]:
