@@ -193,4 +193,5 @@
 - [x] Ruang kerja: `/start`, sidebar per ruang kerja, alur masuk, preferensi server; E2E
 - [x] Modul API `analytics` + 5 halaman Analitik + strip ringkasan di 9 halaman daftar; E2E
 - [x] Forecast + usulan min/max (API propose/list/decide, UI persetujuan + grafik); integration 5/5, E2E
-- [ ] Run penuh 12 bulan di `vantor_demo` (perlu buat ulang DB demo — menunggu persetujuan pemilik)
+- [x] Pemilik setuju DB demo dibuat ulang (2026-11-15); `vantor_demo` dihapus & dibuat ulang
+- [ ] Run penuh 12 bulan sedang berjalan (`services/data/out/sim-full.log`, state `out/sim-state.json`; lanjut otomatis dari hari terakhir bila dijalankan ulang). Toko & grosir paralel sejak 25 Nov 2025; insiden mulai-ulang 25 Nov: 257 Perlu dicek diselesaikan dengan catatan, sesi TK-CBT ditutup pada tanggalnya
