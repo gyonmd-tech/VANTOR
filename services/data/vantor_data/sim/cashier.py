@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import functools
 import random
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from vantor_data.pos.history import Numbers, envelope_at, jakarta_at
@@ -282,19 +283,32 @@ class StoreRegister:
 
 
 class Cashiers:
+    """All stores sell in parallel (one pricing process per store: its pipe is not shared)."""
+
     def __init__(self, ctx, admin: Client) -> None:  # noqa: ANN001
-        self.pricer = Pricer()
         stores = sorted(admin.get("/store/stores"), key=lambda s: s["code"])
         if ctx.profile.stores:
             stores = stores[: ctx.profile.stores]
-        self.registers = [StoreRegister(ctx, s, admin, self.pricer, ctx.seed) for s in stores]
+        self.pricers = [Pricer() for _ in stores]
+        self.registers = [
+            StoreRegister(ctx, s, admin, p, ctx.seed)
+            for s, p in zip(stores, self.pricers, strict=True)
+        ]
+        self.pool = ThreadPoolExecutor(max_workers=max(1, len(self.registers)))
 
     def day(self, d: date, rng: random.Random) -> dict[str, int]:
+        seeds = [
+            f"{rng.random()}:{r.code}" for r in self.registers
+        ]  # drawn in order: runs stay reproducible
         out: dict[str, int] = {}
-        for r in self.registers:
-            for k, v in r.day(d, random.Random(f"{rng.random()}:{r.code}")).items():
+        for res in self.pool.map(
+            lambda rs: rs[0].day(d, random.Random(rs[1])), zip(self.registers, seeds, strict=True)
+        ):
+            for k, v in res.items():
                 out[k] = out.get(k, 0) + v
         return out
 
     def close(self) -> None:
-        self.pricer.close()
+        self.pool.shutdown()
+        for p in self.pricers:
+            p.close()

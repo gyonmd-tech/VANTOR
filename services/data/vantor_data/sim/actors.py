@@ -4,6 +4,7 @@ goods arrive, purchasing orders, wholesale sells and delivers, stores sell, fina
 from __future__ import annotations
 
 import random
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from vantor_data.purchasing.load import Client
@@ -24,6 +25,7 @@ class Actors:
         self.finance = Finance(ctx, self.admin)
         self.cashiers = Cashiers(ctx, self.admin)
         self.today: dict[str, int] = {}
+        self.pool = ThreadPoolExecutor(max_workers=1)
 
     def _add(self, stats: dict[str, int]) -> None:
         for k, v in stats.items():
@@ -33,11 +35,15 @@ class Actors:
     def day(self, d: date, rng: random.Random) -> None:
         self.today = {}
         self._add(self.purchasing.day(d, rng))
-        self._add(self.wholesale.day(d, rng))
+        # Wholesale and the stores work at the same time (as in real life); finance settles after.
+        w_rng, c_rng = random.Random(rng.random()), random.Random(rng.random())
+        wholesale = self.pool.submit(self.wholesale.day, d, w_rng)
+        self._add(self.cashiers.day(d, c_rng))
+        self._add(wholesale.result())
         self._add(self.finance.day(d, first=d == self.ctx.start))
-        self._add(self.cashiers.day(d, rng))
         if calendar.month_end(d):
             self._add(self.finance.close_month(d))
 
     def close(self) -> None:
+        self.pool.shutdown()
         self.cashiers.close()
