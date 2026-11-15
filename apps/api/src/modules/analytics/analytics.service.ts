@@ -5,6 +5,7 @@ import type {
   AnalyticsQuery,
   DeliveryAnalyticsDto,
   FinanceAnalyticsDto,
+  ForecastSeriesDto,
   SalesAnalyticsDto,
   StockAnalyticsDto,
   StoreAnalyticsDto,
@@ -116,6 +117,22 @@ export class AnalyticsService {
       byWarehouse: wh.map((r) => ({ warehouse: String(r.warehouse), value: num(r.value) })),
       aging: ['0-30', '31-60', '61-90', '>90'].map((b) => ({ bucket: b, value: num(aging.find((r) => r.bucket === b)?.value) })),
       slow: slow.map((r) => ({ code: String(r.code), name: String(r.name), warehouse: String(r.warehouse), daysSinceSale: numOrNull(r.days_since_sale), value: num(r.value), dead: !!r.dead_stock })),
+      accuracy: (await this.rows(Prisma.sql`SELECT abc, mape, series FROM analytics.forecast_accuracy ORDER BY abc`)).map((r) => ({ abc: String(r.abc), mape: Math.round(num(r.mape)), series: num(r.series) })),
+    };
+  }
+
+  /** Weekly history (12 weeks) and forecast (8 weeks) of one product at one location. */
+  async forecast(productId: string, warehouseId: string): Promise<ForecastSeriesDto> {
+    const hist = await this.rows(Prisma.sql`
+      SELECT date_trunc('week', sales_date)::date AS week, sum(qty_base) AS qty FROM analytics.mart_demand_daily
+      WHERE product_id = ${productId}::uuid AND warehouse_id = ${warehouseId}::uuid AND sales_date > (SELECT max(sales_date) FROM analytics.mart_demand_daily) - 84
+      GROUP BY 1 ORDER BY 1`);
+    const fc = await this.rows(Prisma.sql`
+      SELECT date_trunc('week', forecast_date)::date AS week, sum(qty) AS qty, sum(lo) AS lo, sum(hi) AS hi FROM analytics.forecast_daily
+      WHERE product_id = ${productId}::uuid AND warehouse_id = ${warehouseId}::uuid GROUP BY 1 ORDER BY 1`);
+    return {
+      history: hist.map((r) => ({ week: iso(r.week), qty: num(r.qty) })),
+      forecast: fc.map((r) => ({ week: iso(r.week), qty: num(r.qty), lo: num(r.lo), hi: num(r.hi) })),
     };
   }
 

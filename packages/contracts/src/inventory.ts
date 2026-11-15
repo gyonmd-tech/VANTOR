@@ -388,3 +388,53 @@ export type InventorySummaryDto = {
   topReorder: { product: ProductBrief; warehouseCode: string; onHand: string; minQty: string }[];
   topNegative: { product: ProductBrief; warehouseCode: string; locationCode: string; qtyOnHand: string }[];
 };
+
+// ── M8: forecast-based min/max proposals (ADR-031, spec D8) ──
+export const REORDER_PROPOSAL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', 'SUPERSEDED'] as const;
+export type ReorderProposalStatus = (typeof REORDER_PROPOSAL_STATUSES)[number];
+export const reorderProposalBatchSchema = z.object({
+  runId: z.string().trim().min(1).max(48),
+  proposals: z
+    .array(
+      z.object({
+        productId: z.uuid(),
+        warehouseId: z.uuid(),
+        proposedMin: z.string().regex(/^\d+(\.\d{1,4})?$/),
+        proposedMax: z.string().regex(/^\d+(\.\d{1,4})?$/),
+        dailyForecast: z.string().regex(/^\d+(\.\d{1,4})?$/),
+        leadTimeDays: z.number().int().min(0).max(120),
+        abc: z.enum(['A', 'B', 'C']).nullable(),
+        xyz: z.enum(['X', 'Y', 'Z']).nullable(),
+        reason: z.string().trim().min(3).max(200),
+      }),
+    )
+    .min(1)
+    .max(2000),
+});
+export type ReorderProposalBatch = z.input<typeof reorderProposalBatchSchema>;
+export const reorderProposalQuerySchema = z.object({
+  status: z.enum(REORDER_PROPOSAL_STATUSES).default('PENDING'),
+  warehouseId: z.union([z.uuid(), z.literal('')]).optional().transform((v) => v || undefined),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(50),
+});
+export const reorderProposalDecisionSchema = z.object({ ids: z.array(z.uuid()).min(1).max(500), decision: z.enum(['APPROVE', 'REJECT']) });
+export type ReorderProposalDecision = z.input<typeof reorderProposalDecisionSchema>;
+export type ReorderProposalDto = {
+  id: string;
+  product: ProductBrief;
+  warehouse: WarehouseBrief;
+  currentMin: string | null;
+  currentMax: string | null;
+  proposedMin: string;
+  proposedMax: string;
+  dailyForecast: string;
+  leadTimeDays: number;
+  abc: string | null;
+  xyz: string | null;
+  reason: string;
+  status: ReorderProposalStatus;
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+};

@@ -81,3 +81,53 @@ describe('jam simulasi (ADR-030, DP-R01)', () => {
     expect((await pr(sim1, '1', 'kemarin')).body.docNo).toContain(`/${thisMonth()}/`);
   });
 });
+
+describe('usulan min/max dari forecast (ADR-031, spec D8, DP-R04)', () => {
+  let bot: Agent;
+  let ops: Agent;
+  const send = (minQ: string, maxQ: string, run = 'run-1') =>
+    post(bot, '/api/v1/inventory/reorder-proposals', { runId: run, proposals: [{ productId: ids.prod, warehouseId: ids.wh, proposedMin: minQ, proposedMax: maxQ, dailyForecast: '4.5', leadTimeDays: 5, abc: 'A', xyz: 'Y', reason: 'Permintaan naik' }] });
+
+  beforeAll(async () => {
+    const role = await prisma.role.create({ data: { id: uuidv7(), code: `FC_${RUN}`, name: 'Forecast uji' } });
+    await prisma.rolePermission.createMany({ data: ['inventory.reorder.propose', 'inventory.stock.view'].map((permissionKey) => ({ roleId: role.id, permissionKey })) });
+    await post(admin, '/api/v1/users', { username: `fc.${RUN.toLowerCase()}`, fullName: 'Forecast', password: PW, roleIds: [role.id], branchIds: [ids.branch] }).expect(201);
+    await post(admin, '/api/v1/users', { username: `opsfc.${RUN.toLowerCase()}`, fullName: 'Ops', password: PW, roleIds: [seeded.roleIds.OPS_MANAGER!], branchIds: [ids.branch] }).expect(201);
+    bot = await loginAs(app, `fc.${RUN.toLowerCase()}`, PW);
+    ops = await loginAs(app, `opsfc.${RUN.toLowerCase()}`, PW);
+  });
+
+  it('hanya akun forecast yang boleh mengirim; usulan baru menggantikan yang tertunda', async () => {
+    await send('10', '30').then((r) => expect(r.status).toBe(201));
+    await post(ops, '/api/v1/inventory/reorder-proposals', { runId: 'x', proposals: [] }).expect(403); // permission first
+    const again = await send('12', '36', 'run-2').expect(201);
+    expect(again.body).toMatchObject({ created: 1, superseded: 1 });
+    const list = await ops.agent.get('/api/v1/inventory/reorder-proposals').query({ warehouseId: ids.wh }).expect(200);
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0]).toMatchObject({ proposedMin: '12', proposedMax: '36', currentMin: null, status: 'PENDING' });
+    await send('40', '20').expect(422); // max < min
+  });
+
+  it('disetujui → min/max aktif berubah (audit); ditolak & kedaluwarsa tidak mengubah apa pun', async () => {
+    const [p] = (await ops.agent.get('/api/v1/inventory/reorder-proposals').query({ warehouseId: ids.wh }).expect(200)).body.data;
+    // Only the approver permission decides.
+    await post(bot, '/api/v1/inventory/reorder-proposals/decide', { ids: [p.id], decision: 'APPROVE' }).expect(403);
+    const d = await post(ops, '/api/v1/inventory/reorder-proposals/decide', { ids: [p.id], decision: 'APPROVE' }).expect(200);
+    expect(d.body).toMatchObject({ approved: 1, skipped: 0 });
+    const rule = await prisma.reorderRule.findUniqueOrThrow({ where: { productId_warehouseId: { productId: ids.prod, warehouseId: ids.wh } } });
+    expect([rule.minQty.toString(), rule.maxQty.toString()]).toEqual(['12', '36']);
+    expect(await prisma.auditLog.count({ where: { entity: 'inventory.reorder_rule', entityId: rule.id } })).toBeGreaterThan(0);
+    // Deciding twice does nothing.
+    expect((await post(ops, '/api/v1/inventory/reorder-proposals/decide', { ids: [p.id], decision: 'REJECT' }).expect(200)).body).toMatchObject({ rejected: 0, skipped: 1 });
+
+    const r2 = (await send('20', '50', 'run-3').expect(201)) && (await ops.agent.get('/api/v1/inventory/reorder-proposals').query({ warehouseId: ids.wh }).expect(200)).body.data[0];
+    expect(r2.currentMin).toBe('12');
+    await post(ops, '/api/v1/inventory/reorder-proposals/decide', { ids: [r2.id], decision: 'REJECT' }).expect(200);
+    const r3 = (await send('25', '60', 'run-4').expect(201)) && (await ops.agent.get('/api/v1/inventory/reorder-proposals').query({ warehouseId: ids.wh }).expect(200)).body.data[0];
+    await prisma.reorderProposal.update({ where: { id: r3.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await post(ops, '/api/v1/inventory/reorder-proposals/decide', { ids: [r3.id], decision: 'APPROVE' }).expect(200)).body).toMatchObject({ approved: 0, skipped: 1 });
+    expect((await prisma.reorderProposal.findUniqueOrThrow({ where: { id: r3.id } })).status).toBe('EXPIRED');
+    const after = await prisma.reorderRule.findUniqueOrThrow({ where: { productId_warehouseId: { productId: ids.prod, warehouseId: ids.wh } } });
+    expect(after.minQty.toString()).toBe('12');
+  });
+});

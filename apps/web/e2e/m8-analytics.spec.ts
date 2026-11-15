@@ -37,6 +37,15 @@ test('Analitik: lima halaman tampil dengan waktu data, periode, dan grafik', asy
     await expect(page.getByRole('region', { name: 'Ringkasan' })).toBeVisible();
   }
   if (shots) await page.goto('/purchasing/orders').then(() => page.waitForTimeout(1500)).then(() => page.screenshot({ path: `${shots}/strip-po.png` }));
+  // Forecast proposals: approve one (DP-R04: a person decides).
+  await page.goto('/analytics/stock');
+  const box = page.getByRole('checkbox', { name: /^Pilih / }).first();
+  if (await box.count()) {
+    await box.check();
+    await page.getByRole('button', { name: /Setujui 1 terpilih/ }).click();
+    await expect(page.getByRole('status').filter({ hasText: '1 disetujui' })).toBeVisible();
+  }
+  if (shots) await page.screenshot({ path: `${shots}/analytics-stock-proposals.png`, fullPage: true });
   await page.goto('/analytics/sales');
   await page.getByRole('button', { name: '30 hari' }).click();
   await expect(page.getByRole('button', { name: '30 hari' })).toHaveAttribute('aria-pressed', 'true');

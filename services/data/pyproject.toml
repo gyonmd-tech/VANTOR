@@ -26,6 +26,7 @@ seed-distribution = "vantor_data.distribution.load:main"
 seed-pos = "vantor_data.pos.load:main"
 sim = "vantor_data.sim.run:main"
 analytics-dbt = "vantor_data.analytics.dbt_run:main"
+forecast = "vantor_data.analytics.forecast:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]

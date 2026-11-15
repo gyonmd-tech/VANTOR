@@ -1,5 +1,5 @@
 import { Controller, Get, Module, Query } from '@nestjs/common';
-import { analyticsQuerySchema, P, trendQuerySchema, type AnalyticsQuery, type TrendTopic } from '@vantor/contracts';
+import { analyticsQuerySchema, forecastQuerySchema, P, trendQuerySchema, type AnalyticsQuery, type TrendTopic } from '@vantor/contracts';
 import { RequirePermission } from '../../platform/auth/actor.js';
 import type { PermissionDef } from '../../platform/permissions/permission-registry.js';
 import { AnalyticsService } from './analytics.service.js';
@@ -45,6 +45,12 @@ class AnalyticsController {
   @RequirePermission(P.analytics.delivery)
   delivery(@Query({ schema: analyticsQuerySchema }) q: AnalyticsQuery) {
     return this.analytics.delivery(q);
+  }
+
+  @Get('forecast')
+  @RequirePermission(P.analytics.stock)
+  forecast(@Query({ schema: forecastQuerySchema }) q: { productId: string; warehouseId: string }) {
+    return this.analytics.forecast(q.productId, q.warehouseId);
   }
 
   /** Trend for list-page strips: anyone signed in (the numbers are already-aggregated totals). */

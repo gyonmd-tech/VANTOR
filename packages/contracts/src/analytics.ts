@@ -22,7 +22,12 @@ export type StockAnalyticsDto = AnalyticsMeta & {
   byWarehouse: { warehouse: string; value: number }[];
   aging: { bucket: string; value: number }[];
   slow: { code: string; name: string; warehouse: string; daysSinceSale: number | null; value: number; dead: boolean }[];
+  /** Backtest accuracy of the forecast per ABC class (MAPE %, lower is better). */
+  accuracy: { abc: string; mape: number; series: number }[];
 };
+
+export const forecastQuerySchema = z.object({ productId: z.uuid(), warehouseId: z.uuid() });
+export type ForecastSeriesDto = { history: { week: string; qty: number }[]; forecast: { week: string; qty: number; lo: number; hi: number }[] };
 
 export type FinanceAnalyticsDto = AnalyticsMeta & {
   kpis: { outstanding: number; overdue: number; overduePct: number; highRisk: number; cashNet30: number };

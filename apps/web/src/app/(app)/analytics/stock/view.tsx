@@ -21,7 +21,7 @@ export function StockAnalytics() {
           { label: 'Stok mati > 90 hari', value: `${d?.kpis.deadCount ?? 0} SKU`, hint: rp(d?.kpis.deadValue ?? 0), tone: 'down' },
         ]}
       />
-      <ReorderProposals />
+      <ReorderProposals accuracy={d?.accuracy} />
       <div className={grid2}>
         <Card title="Nilai stok per lokasi" subtitle="Biaya rata-rata bergerak">
           <HBars rows={(d?.byWarehouse ?? []).map((w) => ({ label: w.warehouse, value: w.value }))} format={rp} />

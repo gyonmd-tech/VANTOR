@@ -11,6 +11,9 @@ import {
   nearExpiryQuerySchema,
   receiveTransferSchema,
   reorderRuleInputSchema,
+  reorderProposalBatchSchema,
+  reorderProposalDecisionSchema,
+  reorderProposalQuerySchema,
   stockCardQuerySchema,
   stockQuerySchema,
   summaryQuerySchema,
@@ -35,6 +38,9 @@ import { CountsService } from '../application/counts.service.js';
 import { StockQueriesService } from '../application/stock-queries.service.js';
 import { SummaryService } from '../application/summary.service.js';
 import { TransfersService } from '../application/transfers.service.js';
+import { ProposalsService } from '../application/proposals.service.js';
+
+type Out<T extends z.ZodType> = z.output<T>;
 
 const id = { schema: z.uuid('ID tidak valid') };
 const whQuery = { schema: z.object({ warehouseId: z.union([z.uuid(), z.literal('')]).optional().transform((v) => v || undefined) }) };
@@ -55,6 +61,7 @@ export class InventoryController {
     private readonly counts: CountsService,
     private readonly adjustments: AdjustmentsService,
     private readonly summaries: SummaryService,
+    private readonly proposals: ProposalsService,
   ) {}
 
   // ── Stock & reports ──────────────────────────────────────────────────────
@@ -238,6 +245,27 @@ export class InventoryController {
   @RequirePermission(P.reorder.manage)
   setRule(@CurrentActor() a: Actor, @Body({ schema: reorderRuleInputSchema }) dto: ReorderRuleInputDto) {
     return this.queries.setRule(a, dto);
+  }
+
+  // ── M8: forecast-based min/max proposals (spec D8) ──
+  @Post('reorder-proposals')
+  @HttpCode(201)
+  @RequirePermission(P.reorder.propose)
+  propose(@CurrentActor() a: Actor, @Body({ schema: reorderProposalBatchSchema }) dto: Out<typeof reorderProposalBatchSchema>) {
+    return this.proposals.propose(a, dto);
+  }
+
+  @Get('reorder-proposals')
+  @RequirePermission(P.stock.view)
+  listProposals(@CurrentActor() a: Actor, @Query({ schema: reorderProposalQuerySchema }) q: Out<typeof reorderProposalQuerySchema>) {
+    return this.proposals.list(a, q);
+  }
+
+  @Post('reorder-proposals/decide')
+  @HttpCode(200)
+  @RequirePermission(P.reorder.approve)
+  decideProposals(@CurrentActor() a: Actor, @Body({ schema: reorderProposalDecisionSchema }) dto: Out<typeof reorderProposalDecisionSchema>) {
+    return this.proposals.decide(a, dto);
   }
 
   @Delete('reorder/rules/:id')
