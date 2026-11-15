@@ -4,6 +4,7 @@
  * the dev database keeps its data. Reads the repo `.env` itself (nothing is printed) and derives the
  * demo URL from DATABASE_URL by swapping the database name.
  *
+ *   node scripts/demo-db.mjs drop              drop vantor_demo (the demo database only)
  *   node scripts/demo-db.mjs create            create vantor_demo (owner app_rw) + analytics schema grants
  *   node scripts/demo-db.mjs run <cmd> [...]   run a command with DATABASE_URL pointing at vantor_demo
  *
@@ -64,10 +65,20 @@ function run(args) {
   child.on('exit', (code) => process.exit(code ?? 1));
 }
 
+/** Drop the demo database (only vantor_demo — never the dev or test database). */
+async function drop() {
+  const admin = new pg.Client({ connectionString: base });
+  await admin.connect();
+  await admin.query(`DROP DATABASE IF EXISTS ${DEMO_DB} WITH (FORCE)`);
+  await admin.end();
+  console.log(`Database ${DEMO_DB} dihapus.`);
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
-if (cmd === 'create') await create();
+if (cmd === 'drop') await drop();
+else if (cmd === 'create') await create();
 else if (cmd === 'run' && rest.length) run(rest);
 else {
-  console.error('Pemakaian: node scripts/demo-db.mjs create | run <perintah>');
+  console.error('Pemakaian: node scripts/demo-db.mjs drop | create | run <perintah>');
   process.exit(1);
 }

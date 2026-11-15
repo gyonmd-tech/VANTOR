@@ -12,3 +12,4 @@ Pola acuan: modul `core/products`. Build API memakai `tsc` (lihat deviasi M0).
 - [m7-pos](m7-pos.md) — M7a selesai, TD-31..36
 - [m7b-pos-offline](m7b-pos-offline.md) — M7b selesai, TD-37..40
 - [m7c-pos-devices](m7c-pos-devices.md) — M7c selesai, TD-41..44
+- [m8-data-platform](m8-data-platform.md) — M8 data platform, analitik, ruang kerja
