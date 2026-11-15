@@ -32,7 +32,13 @@ class Client:
         self.username = username
 
     def get(self, url: str, **params: object):
-        r = self.http.get(f"/api/v1{url}", params=params)
+        import time
+
+        for attempt in range(4):  # a read under load may time out on the server: try again
+            r = self.http.get(f"/api/v1{url}", params=params)
+            if r.status_code < 500:
+                break
+            time.sleep(1 + 2 * attempt)
         if r.status_code != 200:
             sys.exit(f"GET {url} gagal ({r.status_code}): {r.text}")
         return r.json()

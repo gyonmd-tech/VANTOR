@@ -73,8 +73,16 @@ class StoreRegister:
         self.term.http.cookies = self.cashier.http.cookies
         self.code = t["code"]
         self.rank_seed = seed
+        self.admin = admin
 
     def day(self, d: date, rng: random.Random) -> dict[str, int]:
+        # A resumed run: the server already has this store's day — never build it a second time.
+        if self.admin.get(
+            "/store/control",
+            branchId=self.store["id"],
+            **{"from": d.isoformat(), "to": d.isoformat()},
+        ):
+            return {"lewati": 1}
         pack = self.term.pack()
         if pack["day"] and pack["day"]["businessDate"] >= d.isoformat():
             return {"lewati": 1}  # already done (resumed run)
