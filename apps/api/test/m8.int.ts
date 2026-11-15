@@ -131,3 +131,14 @@ describe('usulan min/max dari forecast (ADR-031, spec D8, DP-R04)', () => {
     expect(after.minQty.toString()).toBe('12');
   });
 });
+
+describe('zona waktu koneksi database (PG_UTC)', () => {
+  it('waktu yang dikirim aplikasi tersimpan sebagai instan yang sama, apa pun zona default server', async () => {
+    const d = new Date('2026-01-01T01:00:00.000Z'); // 08:00 WIB
+    const [r] = await prisma.$queryRaw<{ tz: string; wib: string; back: Date }[]>`
+      SELECT current_setting('TimeZone') AS tz, (${d}::timestamptz AT TIME ZONE 'Asia/Jakarta')::text AS wib, ${d}::timestamptz AS back`;
+    expect(r!.tz).toBe('UTC');
+    expect(r!.wib).toBe('2026-01-01 08:00:00');
+    expect(r!.back.toISOString()).toBe(d.toISOString());
+  });
+});

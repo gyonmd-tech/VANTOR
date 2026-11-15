@@ -25,6 +25,8 @@
 - E2E lama mengharapkan `/dashboard` setelah masuk → kini menerima halaman ruang kerja.
 - **Run penuh pertama dibuang (2026-11-15)**: (1) API demo mati di tengah hari 26 Feb → sesi kasir TK-CBT & TK-BKS menggantung, tiap hari berikutnya ditolak (±52 hari tanpa penjualan 2 toko) dan jurnal HPP sesi itu tak pernah terbentuk (selisih persediaan Rp 14,9 jt). Diperbaiki: `Cashiers` menutup sesi yang tertinggal saat lanjut (`StoreRegister.recover`, sebagai Manajer Ops pada tanggal sesinya). (2) Tutup buku gagal sejak Des: nilai dokumen stok dibulatkan **per baris** lalu dijumlah, buku stok membulatkan sekali → selisih sistematis ±Rp 10/bulan, melebihi toleransi Rp 10. Diperbaiki: `stock-engine` membulatkan sekali per dokumen; toleransi cek persediaan = maks(Rp 10, Rp 0,005 × jumlah dokumen stok). `vantor_demo` dibuat ulang, run penuh diulang dari awal.
 
+- **Zona waktu koneksi database (2026-11-16)**: adapter `@prisma/adapter-pg` mengirim & membaca timestamp sebagai teks UTC tanpa zona; server Postgres lokal berzona default Asia/Bangkok → setiap instan yang ditulis aplikasi tersimpan 7 jam lebih awal (tak terlihat di aplikasi karena pembacaan membalikkannya, tetapi salah untuk SQL yang mengubah waktu ke jam/tanggal WIB: mart dbt per jam, `confirmed_date`, laporan). Diperbaiki: semua sesi `-c timezone=UTC` (`PG_UTC` di PrismaService + seed) + tes integrasi. **Data lama** di DB dev dan run penuh ke-2 `vantor_demo` (API demo sengaja tidak di-restart, keputusan pemilik: demo lanjut) tetap tergeser −7 jam; dicatat di review.
+
 ## Utang teknis
 - TD-45: penjadwal dbt + forecast di server demo (sekarang manual / akhir `sim`).
 - TD-46: run penuh ±15–18 jam; paralel per toko/aktor bisa memangkasnya.
