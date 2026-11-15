@@ -20,6 +20,8 @@
 | D10 | **Alur masuk**: `next=` → langsung ke sana (ruang kerjanya ikut terpilih); 1 ruang kerja → langsung (kasir `/pos`, sopir `/driver` seperti sekarang); ≥ 2 + "buka terakhir" aktif & masih diizinkan → ruang kerja terakhir; selain itu `/start` |
 | D11 | **Strip ringkasan** `SummaryStrip` di halaman daftar utama (PR, PO, tagihan supplier, SO, faktur, trip, stok, transfer, sesi kasir): 3–5 angka real-time dari facade modul + satu grafik tren kecil dari mart (tautan ke Analitik); beranda per peran: 1–2 kartu tren |
 
+> **Perubahan 2026-11-16 (pemilik):** run demo dipangkas ke ± 2 bulan (19 Nov 2025 – 23 Jan 2026) karena 12 bulan terlalu lama di perangkat pengembangan; simulator & profil `full` tetap mendukung 12 bulan dan bisa dilanjutkan.
+
 ## Aturan
 - DP-R01: tanggal simulasi tidak pernah berlaku untuk pengguna tanpa `sim.clock`, di produksi, atau bila `SIMULATION_ENABLED` mati — header diabaikan, bukan ditolak.
 - DP-R02: simulator hanya menulis lewat API (aturan bisnis sama dengan pengguna asli); bulan yang sudah ditutup tidak bisa ditulisi, sehingga simulasi berjalan maju.
