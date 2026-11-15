@@ -75,6 +75,31 @@ class StoreRegister:
         self.rank_seed = seed
         self.admin = admin
 
+    def recover(self) -> int:
+        """A run stopped mid-day (API down) leaves this store's drawer session open, and every
+        later day is then refused. Close it the way a store manager would, at its own business
+        date, so its stock journal posts and the next day can open. Returns sessions closed."""
+        rows = self.admin.get(
+            "/store/sessions", branchId=self.store["id"], status="OPEN", pageSize=50
+        )["data"]
+        if not rows:
+            return 0
+        mgr = Client(self.ctx.api, "manajer.ops", self.ctx.demo_pw)
+        for s in rows:
+            cash = int(float(s.get("expectedCash") or 0))
+            r = mgr.http.post(
+                f"/api/v1/store/sessions/{s['id']}/close",
+                json={
+                    "count": count_of(cash - cash % 100),
+                    "note": "Simulasi: sesi tertinggal setelah run berhenti, ditutup saat lanjut",
+                },
+                headers={"x-csrf-token": mgr.csrf, "x-sim-date": s["businessDate"][:10]},
+            )
+            if r.status_code >= 400:
+                raise RuntimeError(f"{self.code}: sesi {s['docNo']} gagal ditutup: {r.text[:200]}")
+            print(f"  ~ {self.code}: sesi {s['docNo']} ({s['businessDate'][:10]}) ditutup saat lanjut")
+        return len(rows)
+
     def day(self, d: date, rng: random.Random) -> dict[str, int]:
         # A resumed run: the server already has this store's day — never build it a second time.
         if self.admin.get(
@@ -303,6 +328,8 @@ class Cashiers:
             for s, p in zip(stores, self.pricers, strict=True)
         ]
         self.pool = ThreadPoolExecutor(max_workers=max(1, len(self.registers)))
+        for r in self.registers:  # a resumed run: close drawer sessions a stopped run left open
+            r.recover()
 
     def day(self, d: date, rng: random.Random) -> dict[str, int]:
         seeds = [

@@ -14,7 +14,6 @@ import {
   assertBalanceAllowed,
   movingAverage,
   resolveBatch,
-  stockValue,
   warehouseKind,
   type FefoCandidate,
   type FefoPick,
@@ -185,7 +184,9 @@ export class StockEngine {
       await tx.productCost.update({ where: { productId }, data: { avgCost: avg, updatedAt: now } });
     }
 
-    const value = Money.sum(posted.map((l) => Money.of(stockValue(l.qtyBase, l.unitCost)))).toString();
+    // Rounded once per document, like the stock book (`ledgerValueByWarehouse`/`sourceValue`):
+    // rounding each line first drifts the journals away from the stock book over a year.
+    const value = Money.sum(posted.map((l) => Money.of(l.qtyBase).times(l.unitCost))).round().toString();
     const firstWh = ctx.warehouses.get(posted[0]!.warehouseId)!;
     await this.outbox.add(
       tx,

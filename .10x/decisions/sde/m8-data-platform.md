@@ -23,6 +23,7 @@
 - `demo-db.mjs` mewarisi `API_PORT` dari `.env` → API demo di port 4000. Diperbaiki (selalu 4100).
 - Batas 50 kejadian per `/pos/sync`; status stop trip `DONE/PARTIAL/REJECTED`; stok "mati" untuk barang baru; strip menunggu data → semua diperbaiki.
 - E2E lama mengharapkan `/dashboard` setelah masuk → kini menerima halaman ruang kerja.
+- **Run penuh pertama dibuang (2026-11-15)**: (1) API demo mati di tengah hari 26 Feb → sesi kasir TK-CBT & TK-BKS menggantung, tiap hari berikutnya ditolak (±52 hari tanpa penjualan 2 toko) dan jurnal HPP sesi itu tak pernah terbentuk (selisih persediaan Rp 14,9 jt). Diperbaiki: `Cashiers` menutup sesi yang tertinggal saat lanjut (`StoreRegister.recover`, sebagai Manajer Ops pada tanggal sesinya). (2) Tutup buku gagal sejak Des: nilai dokumen stok dibulatkan **per baris** lalu dijumlah, buku stok membulatkan sekali → selisih sistematis ±Rp 10/bulan, melebihi toleransi Rp 10. Diperbaiki: `stock-engine` membulatkan sekali per dokumen; toleransi cek persediaan = maks(Rp 10, Rp 0,005 × jumlah dokumen stok). `vantor_demo` dibuat ulang, run penuh diulang dari awal.
 
 ## Utang teknis
 - TD-45: penjadwal dbt + forecast di server demo (sekarang manual / akhir `sim`).

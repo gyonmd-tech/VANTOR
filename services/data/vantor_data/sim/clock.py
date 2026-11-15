@@ -26,7 +26,7 @@ def today() -> str | None:
 
 
 def _hook(request: httpx.Request) -> None:
-    if _current:
+    if _current and "x-sim-date" not in request.headers:  # an explicit date wins (recovery)
         request.headers["x-sim-date"] = _current
 
 

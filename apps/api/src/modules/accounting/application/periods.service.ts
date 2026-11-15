@@ -79,7 +79,14 @@ export class PeriodsService {
     const stock = Money.sum([...(await this.inventory.ledgerValueByWarehouse(db, companyId, endTs)).values()].map((v) => Money.of(v)));
     const inv = await this.keyBalance(db, companyId, 'INVENTORY', end);
     const invDiff = inv.minus(stock);
-    items.push({ key: 'inventory', label: 'Persediaan buku besar = nilai buku stok', ok: Math.abs(Number(invDiff.toString())) <= TOLERANCE, blocking: true, detail: `Buku besar ${inv.format()} · buku stok ${stock.format()} · selisih ${invDiff.format()}` });
+    // Every stock document's value is rounded to the sen once (its journal, or the receipt cost a
+    // POS session journal sums), while the stock book rounds once over all movements: the two may
+    // drift by at most Rp 0,005 per stock document.
+    const nInv = await db.$queryRaw<{ n: string }[]>`
+      SELECT COUNT(DISTINCT source_id)::text AS n FROM inventory.stock_movements
+      WHERE company_id = ${companyId}::uuid AND occurred_at <= ${endTs}`;
+    const invTol = Math.max(TOLERANCE, Number(nInv[0]?.n ?? 0) * 0.005);
+    items.push({ key: 'inventory', label: 'Persediaan buku besar = nilai buku stok', ok: Math.abs(Number(invDiff.toString())) <= invTol, blocking: true, detail: `Buku besar ${inv.format()} · buku stok ${stock.format()} · selisih ${invDiff.format()} (batas pembulatan ${Money.of(invTol.toFixed(2)).format()})` });
 
     const apGl = Money.zero().minus(await this.keyBalance(db, companyId, 'AP', end));
     const sub = await db.$queryRaw<{ v: string | null }[]>`

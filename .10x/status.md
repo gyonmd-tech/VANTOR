@@ -195,3 +195,14 @@
 - [x] Forecast + usulan min/max (API propose/list/decide, UI persetujuan + grafik); integration 5/5, E2E
 - [x] Pemilik setuju DB demo dibuat ulang (2026-11-15); `vantor_demo` dihapus & dibuat ulang
 - [ ] Run penuh 12 bulan sedang berjalan (`services/data/out/sim-full.log`, state `out/sim-state.json`; lanjut otomatis dari hari terakhir bila dijalankan ulang). Toko & grosir paralel sejak 25 Nov 2025; insiden mulai-ulang 25 Nov: 257 Perlu dicek diselesaikan dengan catatan, sesi TK-CBT ditutup pada tanggalnya
+
+## M9 — AI Office 3D (brainstorm, 2026-11-15)
+- Dasar: `docs/foundation/11-ai-office-3d.md` (zona, mode Live/Replay, asisten AI, R3F); data setahun dari M8 di `vantor_demo`
+- [x] Q1 **A** milestone berikutnya = M9 AI Office 3D (persiapan produksi & parking lot ERP menyusul)
+- [x] Q2 **C** keduanya, showcase dulu: rilis pertama Replay + narator untuk demo; klik ruangan = tautan ke modul terkait; panel kerja di dalam 3D menyusul
+- [x] Q3 gaya visual: **pixel + 3D (render HD default, tekstur pixel; mode Halus/Retro), karakter per peran dengan papan nama + gelembung, HUD game menyatu (jam, sumber daya, misi hari ini, daftar tim, dialog narator AI, minimap), kantor besar**: gudang, armada, toko, ruang Direktur/Purchasing/Keuangan + gedung kantor pusat (lobi, ruang kerja terbuka, ruang rapat, pantry, musholla, lounge, ruang server); 10 peran. Contoh: artifact FiurtJs3PBQHixVQZXdKLk (voxel, efek pixel, pixel 2D top-down ditolak)
+
+### Insiden run penuh M8 (2026-11-15)
+- Run dihentikan di 2026-04-19. Sejak lanjut-ulang 26 Feb (API demo mati karena preview tertutup), toko **TK-CBT & TK-BKS** punya sesi kasir menggantung: tiap hari "Sesi belum diterima server" + tutup hari REJECTED → ±52 hari tanpa penjualan 2 toko (±700 kejadian gagal/hari).
+- Tutup buku akhir bulan gagal sejak Des 2025: checklist "Persediaan buku besar = nilai buku stok" tidak cocok → perlu investigasi (bug posting/valuasi atau simulator).
+- Keputusan pemilik: **perbaiki & ulang dari awal**. Penyebab: sesi menggantung setelah API mati (simulator kini menutupnya saat lanjut) + pembulatan nilai stok per baris (kini sekali per dokumen; toleransi Rp 0,005/dokumen). `vantor_demo` dibuat ulang; run penuh ke-2 berjalan sejak 2026-11-15 malam (±45 dtk/hari). Log run pertama: `out/sim-full-run1.log`.
