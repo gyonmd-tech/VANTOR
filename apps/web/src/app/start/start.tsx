@@ -11,6 +11,7 @@ import { roleLabel } from '@/features/dashboard/roles';
 import { useAttention, type Attention } from '@/features/workspace/attention';
 import { useMyWorkspaces, useSetWorkspacePref, useWorkspacePref, WorkspaceGlyph } from '@/features/workspace/workspace';
 import { api } from '@/lib/api';
+import { useApprovalCount } from '@/features/admin/api';
 
 const greeting = () => {
   const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date()));
@@ -106,6 +107,8 @@ export function Start() {
   const pref = useWorkspacePref(all.length > 1);
   const save = useSetWorkspacePref();
   const att = useAttention(all);
+  const approvals = useApprovalCount();
+  const pending = approvals.data?.pending ?? 0;
   const [q, setQ] = useState('');
   useEffect(() => {
     if (me && all.length === 1) router.replace(all[0]!.home);
@@ -150,6 +153,13 @@ export function Start() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari ruang kerja" className="min-w-0 flex-1 bg-transparent text-sm outline-none" style={{ outline: 'none' }} />
           </label>
         </div>
+        {pending > 0 ? (
+          <Link href="/approvals" className="flex items-center gap-3 self-start rounded-full bg-accent py-1.5 pr-4 pl-1.5 text-sm font-medium text-accent-foreground hover:brightness-[0.98]">
+            <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-primary px-2 text-[13px] font-semibold text-accent">{pending}</span>
+            {pending} menunggu persetujuan Anda
+            <span aria-hidden>→</span>
+          </Link>
+        ) : null}
         <section aria-label="Ruang kerja" className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] sm:gap-4">
           {shown.map((w) => (
             <WorkspaceCard key={w.id} w={w} att={att[w.id]} last={pref.data?.lastWorkspace === w.id} onOpen={() => save.mutate({ lastWorkspace: w.id })} />

@@ -23,9 +23,14 @@ async function phone(browser: Browser) {
 async function decideOnPhone(browser: Browser, username: string, title: string, expectAfter: RegExp) {
   const { ctx, page } = await phone(browser);
   await login(page, username, demoPassword);
-  // Phone: the menu is a drawer behind the menu button (design system v1 revisi 1).
-  await page.getByRole('button', { name: 'Buka menu' }).click();
-  await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: /Approval/ }).click();
+  // ADR-032: several workspaces → the picker, which links to the approval queue; otherwise the
+  // phone menu (a drawer behind the menu button).
+  if (/\/start$/.test(page.url())) {
+    await page.getByRole('link', { name: /menunggu persetujuan Anda/ }).click();
+  } else {
+    await page.getByRole('button', { name: 'Buka menu' }).click();
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: /Approval/ }).click();
+  }
   await expect(page).toHaveURL(/\/approvals/);
   const card = page.getByRole('listitem').filter({ hasText: title });
   await expect(card).toBeVisible();

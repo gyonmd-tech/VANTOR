@@ -107,6 +107,8 @@ test('Distribusi: Dispatcher pick list → trip → sopir di HP (satu konfirmasi
   // ── 3) Driver on the phone: lands on /driver, departs, confirms one drop online and one offline. ──
   const drv = await as(browser, 'sopir.1', { mobile: true, home: /\/driver/ });
   const nav = drv.page.getByRole('navigation', { name: 'Trip saya' });
+  // The trip list (several open trips) or this trip alone — wait for whichever renders, then pick ours.
+  await expect(nav.or(drv.page.getByRole('heading', { name: tripNo })).first()).toBeVisible({ timeout: 90_000 });
   if (await nav.isVisible().catch(() => false)) await nav.getByRole('button', { name: new RegExp(tripNo.split('/').pop()!) }).click();
   await expect(drv.page.getByRole('heading', { name: tripNo })).toBeVisible({ timeout: 90_000 });
   await drv.page.getByRole('button', { name: 'Berangkat', exact: true }).click();
