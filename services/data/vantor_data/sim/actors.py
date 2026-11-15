@@ -9,6 +9,7 @@ from datetime import date
 from vantor_data.purchasing.load import Client
 from vantor_data.sim import calendar
 from vantor_data.sim.cashier import Cashiers
+from vantor_data.sim.purchasing import Purchasing
 from vantor_data.sim.setup import SIM_USER
 
 
@@ -16,6 +17,7 @@ class Actors:
     def __init__(self, ctx) -> None:  # noqa: ANN001
         self.ctx = ctx
         self.admin = Client(ctx.api, SIM_USER, ctx.sim_pw)
+        self.purchasing = Purchasing(ctx, self.admin)
         self.cashiers = Cashiers(ctx, self.admin)
         self.today: dict[str, int] = {}
 
@@ -26,6 +28,7 @@ class Actors:
 
     def day(self, d: date, rng: random.Random) -> None:
         self.today = {}
+        self._add(self.purchasing.day(d, rng))
         self._add(self.cashiers.day(d, rng))
         if calendar.month_end(d):
             pass  # finance closes the month (later task)

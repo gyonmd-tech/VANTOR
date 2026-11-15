@@ -91,8 +91,11 @@ class StoreRegister:
             key=lambda p: p["code"],
         )
         # Pareto: a stable popularity rank per store (20% of SKUs ≈ 80% of turnover).
-        order = random.Random(f"rank:{self.rank_seed}:{self.store['code']}").sample(
-            products, len(products)
+        # Everyday items sell most: rank by price with per-store noise, cheap first.
+        noise = random.Random(f"rank:{self.rank_seed}:{self.store['code']}")
+        order = sorted(
+            products,
+            key=lambda p: float(prices[p["id"] + "|" + p["baseUom"]]) * noise.uniform(0.3, 3),
         )
         weights = [1 / (i + 1) ** 1.05 for i in range(len(order))]
         providers = {p["method"]: p["id"] for p in pack["providers"]}
@@ -142,7 +145,7 @@ class StoreRegister:
         )
         cash, stats = 500000.0, {"struk": 0, "void": 0}
         for i, minute in enumerate(times):
-            picks = rng.choices(order, weights=weights, k=rng.choice([1, 1, 2, 2, 3, 4, 5]))
+            picks = rng.choices(order, weights=weights, k=rng.choice([1, 1, 1, 2, 2, 3, 4]))
             seen, lines = set(), []
             for p in picks:
                 if p["id"] in seen:
@@ -152,7 +155,7 @@ class StoreRegister:
                     {
                         "productId": p["id"],
                         "uomCode": p["baseUom"],
-                        "qty": str(rng.choice([1, 1, 1, 2, 2, 3])),
+                        "qty": str(rng.choice([1, 1, 1, 1, 2, 3])),
                         "discPct": "0",
                     }
                 )

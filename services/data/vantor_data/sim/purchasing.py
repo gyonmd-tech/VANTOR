@@ -34,9 +34,20 @@ class Purchasing:
         self.staff = Client(ctx.api, "staf.keuangan", ctx.demo_pw)
         master = generate(ctx.profile.products, customers=0, suppliers=12, seed=ctx.seed)
         self.meta = {p["kode"]: p for p in master.products}
-        self.retail = {x["kode_produk"]: int(x["harga"]) for x in master.prices if x["daftar_harga"] == "RETAIL" and x["satuan"] == "PCS"}
+        self.retail = {
+            x["kode_produk"]: int(x["harga"])
+            for x in master.prices
+            if x["daftar_harga"] == "RETAIL" and x["satuan"] == "PCS"
+        }
         self.wh = next(w for w in admin.get("/inventory/warehouses") if w["code"] == "GD-CKR")
-        self.suppliers = sorted((s for s in admin.get("/partners", role="supplier", pageSize=200)["data"] if s["isActive"]), key=lambda s: s["code"])
+        self.suppliers = sorted(
+            (
+                s
+                for s in admin.get("/partners", role="supplier", pageSize=200)["data"]
+                if s["isActive"]
+            ),
+            key=lambda s: s["code"],
+        )
         self.lead = {s["id"]: 2 + i % 6 for i, s in enumerate(self.suppliers)}  # 2–7 days
         cash = {c["code"]: c for c in self.staff.get("/accounting/cash-accounts")}
         self.bank = cash.get("BCA-OPS") or next(iter(cash.values()))
@@ -101,13 +112,21 @@ class Purchasing:
                     "orderDate": d.isoformat(),
                     "expectedDate": (d + timedelta(days=self.lead[sid])).isoformat(),
                     "notes": "Simulasi: isi ulang di bawah minimum",
-                    "lines": [{k2: v for k2, v in ln.items() if not k2.startswith("_")} for ln in chunk],
+                    "lines": [
+                        {k2: v for k2, v in ln.items() if not k2.startswith("_")} for ln in chunk
+                    ],
                 }
                 po = self.admin.post("/purchasing/orders", body)
-                po = self.admin.post(f"/purchasing/orders/{po['id']}/submit", {"version": po["version"]})
+                po = self.admin.post(
+                    f"/purchasing/orders/{po['id']}/submit", {"version": po["version"]}
+                )
                 approve_all(self.ops, po["docNo"])
                 if float(po["subtotal"]) >= 50_000_000:
-                    _wait(self.admin, f"/purchasing/orders/{po['id']}", {"PENDING_APPROVAL", "APPROVED"})
+                    _wait(
+                        self.admin,
+                        f"/purchasing/orders/{po['id']}",
+                        {"PENDING_APPROVAL", "APPROVED"},
+                    )
                     approve_all(self.director, po["docNo"])
                 _wait(self.admin, f"/purchasing/orders/{po['id']}", {"APPROVED"})
                 made += 1
@@ -124,7 +143,9 @@ class Purchasing:
                 left = float(ln["qty"]) - float(ln.get("qtyReceived", 0) or 0)
                 if left <= 0:
                     continue
-                qty = left if rng.random() > 0.08 else max(0, left - max(1, round(left * 0.1)))  # short delivery now and then
+                qty = (
+                    left if rng.random() > 0.08 else max(0, left - max(1, round(left * 0.1)))
+                )  # short delivery now and then
                 if qty <= 0:
                     continue
                 code = ln["product"]["code"]
@@ -141,7 +162,14 @@ class Purchasing:
                 )
             if not lines:
                 continue
-            gr = self.admin.post("/purchasing/receipts", {"orderId": po["id"], "deliveryNo": f"SJ-{po['docNo'][-5:]}-{d:%m%d}", "lines": lines})
+            gr = self.admin.post(
+                "/purchasing/receipts",
+                {
+                    "orderId": po["id"],
+                    "deliveryNo": f"SJ-{po['docNo'][-5:]}-{d:%m%d}",
+                    "lines": lines,
+                },
+            )
             got += 1
             inv = self.admin.post(
                 "/purchasing/invoices",
@@ -149,7 +177,14 @@ class Purchasing:
                     "supplierId": full["supplier"]["id"],
                     "supplierInvoiceNo": f"INV/{full['supplier']['code']}/{gr['docNo'][-5:]}",
                     "invoiceDate": d.isoformat(),
-                    "lines": [{"receiptLineId": gl["id"], "qty": str(float(gl["qtyAccepted"])), "netPrice": gl["netPrice"]} for gl in gr["lines"]],
+                    "lines": [
+                        {
+                            "receiptLineId": gl["id"],
+                            "qty": str(float(gl["qtyAccepted"])),
+                            "netPrice": gl["netPrice"],
+                        }
+                        for gl in gr["lines"]
+                    ],
                 },
             )
             if inv["status"] == "PENDING_APPROVAL":
