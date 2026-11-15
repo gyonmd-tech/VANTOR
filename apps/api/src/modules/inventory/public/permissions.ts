@@ -10,4 +10,6 @@ export const INVENTORY_PERMISSIONS: PermissionDef[] = [
   { key: P.count.manage, description: 'Mengelola stock opname' },
   { key: P.adjustment.create, description: 'Membuat penyesuaian stok (melalui approval)' },
   { key: P.reorder.manage, description: 'Mengelola titik pesan ulang (min/max)' },
+  { key: P.reorder.propose, description: 'Akun layanan forecast: mengirim usulan min/max (M8)' },
+  { key: P.reorder.approve, description: 'Menyetujui/menolak usulan min/max dari forecast (M8)' },
 ];

@@ -7,8 +7,9 @@ with last_in as (
 select s.warehouse_code, s.code, s.name, s.product_id, s.warehouse_id, s.qty_on_hand, s.stock_value,
        today.d - i.last_in as days_since_in, today.d - o.last_sale as days_since_sale,
        case when today.d - i.last_in <= 30 then '0-30' when today.d - i.last_in <= 60 then '31-60' when today.d - i.last_in <= 90 then '61-90' else '>90' end as age_bucket,
-       coalesce(today.d - o.last_sale, 999) > 90 as dead_stock,
-       coalesce(today.d - o.last_sale, 999) > 60 as slow_moving
+       -- Never sold: count from when it arrived (new stock is not "dead").
+       coalesce(today.d - o.last_sale, today.d - i.last_in, 0) > 90 as dead_stock,
+       coalesce(today.d - o.last_sale, today.d - i.last_in, 0) > 60 as slow_moving
 from {{ ref('mart_stock_position') }} s cross join today
 left join last_in i on i.product_id = s.product_id and i.warehouse_id = s.warehouse_id
 left join last_out o on o.product_id = s.product_id and o.warehouse_id = s.warehouse_id

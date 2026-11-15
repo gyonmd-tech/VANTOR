@@ -8,6 +8,8 @@ sources:
     tables: [{name: sales_invoices}, {name: sales_invoice_lines}, {name: ar_items}, {name: customer_receipts}, {name: receipt_allocations}, {name: deliveries}]
   - name: pos
     tables: [{name: sales}, {name: sale_lines}, {name: sale_payments}, {name: drawer_sessions}, {name: voids}, {name: returns}]
+  - name: purchasing
+    tables: [{name: purchase_orders}]
   - name: distribution
     tables: [{name: trips}, {name: trip_stops}, {name: trip_expenses}]
   - name: accounting

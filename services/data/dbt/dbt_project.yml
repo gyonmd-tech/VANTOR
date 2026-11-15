@@ -19,5 +19,10 @@ models:
 
 on-run-start:
   - "create table if not exists {{ target.schema }}.refresh_log (finished_at timestamptz not null, status text not null, models int not null)"
+vars:
+  api_role: app_rw  # the API reads the marts (ADR-031)
+
 on-run-end:
+  - "grant usage on schema {{ target.schema }} to {{ var('api_role') }}"
+  - "grant select on all tables in schema {{ target.schema }} to {{ var('api_role') }}"
   - "insert into {{ target.schema }}.refresh_log (finished_at, status, models) values (now(), '{{ 'ok' if results | selectattr('status', 'in', ['error', 'fail']) | list | length == 0 else 'error' }}', {{ results | length }})"

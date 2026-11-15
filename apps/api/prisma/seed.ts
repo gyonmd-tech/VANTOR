@@ -55,6 +55,20 @@ const FLEET = ['core.vehicle.manage', 'core.employee.manage'];
 const POS_CASHIER = ['pos.sale.create', 'pos.session.manage'];
 const POS_HEAD = [...POS_CASHIER, 'pos.override.approve', 'pos.terminal.manage', 'pos.cash.manage', 'pos.report.view'];
 const INV_MANAGE = [STOCK, COST, 'inventory.transfer.request', 'inventory.transfer.manage', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'inventory.reorder.manage'];
+// M8 (ADR-031): Analitik pages per role, and who decides forecast-based min/max proposals.
+const AN = { sales: 'analytics.sales.view', stock: 'analytics.stock.view', finance: 'analytics.finance.view', store: 'analytics.store.view', delivery: 'analytics.delivery.view' };
+const M8_GRANTS: Record<string, string[]> = {
+  DIRECTOR: [...Object.values(AN), 'inventory.reorder.approve'],
+  OPS_MANAGER: [AN.sales, AN.stock, AN.store, AN.delivery, 'inventory.reorder.approve'],
+  SALES_MANAGER: [AN.sales, AN.finance],
+  FINANCE_MANAGER: [AN.finance, AN.sales],
+  ACCOUNTANT: [AN.finance],
+  PURCHASING_STAFF: [AN.stock],
+  WAREHOUSE_HEAD: [AN.stock],
+  STORE_HEAD: [AN.store],
+  DISPATCHER: [AN.delivery],
+};
+
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
@@ -186,7 +200,7 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     });
     roleIds[r.code] = role.id;
     // ADR-030: 'ALL' (ADMIN) excludes permissions marked admin: false (the simulator clock).
-    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : r.permissions;
+    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : [...r.permissions, ...(M8_GRANTS[r.code] ?? [])];
     await db.rolePermission.createMany({
       data: keys.map((k) => ({ roleId: role.id, permissionKey: k })),
       skipDuplicates: true,

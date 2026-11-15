@@ -21,3 +21,4 @@ export * from './pos';
 export * from './pos-offline';
 export * from './pos-devices';
 export * from './workspaces';
+export * from './analytics';
