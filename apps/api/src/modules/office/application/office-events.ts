@@ -20,6 +20,8 @@ export function toOfficeEvent(e: DomainEvent, branchCode: (branchId: string | nu
       return { ...base, kind: 'TRIP_RETURNED' };
     case 'pos.SessionClosed':
       return { ...base, kind: 'SESSION_CLOSED', n: num(s.sales), amount: amt(s.total) };
+    case 'sales.SalesInvoicePosted':
+      return { ...base, kind: 'INVOICE_POSTED', amount: amt(s.total) };
     case 'core.ApprovalRequested':
       return s.docType === 'PO' ? { ...base, kind: 'PO_SUBMITTED', amount: amt(s.amount) } : null;
     case 'core.ApprovalApproved':

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NarratorQueue, OFFICE_ROLES, OFFICE_ROOMS, OFFICE_SIZE, narrate, officeEventSchema, roomAt, shortRupiah, type OfficeEvent } from './office';
+import { NarratorQueue, OFFICE_ROLES, OFFICE_ROOMS, OFFICE_SIZE, narrate, officeDayTag, officeEventSchema, roomAt, shortRupiah, type OfficeEvent } from './office';
 import { P } from './permissions';
 import { workspacesFor } from './workspaces';
 
@@ -79,5 +79,20 @@ describe('Kantor 3D — event & narator (Q4 C)', () => {
     expect(q.take(3000)?.text).toContain('GR1');
     expect(q.take(6000)?.text).toContain('SO2');
     expect(q.take(9000)).toBeNull();
+  });
+});
+
+describe('Kantor 3D — hari penting & faktur', () => {
+  it('tanda hari', () => {
+    expect(officeDayTag('2026-03-20')).toBe('Idulfitri');
+    expect(officeDayTag('2026-03-17')).toBe('H-3 Lebaran');
+    expect(officeDayTag('2026-03-01')).toBe('Ramadan');
+    expect(officeDayTag('2026-01-25')).toBe('Gajian');
+    expect(officeDayTag('2026-04-30')).toBe('Gajian');
+    expect(officeDayTag('2026-01-14')).toBeNull();
+  });
+
+  it('faktur diceritakan Admin Penjualan', () => {
+    expect(narrate(ev('INVOICE_POSTED', { docNo: 'INV/2026/03/0101', amount: '4400000.00' }))).toMatchObject({ text: '10:20 Faktur INV/2026/03/0101 terbit (Rp 4,4 jt).', role: 'adp', priority: 1 });
   });
 });

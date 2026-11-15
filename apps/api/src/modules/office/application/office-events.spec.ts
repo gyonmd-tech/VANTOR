@@ -26,6 +26,9 @@ describe('outbox → OfficeEvent (ADR-034)', () => {
     expect(toOfficeEvent(ev('pos.SessionClosed', { summary: { sales: 210, total: '18250000.00', variance: '0.00' } }), code)).toMatchObject({ kind: 'SESSION_CLOSED', n: 210, amount: '18250000.00' });
     expect(toOfficeEvent(ev('core.ApprovalRequested', { summary: { docType: 'PO', amount: '62500000.00', levels: 2 } }), code)?.kind).toBe('PO_SUBMITTED');
     expect(toOfficeEvent(ev('core.ApprovalApproved', { summary: { docType: 'PO', amount: '62500000.00' } }), code)?.kind).toBe('PO_APPROVED');
+    const inv = toOfficeEvent(ev('sales.SalesInvoicePosted', { summary: { customer: 'C-0012', total: '4400000.00', delivery: 'SJ-1' } }), code);
+    expect(inv).toMatchObject({ kind: 'INVOICE_POSTED', amount: '4400000.00' });
+    expect(JSON.stringify(inv)).not.toContain('C-0012'); // the customer stays out
     expect(toOfficeEvent(ev('inventory.StockPosted', { aggregate: { type: 'POS', id: 's', documentNo: 'TK-CBT-K1-000123' }, summary: { movementType: 'POS', value: '15000.00', lines: 2 } }), code)?.kind).toBe('STORE_SALE');
   });
 

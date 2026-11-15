@@ -132,6 +132,7 @@ export const OFFICE_EVENT_KINDS = [
   'SESSION_CLOSED',
   'DEPOSIT_RECEIVED',
   'SO_CREATED',
+  'INVOICE_POSTED',
   'KPI_SNAPSHOT',
 ] as const;
 export type OfficeEventKind = (typeof OFFICE_EVENT_KINDS)[number];
@@ -165,6 +166,32 @@ export type OfficeEvent = z.infer<typeof officeEventSchema>;
 
 export type OfficeReplayDto = { date: string; storeCode: string | null; refreshedAt: string | null; events: OfficeEvent[] };
 export const officeReplayQuerySchema = z.object({ date: z.iso.date(), storeId: z.uuid().optional() });
+/** Days that have replay data, with a tag for days worth showing (holidays, Lebaran, payday). */
+export type OfficeReplayDay = { date: string; receipts: number; tag: string | null };
+export type OfficeReplayDaysDto = { refreshedAt: string | null; stores: { id: string; code: string; name: string }[]; days: OfficeReplayDay[] };
+
+/** National holidays 2025–2026 (the simulator's calendar, spec m8 D2). */
+export const OFFICE_HOLIDAYS: Record<string, string> = {
+  '2025-12-25': 'Natal', '2025-12-26': 'Cuti bersama Natal', '2026-01-01': 'Tahun Baru', '2026-01-16': 'Isra Mikraj',
+  '2026-02-17': 'Tahun Baru Imlek', '2026-03-19': 'Nyepi', '2026-03-20': 'Idulfitri', '2026-03-21': 'Idulfitri',
+  '2026-03-23': 'Cuti bersama Idulfitri', '2026-03-24': 'Cuti bersama Idulfitri', '2026-04-03': 'Wafat Isa Almasih',
+  '2026-05-01': 'Hari Buruh', '2026-05-14': 'Kenaikan Isa Almasih', '2026-05-27': 'Iduladha', '2026-05-31': 'Waisak',
+  '2026-06-01': 'Hari Lahir Pancasila', '2026-06-16': 'Tahun Baru Islam', '2026-08-17': 'Hari Kemerdekaan',
+  '2026-08-25': 'Maulid Nabi', '2026-12-25': 'Natal',
+};
+const LEBARAN = '2026-03-20';
+
+/** A short tag for a replay day: holiday, "H-3 Lebaran", "Ramadan", or "Gajian" (25th / last day). */
+export function officeDayTag(date: string): string | null {
+  if (OFFICE_HOLIDAYS[date]) return OFFICE_HOLIDAYS[date]!;
+  const d = new Date(`${date}T00:00:00Z`);
+  const toLebaran = Math.round((Date.parse(`${LEBARAN}T00:00:00Z`) - d.getTime()) / 86_400_000);
+  if (toLebaran >= 1 && toLebaran <= 7) return `H-${toLebaran} Lebaran`;
+  if (toLebaran >= 8 && toLebaran <= 30) return 'Ramadan';
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  if (d.getUTCDate() === 25 || d.getUTCDate() === last) return 'Gajian';
+  return null;
+}
 
 // ── Narrator (template, Q4 C) ───────────────────────────────────────────────
 
@@ -212,6 +239,8 @@ export function narrate(e: OfficeEvent): Narration | null {
       return line(`Setoran toko${where} diterima Keuangan${amt}.`, 'fin', 2);
     case 'SO_CREATED':
       return line(`Sales order baru${doc}${amt}.`, 'adp', 1);
+    case 'INVOICE_POSTED':
+      return line(`Faktur${doc} terbit${amt}.`, 'adp', 1);
     case 'STORE_SALES_HOUR':
       return (e.n ?? 0) >= BUSY_HOUR_RECEIPTS ? line(`Jam ramai di${where || ' toko'}: ${e.n} struk dalam sejam.`, 'kas', 0) : null;
     case 'STORE_SALE':

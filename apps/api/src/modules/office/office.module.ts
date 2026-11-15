@@ -1,9 +1,10 @@
-import { Controller, Get, Headers, HttpException, HttpStatus, Module, Res } from '@nestjs/common';
-import { P, type OfficeEvent } from '@vantor/contracts';
+import { Controller, Get, Headers, HttpException, HttpStatus, Module, Query, Res } from '@nestjs/common';
+import { officeReplayQuerySchema, P, type OfficeEvent } from '@vantor/contracts';
 import type { Response } from 'express';
 import { CurrentActor, RequirePermission, type Actor } from '../../platform/auth/actor.js';
 import type { PermissionDef } from '../../platform/permissions/permission-registry.js';
 import { EventStreamHub, MAX_STREAMS_PER_USER, type Subscriber } from './application/event-stream.hub.js';
+import { OfficeReplayService } from './application/office-replay.service.js';
 
 export const OFFICE_PERMISSIONS: PermissionDef[] = [{ key: P.office.view, description: 'Kantor 3D: putar ulang hari & pantau langsung (baca saja)' }];
 
@@ -43,9 +44,27 @@ class EventStreamController {
   }
 }
 
+/** Replay of a business day (spec m9a O5): read-only, from the dbt mart. */
+@Controller('office')
+class OfficeController {
+  constructor(private readonly replays: OfficeReplayService) {}
+
+  @Get('replay/days')
+  @RequirePermission(P.office.view)
+  days(@CurrentActor() a: Actor) {
+    return this.replays.days(a);
+  }
+
+  @Get('replay')
+  @RequirePermission(P.office.view)
+  replay(@CurrentActor() a: Actor, @Query({ schema: officeReplayQuerySchema }) q: { date: string; storeId?: string }) {
+    return this.replays.replay(a, q.date, q.storeId);
+  }
+}
+
 @Module({
-  controllers: [EventStreamController],
-  providers: [EventStreamHub],
+  controllers: [EventStreamController, OfficeController],
+  providers: [EventStreamHub, OfficeReplayService],
   exports: [EventStreamHub],
 })
 export class OfficeModule {}
