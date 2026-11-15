@@ -175,7 +175,9 @@ class Purchasing:
                 "/purchasing/invoices",
                 {
                     "supplierId": full["supplier"]["id"],
-                    "supplierInvoiceNo": f"INV/{full['supplier']['code']}/{gr['docNo'][-5:]}",
+                    # GR numbers restart monthly: keep the year-month in the invoice number.
+                    "supplierInvoiceNo": f"INV/{full['supplier']['code']}/"
+                    + gr["docNo"][-13:].replace("/", ""),
                     "invoiceDate": d.isoformat(),
                     "lines": [
                         {
