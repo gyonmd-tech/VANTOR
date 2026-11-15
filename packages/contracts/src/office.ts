@@ -120,6 +120,8 @@ export function officeRole(id: OfficeRoleId): OfficeRole {
 // ── Events (Replay & Live speak the same language, OF-R04) ─────────────────
 
 export const OFFICE_EVENT_KINDS = [
+  /** Live: one receipt (a customer leaves the queue). Replay uses the hourly count instead. */
+  'STORE_SALE',
   'STORE_SALES_HOUR',
   'GR_POSTED',
   'TRIP_DEPARTED',
@@ -212,6 +214,7 @@ export function narrate(e: OfficeEvent): Narration | null {
       return line(`Sales order baru${doc}${amt}.`, 'adp', 1);
     case 'STORE_SALES_HOUR':
       return (e.n ?? 0) >= BUSY_HOUR_RECEIPTS ? line(`Jam ramai di${where || ' toko'}: ${e.n} struk dalam sejam.`, 'kas', 0) : null;
+    case 'STORE_SALE':
     case 'KPI_SNAPSHOT':
       return null;
   }

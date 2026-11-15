@@ -17,6 +17,7 @@ import { SALES_PERMISSIONS } from './sales/public/permissions.js';
 import { DISTRIBUTION_PERMISSIONS } from './distribution/public/permissions.js';
 import { POS_PERMISSIONS } from './pos/public/permissions.js';
 import { ANALYTICS_PERMISSIONS } from './analytics/analytics.module.js';
+import { OFFICE_PERMISSIONS } from './office/office.module.js';
 
 /** Every permission in the system. Add each new module's list here. */
 export const ALL_PERMISSIONS = collectPermissions(
@@ -38,4 +39,5 @@ export const ALL_PERMISSIONS = collectPermissions(
   DISTRIBUTION_PERMISSIONS,
   POS_PERMISSIONS,
   ANALYTICS_PERMISSIONS,
+  OFFICE_PERMISSIONS,
 );

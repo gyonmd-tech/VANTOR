@@ -213,6 +213,7 @@ model OutboxEvent {
 
   @@index([status, nextAttemptAt])
   @@index([aggregateId])
+  @@index([companyId, id])
   @@map("outbox_events")
   @@schema("core")
 }
