@@ -194,7 +194,7 @@
 - [x] Modul API `analytics` + 5 halaman Analitik + strip ringkasan di 9 halaman daftar; E2E
 - [x] Forecast + usulan min/max (API propose/list/decide, UI persetujuan + grafik); integration 5/5, E2E
 - [x] Pemilik setuju DB demo dibuat ulang (2026-11-15); `vantor_demo` dihapus & dibuat ulang
-- [ ] Run penuh 12 bulan sedang berjalan (`services/data/out/sim-full.log`, state `out/sim-state.json`; lanjut otomatis dari hari terakhir bila dijalankan ulang). Toko & grosir paralel sejak 25 Nov 2025; insiden mulai-ulang 25 Nov: 257 Perlu dicek diselesaikan dengan catatan, sesi TK-CBT ditutup pada tanggalnya
+- [x] ~~Run penuh 12 bulan~~ (dipangkas, lihat di bawah). Catatan run (`services/data/out/sim-full.log`, state `out/sim-state.json`; lanjut otomatis dari hari terakhir bila dijalankan ulang). Toko & grosir paralel sejak 25 Nov 2025; insiden mulai-ulang 25 Nov: 257 Perlu dicek diselesaikan dengan catatan, sesi TK-CBT ditutup pada tanggalnya
 
 ## M9 — AI Office 3D (brainstorm, 2026-11-15)
 - Dasar: `docs/foundation/11-ai-office-3d.md` (zona, mode Live/Replay, asisten AI, R3F); data setahun dari M8 di `vantor_demo`
@@ -216,3 +216,5 @@
 - Keputusan pemilik: **perbaiki & ulang dari awal**. Penyebab: sesi menggantung setelah API mati (simulator kini menutupnya saat lanjut) + pembulatan nilai stok per baris (kini sekali per dokumen; toleransi Rp 0,005/dokumen). `vantor_demo` dibuat ulang; run penuh ke-2 berjalan sejak 2026-11-15 malam (±45 dtk/hari). Log run pertama: `out/sim-full-run1.log`.
 - 2026-11-16: bug zona waktu koneksi DB ditemukan (instan tersimpan −7 jam karena server berzona Asia/Bangkok) → diperbaiki di kode (`PG_UTC`). Pemilik memilih **demo lanjut**: API demo tidak di-restart sehingga seluruh data run ke-2 konsisten tergeser −7 jam (jam per jam di Analitik toko & tanggal WIB sebelum 07:00 bergeser); dicatat untuk review QA.
 - 2026-11-16: **keputusan pemilik — cakupan data demo dipangkas (C: berhenti sekarang)**; 12 bulan terlalu lama di laptop ini. Data `vantor_demo`: 19 Nov 2025 – 23 Jan 2026 (50.109 struk, 2.090 SO, 111 PO, 672 trip, 111.846 pergerakan stok); tutup buku Nov & Des berhasil (perbaikan pembulatan terbukti), Jan terbuka; sesi kasir 23 Jan ditutup lewat pemulihan. dbt 57/57 lulus (`--vars '{app_ts_fix_hours: 7}'`), forecast 2.667 usulan, MAPE A 66% · B 67% · C 59% (riwayat ± 9 minggu). Spec D2/D3 (12 bulan) disesuaikan: simulator tetap bisa diperpanjang kapan saja.
+- [x] Tugas 10 rilis: review `.10x/reviews/2026-11-16-m8-review.md`, `decisions/qa/m8-data-platform.md`, CHANGELOG 0.9.0 (2026-11-16), README, makro dbt `wib`/`app_ts` (+ var koreksi data lama), TD-49; lint/typecheck/unit/integration 145/E2E 17/pytest 27/dbt 49/next build lulus
+- [ ] Persetujuan pemilik: merge `feat/m8-data-platform` → main, tag v0.9.0, push

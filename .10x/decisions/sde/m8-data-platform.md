@@ -29,6 +29,7 @@
 
 ## Utang teknis
 - TD-45: penjadwal dbt + forecast di server demo (sekarang manual / akhir `sim`).
-- TD-46: run penuh ±15–18 jam; paralel per toko/aktor bisa memangkasnya.
+- TD-46: run penuh 12 bulan ± 5 jam di laptop pengembangan (paralel per toko sudah); demo dipangkas ke ± 2 bulan.
 - TD-47: aturan lint untuk `new Date()` di logika tanggal bisnis (sekarang konvensi + review).
 - TD-48: usulan min/max untuk produk tanpa aturan sebelumnya ikut dikirim semua — perlu ambang permintaan minimum.
+- TD-49: timestamp di DB dev & `vantor_demo` (run ke-2) tergeser −7 jam dari sebelum perbaikan sesi UTC — skrip koreksi atau bangun ulang; uji CI dengan zona server ≠ UTC.

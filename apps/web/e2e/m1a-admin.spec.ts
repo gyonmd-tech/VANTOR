@@ -47,7 +47,9 @@ test('uji aturan: PO Rp 60 jt disetujui 2 level dari HP', async ({ page, browser
   const title = `E2E PO besar ${Date.now().toString(36)}`;
 
   await login(page, admin.username, admin.password);
-  // Administrasi is a sidebar group: expand it, then open the page.
+  // The sidebar shows the active workspace only (ADR-032) and the admin may have left another one
+  // open last time: open the Administrasi workspace, then its sidebar group.
+  await page.goto('/admin');
   await page.getByRole('button', { name: 'Administrasi' }).click();
   await page.getByRole('group', { name: 'Administrasi' }).getByRole('link', { name: 'Aturan approval' }).click();
   await page.getByRole('button', { name: 'Uji aturan' }).click();

@@ -4,7 +4,7 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
-## [0.9.0] — M8 Data Platform, Analitik & Ruang kerja
+## [0.9.0] — 2026-11-16 — M8 Data Platform, Analitik & Ruang kerja
 
 ### Ditambahkan
 - **Pilih ruang kerja setelah masuk** (`/start`): kartu Gudang, Purchasing, Penjualan grosir, Distribusi, Toko, Kasir, Keuangan, Analitik, Administrasi — masing-masing dengan warnanya sendiri dan hal yang "perlu perhatian". Hanya muncul untuk orang dengan lebih dari satu ruang kerja; pilihan terakhir diingat (juga di perangkat lain) dan bisa langsung dibuka saat masuk.
@@ -12,12 +12,16 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 - **Menu Analitik** (data dari dbt, "Data per …"): **Penjualan** (tren grosir vs toko, musiman Ramadan, produk teratas, ABC/XYZ, margin per kategori, pelanggan teratas), **Stok** (nilai, hari persediaan, umur, stok lambat/mati), **Piutang & kas** (umur piutang, pelanggan berisiko + saran limit, arus kas), **Toko & kasir** (peta jam × hari, anomali kasir skor z, metode bayar), **Pengiriman** (ketepatan, alasan penolakan, sopir, biaya per rupiah terkirim). Pilihan periode dan ekspor CSV.
 - **Strip ringkasan** di halaman daftar PR, PO, tagihan supplier, SO, faktur, trip, stok, transfer, dan sesi kasir: angka hari ini + grafik tren kecil.
 - **Forecast & usulan min/max**: permintaan per produk per lokasi (musiman, Lebaran, rentang 80%), usulan min/max dikirim tiap run dan diputuskan Manajer Operasional/Direktur di Analitik › Stok (setujui/tolak, kedaluwarsa 14 hari, tercatat di audit); akurasi forecast (MAPE) ditampilkan.
-- **Simulator bisnis 12 bulan** (`uv run sim`) lewat API di database demo terpisah: pembelian, gudang, grosir & pengiriman, 3 toko, keuangan dan tutup buku bulanan — semua aturan bisnis berlaku.
+- **Simulator bisnis** (`uv run sim`, sampai 12 bulan; demo saat ini ± 2 bulan Nov 2025 – Jan 2026) lewat API di database demo terpisah: pembelian, gudang, grosir & pengiriman, 3 toko, keuangan dan tutup buku bulanan — semua aturan bisnis berlaku; bisa dihentikan dan dilanjutkan.
 - **Pipeline dbt** (`uv run analytics-dbt`): schema `analytics` dengan uji data dan rekonsiliasi ke sumber.
 
 ### Diubah
 - Setelah masuk, orang dengan beberapa ruang kerja diarahkan ke halaman pilih ruang kerja atau ruang kerja terakhirnya (sebelumnya selalu ke Dashboard).
 - Semua tanggal bisnis di server memakai satu jam bisnis (dasar simulasi; perilaku normal tidak berubah).
+
+### Diperbaiki
+- **Waktu tersimpan 7 jam lebih awal** di server database yang zona waktunya bukan UTC (mis. Asia/Bangkok): koneksi kini selalu UTC. Tampilan aplikasi tidak berubah, tetapi laporan per jam & tanggal di Analitik kini tepat. Data yang tersimpan sebelum perbaikan tetap bergeser.
+- **Tutup buku bisa gagal** karena selisih pembulatan kecil antara buku besar persediaan dan buku stok yang menumpuk tiap bulan: nilai stok tiap dokumen kini dibulatkan sekali.
 
 ## [0.8.2] — 2026-11-14 — M7c POS perangkat & kontrol
 

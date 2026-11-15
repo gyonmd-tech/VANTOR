@@ -147,7 +147,7 @@ node apps/api/scripts/demo-db.mjs create
 cd apps/api && node scripts/demo-db.mjs run npx prisma migrate deploy && node scripts/demo-db.mjs run npx tsx prisma/seed.ts
 ```
 
-Jalankan `api-demo` (launch config), lalu simulasinya — 12 bulan sampai kemarin (± 15–18 jam; bisa dihentikan dan dijalankan ulang, lanjut dari hari terakhir). `--profile small` = 30 hari, 1 toko:
+Jalankan `api-demo` (launch config), lalu simulasinya — sampai 12 bulan hingga kemarin (± 50 detik per hari simulasi, ± 5 jam untuk setahun; bisa dihentikan kapan saja dan dijalankan ulang, lanjut dari hari terakhir — sesi kasir yang tertinggal ditutup otomatis). Data demo saat ini: 19 Nov 2025 – 23 Jan 2026. `--profile small` = 30 hari, 1 toko:
 
 ```bash
 cd services/data && uv run sim --api http://localhost:4100
@@ -158,6 +158,8 @@ Setelah simulasi, dbt membangun schema `analytics` otomatis. Manual / untuk data
 ```bash
 cd services/data && uv run analytics-dbt --db vantor_demo
 ```
+
+Data yang ditulis sebelum perbaikan zona waktu (v0.9.0) tersimpan 7 jam lebih awal; untuk database seperti itu (run demo saat ini) tambahkan `--vars "{app_ts_fix_hours: 7}"`.
 
 ```bash
 cd services/data && uv run forecast --db vantor_demo --api http://localhost:4100
