@@ -1,0 +1,23 @@
+name: vantor
+version: "0.9.0"
+profile: vantor
+config-version: 2
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+clean-targets: ["target"]
+
+models:
+  vantor:
+    +schema: null
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table
+
+on-run-start:
+  - "create table if not exists {{ target.schema }}.refresh_log (finished_at timestamptz not null, status text not null, models int not null)"
+on-run-end:
+  - "insert into {{ target.schema }}.refresh_log (finished_at, status, models) values (now(), '{{ 'ok' if results | selectattr('status', 'in', ['error', 'fail']) | list | length == 0 else 'error' }}', {{ results | length }})"

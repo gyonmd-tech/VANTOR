@@ -11,8 +11,8 @@ from vantor_data.sim import calendar
 from vantor_data.sim.cashier import Cashiers
 from vantor_data.sim.finance import Finance
 from vantor_data.sim.purchasing import Purchasing
-from vantor_data.sim.wholesale import Wholesale
 from vantor_data.sim.setup import SIM_USER
+from vantor_data.sim.wholesale import Wholesale
 
 
 class Actors:

@@ -1,0 +1,14 @@
+version: 2
+sources:
+  - name: core
+    tables: [{name: products}, {name: categories}, {name: partners}, {name: customer_profiles}, {name: branches}, {name: warehouses}, {name: users}, {name: employees}]
+  - name: inventory
+    tables: [{name: stock_movements}, {name: stock_balances}, {name: product_costs}]
+  - name: sales
+    tables: [{name: sales_invoices}, {name: sales_invoice_lines}, {name: ar_items}, {name: customer_receipts}, {name: receipt_allocations}, {name: deliveries}]
+  - name: pos
+    tables: [{name: sales}, {name: sale_lines}, {name: sale_payments}, {name: drawer_sessions}, {name: voids}, {name: returns}]
+  - name: distribution
+    tables: [{name: trips}, {name: trip_stops}, {name: trip_expenses}]
+  - name: accounting
+    tables: [{name: journal_lines}, {name: journal_entries}, {name: cash_accounts}]

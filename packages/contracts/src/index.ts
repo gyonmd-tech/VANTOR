@@ -20,3 +20,4 @@ export * from './distribution';
 export * from './pos';
 export * from './pos-offline';
 export * from './pos-devices';
+export * from './workspaces';

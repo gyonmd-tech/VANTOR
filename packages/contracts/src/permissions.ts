@@ -18,12 +18,15 @@ export const P = {
   system: { view: 'core.system.view', manage: 'core.system.manage' },
   /** ADR-030: the simulator account moves the business clock (dev/demo only; not granted to ADMIN). */
   sim: { clock: 'core.sim.clock' },
+  /** M8 Analitik (ADR-031): one permission per topic page. */
+  analytics: { sales: 'analytics.sales.view', stock: 'analytics.stock.view', finance: 'analytics.finance.view', store: 'analytics.store.view', delivery: 'analytics.delivery.view' },
   audit: { view: 'core.audit.view' },
   stock: { view: 'inventory.stock.view', viewCost: 'inventory.stock.view_cost' },
   transfer: { request: 'inventory.transfer.request', manage: 'inventory.transfer.manage', receive: 'inventory.transfer.receive' },
   count: { manage: 'inventory.count.manage' },
   adjustment: { create: 'inventory.adjustment.create' },
-  reorder: { manage: 'inventory.reorder.manage' },
+  /** M8 adds forecast → min/max proposals (spec D8). */
+  reorder: { manage: 'inventory.reorder.manage', propose: 'inventory.reorder.propose', approve: 'inventory.reorder.approve' },
   purchaseRequest: { create: 'purchasing.request.create' },
   purchaseOrder: { view: 'purchasing.order.view', manage: 'purchasing.order.manage' },
   goodsReceipt: { create: 'purchasing.receipt.create' },

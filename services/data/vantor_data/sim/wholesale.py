@@ -69,6 +69,21 @@ class Wholesale:
         self.cash = {x["code"]: x for x in self.s.fin.get("/accounting/cash-accounts")}
         self.trip_no = 0
 
+    def _product_ids(self) -> dict[str, str]:
+        ids, page = {}, 1
+        while True:
+            res = self.s.admin.get("/products", page=page, pageSize=200)
+            ids.update({x["code"]: x["id"] for x in res["data"] if x.get("isActive", True)})
+            if page * 200 >= res["meta"]["total"]:
+                break
+            page += 1
+        return ids
+
+    def _carton(self, code: str, pid: str) -> dict:
+        d = self.s.admin.get(f"/products/{pid}")
+        uoms = sorted(d["uoms"], key=lambda u: float(u["factorToBase"]))
+        return {"id": pid, "code": code, "uom": uoms[-1]["uomCode"] if uoms else d["baseUom"]}
+
     # ── orders & deliveries ──
     def deliver(self, d: date, rng: random.Random) -> dict[str, int]:
         self.s.today = d
@@ -257,9 +272,42 @@ class Wholesale:
                 paid += 1
         return {"pelunasan": paid} if paid else {}
 
+        """Salesmen offer what the warehouse has: every Monday, items with plenty of stock."""
+        """Salesmen offer what the warehouse has: every Monday, items with plenty of stock (by carton)."""
+        avail: dict[str, float] = {}
+        page = 1
+        while True:
+            res = self.s.admin.get(
+                "/inventory/stock",
+                warehouseId=self.s.wh["id"],
+                groupBy="product",
+                pageSize=200,
+                page=page,
+            )
+            for x in res["data"]:
+                avail[x["product"]["code"]] = float(x.get("qtyAvailable", x.get("qtyOnHand", 0)))
+            if page * 200 >= res["meta"]["total"]:
+                break
+            page += 1
+        known = {p["code"]: p for p in self.all_products}
+        keep = [
+            known[c]
+            for c, q in sorted(avail.items(), key=lambda x: -x[1])
+            if c in known and q >= 300
+        ][:60]
+        if len(keep) >= 10:
+            self.s.products = keep
+
     def day(self, d: date, rng: random.Random) -> dict[str, int]:
         if not calendar.wholesale_open(d):
             return {}
+        if d.weekday() == 0 or not hasattr(self, "all_products"):
+            if not hasattr(self, "all_products"):
+                self.all_products = list(self.s.products)
+                for code, pid in self._product_ids().items():
+                    if code not in {p["code"] for p in self.all_products}:
+                        self.all_products.append(self._carton(code, pid))
+            self.refresh_products()
         out = self.deliver(d, rng)
         if d.weekday() in (1, 4):
             out |= self.replenish(d, rng)

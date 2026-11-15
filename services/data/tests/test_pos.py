@@ -97,3 +97,34 @@ def test_history_numbers_use_the_active_block_then_the_next():
         "T-B-000012",
         None,
     ]
+
+
+# ── M8: simulator calendar (spec m8 D2) ──
+def test_retail_peaks_before_lebaran_and_dips_on_the_day():
+    from datetime import date
+
+    from vantor_data.sim import calendar
+
+    start = date(2025, 11, 15)
+    ordinary = calendar.retail_factor(date(2026, 2, 4), start)  # a Wednesday, before Ramadan
+    pre_lebaran = calendar.retail_factor(date(2026, 3, 11), start)  # Wednesday, Ramadan day 22
+    lebaran = calendar.retail_factor(date(2026, 3, 20), start)
+    assert pre_lebaran > ordinary * 1.6
+    assert lebaran < ordinary * 0.5
+
+
+def test_wholesale_closed_on_sundays_and_holidays():
+    from datetime import date
+
+    from vantor_data.sim import calendar
+
+    assert calendar.wholesale_factor(date(2026, 8, 16), date(2025, 11, 15)) == 0  # Sunday
+    assert calendar.wholesale_factor(date(2026, 8, 17), date(2025, 11, 15)) == 0  # Independence Day
+    assert calendar.wholesale_factor(date(2026, 8, 18), date(2025, 11, 15)) > 0
+
+
+def test_sim_client_ids_are_deterministic():
+    from vantor_data.sim.clock import client_id
+
+    assert client_id("sale", "X-1") == client_id("sale", "X-1")
+    assert client_id("sale", "X-1") != client_id("sale", "X-2")

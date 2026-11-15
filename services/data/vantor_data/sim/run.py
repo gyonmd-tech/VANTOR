@@ -82,6 +82,8 @@ def main() -> int:
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--scale", type=float, default=None, help="pengali volume (bawaan dari profil)")
     p.add_argument("--setup-only", action="store_true")
+    p.add_argument("--dbt-db", default="vantor_demo", help="database untuk dbt di akhir run")
+    p.add_argument("--no-dbt", action="store_true", help="jangan jalankan dbt di akhir")
     p.add_argument("--restart", action="store_true", help="abaikan file state (mulai dari awal)")
     a = p.parse_args()
 
@@ -131,6 +133,13 @@ def main() -> int:
         sim_clock.set_today(None)
         actors.close()
     print("Selesai: " + ", ".join(f"{k} {v}" for k, v in sorted(ctx.stats.items())))
+    if not a.no_dbt:
+        from vantor_data.analytics.dbt_run import run as dbt_run  # noqa: PLC0415
+
+        print("dbt build (schema analytics) …")
+        if not dbt_run(a.dbt_db, ["build", "--quiet"]):
+            print("  ! dbt build gagal — lihat services/data/dbt/logs")
+            return 1
     return 0
 
 

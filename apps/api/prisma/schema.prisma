@@ -1630,6 +1630,9 @@ model UserProfile {
   pinFailed      Int       @default(0) @map("pin_failed")
   pinLockedUntil DateTime? @map("pin_locked_until") @db.Timestamptz(6)
   pinSetAt       DateTime? @map("pin_set_at") @db.Timestamptz(6)
+  /// M8 (ADR-032): the workspace opened last and whether to go straight there after signing in.
+  lastWorkspace   String?  @map("last_workspace") @db.VarChar(24)
+  openLastOnLogin Boolean  @default(true) @map("open_last_on_login")
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

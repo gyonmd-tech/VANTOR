@@ -1,0 +1,26 @@
+version: 2
+models:
+  - name: mart_sales_daily
+    columns:
+      - {name: sales_date, tests: [not_null]}
+      - {name: channel, tests: [not_null, {accepted_values: {values: ['TOKO', 'GROSIR']}}]}
+  - name: mart_margin_by_product
+    columns:
+      - {name: product_id, tests: [unique, not_null]}
+  - name: mart_product_abc_xyz
+    columns:
+      - {name: product_id, tests: [unique, not_null]}
+      - {name: abc, tests: [{accepted_values: {values: ['A', 'B', 'C']}}]}
+  - name: mart_stock_position
+    columns:
+      - {name: product_id, tests: [not_null, {relationships: {to: ref('stg_products'), field: product_id}}]}
+  - name: mart_ar_aging
+    columns:
+      - {name: customer_id, tests: [unique, not_null]}
+  - name: mart_customer_risk
+    columns:
+      - {name: customer_id, tests: [unique, not_null]}
+      - {name: risk, tests: [{accepted_values: {values: ['RENDAH', 'SEDANG', 'TINGGI']}}]}
+  - name: mart_delivery_performance
+    columns:
+      - {name: trip_id, tests: [unique, not_null]}
