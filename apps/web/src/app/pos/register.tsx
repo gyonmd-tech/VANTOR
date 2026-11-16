@@ -28,13 +28,13 @@ import { api, ApiError } from '@/lib/api';
 import { formatQty, formatRupiah } from '@/lib/format';
 import { P } from '@vantor/contracts';
 import { useCan } from '@/features/auth/use-me';
-import { AskAiPanel } from '@/features/assistant/panel';
+import { useAskAi } from '@/features/assistant/panel';
 import { AiMark } from '@/components/brand';
 
 const uuid = () => crypto.randomUUID();
 const err = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 type Line = { key: string; productId: string; uomCode: string; qty: string; discPct: string; overrideToken: string | null; weightSource: 'SCALE' | 'MANUAL' | 'BARCODE' | null };
-type Dialog = 'search' | 'customer' | 'return' | 'cash' | 'close' | 'discount' | 'display' | 'ask' | null;
+type Dialog = 'search' | 'customer' | 'return' | 'cash' | 'close' | 'discount' | 'display' | null;
 type PinAsk = { kind: OverrideKind; value: string; cb: (token: string) => void } | null;
 
 /**
@@ -261,6 +261,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
   const [customer, setCustomer] = useState<{ id: string; code: string; name: string } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const canAsk = useCan(P.assistant.use);
+  const askAi = useAskAi();
   const [tab, setTab] = useState<PanelTab>('quick');
   const [pinAsk, setPinAsk] = useState<PinAsk>(null);
   const [scan, setScan] = useState('');
@@ -535,7 +536,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
             { label: 'Uang laci', icon: Icons.cash, onClick: () => setDialog('cash') },
             { label: 'Tutup sesi', icon: Icons.power, onClick: () => setDialog('close') },
             ...(ctx.terminal.deviceProfile.display.kind !== 'OFF' ? [{ label: 'Layar pelanggan', icon: Icons.display, onClick: () => (ctx.terminal.deviceProfile.display.kind === 'WINDOW' ? void window.open(`/pos/display?terminal=${device.terminalId}`, 'vantor-display', 'popup,width=1280,height=800') : setDialog('display')), iconOnly: true }] : []),
-            ...(canAsk ? [{ label: 'Tanya AI', icon: <AiMark size={22} />, onClick: () => setDialog('ask'), iconOnly: true }] : []),
+            ...(canAsk ? [{ label: 'Tanya AI', icon: <AiMark size={22} />, onClick: askAi.open, iconOnly: true }] : []),
             { label: 'Keluar', icon: Icons.exit, onClick: () => router.push('/dashboard'), iconOnly: true },
           ]}
         />
@@ -753,7 +754,6 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
       <WeighDialog product={weigh} scale={ctx.terminal.deviceProfile.scale.kind} baudRate={ctx.terminal.deviceProfile.scale.baudRate} onClose={() => setWeigh(null)} onWeighed={(w) => (add(weigh!, w.uom, Number(w.qty), w.source), setWeigh(null), focusScan())} />
       <CameraScan open={camera} onClose={() => setCamera(false)} onCode={(c) => (setCamera(false), scanCode(c), focusScan())} />
       <DisplayPairDialog open={dialog === 'display'} device={device} onClose={() => setDialog(null)} />
-      <AskAiPanel open={dialog === 'ask'} onClose={() => setDialog(null)} />
       <PrintArea devices={devices} />
       <SimulatorPanel profile={ctx.terminal.deviceProfile} />
     </>

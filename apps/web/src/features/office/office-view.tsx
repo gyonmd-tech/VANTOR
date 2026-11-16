@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NarratorQueue, officeRole, P, type Narration, type OfficeEvent, type OfficeRoleId, type OfficeRoom } from '@vantor/contracts';
 import { useHydrated, useMe } from '@/features/auth/use-me';
-import { AskAiPanel } from '@/features/assistant/panel';
+import { useAskAi } from '@/features/assistant/panel';
 import type { OfficeQuality } from './scene/office-canvas';
 import type { Positions } from './scene/positions';
 import { SPEEDS, useOfficePlayer, useReplayDays, type PlayerMode, type Speed } from './player/use-office-player';
@@ -56,7 +56,7 @@ function storedQuality(): OfficeQuality {
 export function OfficeView() {
   const { data: me } = useMe();
   const canAsk = me?.permissions.includes(P.assistant.use) ?? false;
-  const [askOpen, setAskOpen] = useState(false);
+  const askAi = useAskAi();
   const hydrated = useHydrated();
   const perms = new Set(me?.permissions ?? []);
   const allowed = perms.has(P.office.view);
@@ -248,8 +248,7 @@ export function OfficeView() {
         <div className={s.low}>
           <Roster st={st} focus={focus} onFocus={pickRole} />
           <Quests st={st} />
-          <Narrator line={line} onAsk={canAsk ? () => setAskOpen(true) : undefined} />
-          <AskAiPanel open={askOpen} onClose={() => setAskOpen(false)} />
+          <Narrator line={line} onAsk={canAsk ? askAi.open : undefined} />
           <Minimap positionsRef={positionsRef} focus={focus} />
         </div>
       </section>

@@ -74,8 +74,8 @@ test('Asisten AI: tanya → langkah → jawaban + tabel + sumber; panel Tanya AI
     const answer = page.getByTestId('assistant-answer').last();
     await expect(answer).toContainText('Periksa tabel', { timeout: 30_000 });
     await expect(answer.getByText(/Di bawah minimum \(\d+\)/)).toBeVisible();
-    await expect(answer.getByText(/Sumber: Gudang › Titik pesan ulang/)).toBeVisible();
-    await expect(answer.getByRole('link', { name: 'Buka' })).toHaveAttribute('href', '/inventory/reorder');
+    // Source chip (v0.10.2): the whole chip links to the page the data came from.
+    await expect(answer.getByRole('link', { name: /Gudang › Titik pesan ulang/ })).toHaveAttribute('href', '/inventory/reorder');
     await expect(page).toHaveURL(/\/assistant\?c=/);
     // Only permitted tools reach the model; the admin holds them all.
     expect(seenTools[0]).toEqual(expect.arrayContaining(['stok_kritis', 'cari_stok', 'status_dokumen']));
@@ -91,7 +91,7 @@ test('Asisten AI: tanya → langkah → jawaban + tabel + sumber; panel Tanya AI
     const panel = page.getByRole('dialog', { name: 'Tanya AI' });
     await expect(panel).toBeVisible();
     await panel.getByLabel('Pertanyaan untuk Asisten AI').fill('Stok apa yang kritis?');
-    await panel.getByRole('button', { name: 'Tanya', exact: true }).click();
+    await panel.getByRole('button', { name: 'Kirim pertanyaan' }).click();
     await expect(panel.getByTestId('assistant-answer')).toContainText('Periksa tabel', { timeout: 30_000 });
     if (shots) await page.screenshot({ path: `${shots}/m9b-assistant-panel.png` });
     await panel.getByRole('button', { name: 'Tutup' }).click();
@@ -152,7 +152,7 @@ test('Administrasi › Asisten AI: atur lewat form, uji koneksi, pemakaian, log;
     // Ask once so usage and the log have a fresh row.
     await page.goto('/assistant');
     await page.getByLabel('Pertanyaan untuk Asisten AI').fill('Stok kritis untuk log?');
-    await page.getByRole('button', { name: 'Tanya', exact: true }).click();
+    await page.getByRole('button', { name: 'Kirim pertanyaan' }).click();
     await expect(page.getByTestId('assistant-answer').last()).toContainText('Periksa tabel', { timeout: 30_000 });
 
     await page.goto('/admin/assistant');

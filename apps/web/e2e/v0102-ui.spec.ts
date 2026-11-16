@@ -51,3 +51,42 @@ test('sidebar mengambang: ciut/lebar diingat, pindah ruang kerja dari sidebar', 
   expect((await sidebar.boundingBox())!.width).toBeGreaterThan(260);
   expect(errors).toEqual([]);
 });
+
+test('panel Tanya AI: latar terkunci, Esc menutup dan fokus kembali; /assistant pas satu layar', async ({ page }) => {
+  test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await page.goto('/accounting/payables');
+  const opener = page.locator('[data-shell-sidebar]').getByTestId('ask-ai');
+  await opener.click();
+  const panel = page.getByRole('dialog', { name: 'Tanya AI' });
+  await expect(panel).toBeVisible();
+  // The page behind does not scroll while the panel is open.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
+  await page.mouse.wheel(0, 600);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  if (shots) await page.screenshot({ path: `${shots}/v0102-panel.png` });
+  // History view inside the panel, then back.
+  await panel.getByRole('button', { name: 'Riwayat percakapan' }).click();
+  await expect(panel.getByRole('navigation', { name: 'Riwayat percakapan' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Riwayat percakapan' }).click();
+  await expect(panel.getByLabel('Pertanyaan untuk Asisten AI')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(opener).toBeFocused();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
+  // Ctrl J opens it again.
+  await page.keyboard.press('Control+j');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // /assistant: exactly one screen tall; history on the right.
+  await page.goto('/assistant');
+  await expect(page.getByRole('heading', { name: 'Asisten AI' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Riwayat percakapan' })).toBeVisible();
+  const box = (await page.getByRole('navigation', { name: 'Riwayat percakapan' }).boundingBox())!;
+  expect(box.x).toBeGreaterThan(1000);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+  if (shots) await page.screenshot({ path: `${shots}/v0102-assistant.png` });
+});
