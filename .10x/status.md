@@ -238,3 +238,12 @@
 - [x] Implementasi M9b (7 tugas) di `feat/m9b-assistant`: contracts & data, adaptor Claude/kompatibel OpenAI, registri alat + loop + batas + log, API SSE & Admin, web `/assistant` + panel Tanya AI + narator Kantor 3D, Administrasi › Asisten AI, uji nyata
 - [x] Uji nyata (pemilik mengisi key Google AI Studio): Gemini `gemini-3.5-flash-lite`, 21 pertanyaan — percobaan 1 menemukan bug `thought_signature` (16 gagal) dan bug alat `piutang_pelanggan` ("Rp 0"); setelah diperbaiki 21/21 benar; review `.10x/reviews/2026-11-16-m9b-review.md`; CHANGELOG 0.10.1
 - [x] Persetujuan pemilik: merge `feat/m9b-assistant` → main, tag v0.10.1, push (2026-11-16)
+
+## v0.10.2 — Revisi tampilan (brainstorm, 2026-11-16)
+- Dasar: daftar revisi pemilik sesudah M9b (logo AI, panel Tanya AI di halaman ruang kerja + bug latar ter-scroll, halaman AI riwayat kanan & kotak tanya polos, Kantor 3D rapi + layar penuh tanpa sidebar, sidebar & animasi lebih modern); HRD menyusul sesudah rilis ini
+- [x] Arah sidebar **c — mengambang** (contoh a/b/c); contoh visual digambar di design system **Vantor Brand System — ERP**: kanvas https://claude.ai/artifact/1Zz4cJA5YSzxgVLrrWFJYn (sidebar, Asisten AI, logo AI, panel Tanya AI, Kantor 3D layar penuh)
+- [x] Poin 2 = panel Tanya AI di halaman ruang kerja (bukan `/start`)
+- [x] Warna & font aplikasi **mengikuti design system** (lime #A3D30F, ink #0F141B, Inter + JetBrains Mono)
+- [x] Desain bagian 1 (fondasi & sidebar), 2 (panel & halaman Asisten AI), 3 (Kantor 3D layar penuh & HUD) disetujui
+- [x] Spec `.10x/specs/2026-11-16-v0102-ui-design.md`, ADR-036, rencana 7 tugas (`decisions/engineering-manager/v0102-ui.md`); branch `feat/v0102-ui`
+- [ ] Tinjauan spec oleh pemilik → implementasi

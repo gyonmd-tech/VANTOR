@@ -14,3 +14,4 @@ Roadmap M0–M9 di docs/living/ROADMAP.md (± 26–29 minggu efektif). Ritual: b
 - [m8-data-platform](m8-data-platform.md) — M8 10 tugas
 - [m9a-office-3d](m9a-office-3d.md) — M9a 8 tugas (v0.10.0), M9b menyusul
 - [m9b-assistant](m9b-assistant.md) — M9b 7 tugas (v0.10.1)
+- [v0102-ui](v0102-ui.md) — v0.10.2 revisi tampilan, 7 tugas
