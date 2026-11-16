@@ -107,6 +107,26 @@ function TagProjector({ tagEls, positionsRef }: { tagEls: RefObject<Record<strin
   return null;
 }
 
+/**
+ * Shadows are the costliest pass: redraw the shadow map a few times a second (racks, the truck)
+ * instead of every frame — measured on an Intel UHD 620: HD 45 → see review.
+ */
+function ShadowPacer() {
+  const gl = useThree((s) => s.gl);
+  const last = useRef(0);
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+  }, [gl]);
+  useFrame(({ clock }) => {
+    if (clock.elapsedTime - last.current > 0.25) {
+      last.current = clock.elapsedTime;
+      gl.shadowMap.needsUpdate = true;
+    }
+  });
+  return null;
+}
+
 /** Late-afternoon sun from the front right; its target sits in the scene so the direction holds. */
 function Sun() {
   const scene = useThree((s) => s.scene);
@@ -170,6 +190,7 @@ export function OfficeCanvas({
       <color attach="background" args={['#1a2030']} />
       <hemisphereLight args={['#ffffff', '#4a5570', 2.2]} />
       <Sun />
+      <ShadowPacer />
       <Rig reduced={reduced} focusRef={focusRef} positionsRef={positionsRef} />
       <World levels={levels} hover={hover} onRoom={onRoom} reduced={reduced} stateRef={stateRef} positionsRef={positionsRef} />
       <TagProjector tagEls={tagEls} positionsRef={positionsRef} />

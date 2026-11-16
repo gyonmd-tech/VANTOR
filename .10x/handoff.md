@@ -1,3 +1,11 @@
+# Handoff → pemilik (M9a siap rilis v0.10.0) / berikutnya (M9b tanya-jawab AI)
+
+Status: M9a selesai di `feat/m9a-office` — review `.10x/reviews/2026-11-16-m9a-review.md`, keputusan `decisions/*/m9a-office-3d.md`, CHANGELOG 0.10.0. Menunggu persetujuan merge + tag v0.10.0 + push.
+
+Coba: `api-demo` (4100) + web demo build (`API_ORIGIN=http://localhost:4100`) di 3200 → `/office`. Sisa: TD-50..53 (event setoran, KPI awal Live, fps di E2E, satu toko per scene). M9b (v0.10.1): tanya-jawab AI (Claude + tool hanya-baca) — perlu brainstorm (API key, batas biaya, data yang boleh dibaca).
+
+---
+
 # Handoff → pemilik (M8 siap rilis v0.9.0) / SDE berikutnya (M9a Kantor 3D)
 
 Status: M8 selesai di `feat/m8-data-platform` — review `.10x/reviews/2026-11-16-m8-review.md`, keputusan `decisions/{architect,engineering-manager,sde,dba,security,qa}/m8-data-platform.md`, CHANGELOG 0.9.0. Menunggu persetujuan merge + tag v0.9.0 + push.

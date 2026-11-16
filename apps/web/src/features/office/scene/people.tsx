@@ -25,7 +25,7 @@ const mat = (c: string) => {
 function part(parent: THREE.Object3D, w: number, h: number, d: number, c: string, x: number, y: number, z: number) {
   const m = new THREE.Mesh(geo(w, h, d), mat(c));
   m.position.set(x, y, z);
-  m.castShadow = true;
+  // People cast no shadow: the shadow map is refreshed a few times a second (ShadowPacer).
   parent.add(m);
   return m;
 }

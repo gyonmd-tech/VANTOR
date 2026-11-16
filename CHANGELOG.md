@@ -4,6 +4,18 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-11-16 — M9a Kantor 3D
+
+### Ditambahkan
+- **Kantor 3D** (ruang kerja baru "Kantor 3D", menu `/office`; untuk Direktur, manajer, dan Admin): perusahaan sebagai kantor 3D bergaya pixel — gudang dengan rak, halaman armada dengan truk, toko, ruang Purchasing, Keuangan, Direktur, dan gedung kantor pusat (lobi, ruang kerja terbuka, ruang rapat, pantry, musholla, lounge, ruang server). Mode gambar HD / Halus / Retro.
+- **10 peran** dengan seragam dan papan nama (Direktur, Purchasing, Keuangan, Kasir, Staf Gudang, Sopir, Salesman, Manajer Ops, Admin Penjualan, Admin Sistem), plus pembeli dan staf kantor.
+- **Putar ulang sehari** (Replay): pilih tanggal (dengan tanda Natal, Lebaran, gajian, dll.) dan toko, putar ×60 sampai ×3600, geser jam, lompat ke kejadian berikutnya. Truk berangkat & kembali mengikuti trip, rak naik-turun mengikuti penerimaan dan penjualan, antrean kasir mengikuti struk per jam, kertas PO dan lampu stok kritis di meja Purchasing.
+- **Pantau langsung** (Live): kejadian baru (penerimaan barang, trip, sesi kasir, PO, faktur, struk) tampil saat terjadi.
+- **HUD game**: jam, omzet/struk/antrean/PO/trip/stok kritis, misi hari ini, daftar Tim (klik → kamera mengikuti orangnya + kartu dengan tombol ke halaman modulnya), narator yang menceritakan kejadian penting, minimap. Klik ruangan juga membuka modulnya. Tampilan HP: panel di bawah layar 3D.
+
+### Teknis
+- `GET /api/v1/events/stream` (Server-Sent Events) dan `GET /api/v1/office/replay`, hanya-baca, tersaring per cabang, tanpa data pribadi; mart dbt `mart_office_timeline`.
+
 ## [0.9.0] — 2026-11-16 — M8 Data Platform, Analitik & Ruang kerja
 
 ### Ditambahkan
