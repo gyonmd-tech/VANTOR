@@ -1,15 +1,18 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   aiCostIdr,
   workspacesFor,
   type AskInput,
+  type AssistantConversationDto,
+  type AssistantConversationSummary,
   type AssistantErrorCode,
+  type AssistantQuotaDto,
   type AssistantMessageDto,
   type AssistantSource,
   type AssistantStreamEvent,
   type AssistantTable,
 } from '@vantor/contracts';
-import { clock, jakartaDateOf, uuidv7 } from '@vantor/domain-kit';
+import { clock, DomainError, jakartaDateOf, uuidv7 } from '@vantor/domain-kit';
 import { z } from 'zod';
 import type { Actor } from '../../../platform/auth/actor.js';
 import { AssistantToolRegistry, toolInputSchema, type AssistantTool, type ToolOutput } from '../../../platform/assistant/tool-registry.js';
@@ -29,6 +32,17 @@ const MAX_TOOL_CHARS = 12_000;
 const MAX_TABLES = 4;
 const MAX_TOKENS = 2048;
 const DOC_TOOL = 'status_dokumen';
+
+/** Example questions shown on the page, each only when the asker holds the tool that answers it. */
+const EXAMPLES: [tool: string, question: string][] = [
+  ['ringkasan_penjualan', 'Bagaimana penjualan 30 hari terakhir dibanding periode sebelumnya?'],
+  ['stok_kritis', 'Barang apa saja yang stoknya di bawah minimum?'],
+  ['umur_piutang', 'Berapa piutang yang sudah lewat jatuh tempo?'],
+  ['cari_stok', 'Berapa stok gula pasir di gudang saya?'],
+  ['trip_hari_ini', 'Bagaimana status pengiriman hari ini?'],
+  ['ringkasan_toko', 'Toko mana yang omzetnya paling tinggi bulan ini?'],
+  ['status_dokumen', 'Apa status dokumen SO-2601-0012?'],
+];
 
 export type Emit = (e: AssistantStreamEvent) => void;
 type Step = { tool: string; input: unknown; summary: string; ok: boolean };
@@ -208,17 +222,50 @@ export class AssistantService {
       const content = `<data_alat nama="${name}" data_per="${out.source.dataAt ?? '-'}">\n${json}\n</data_alat>`;
       return { step: { tool: name, input: parsed.data, summary: out.table?.title ?? out.source.label, ok: true }, content, out };
     } catch (e) {
+      // Domain errors (no access to a branch, not found…) are meant for users; anything else is not.
       const status = (e as { status?: number }).status;
-      const message = status && status < 500 ? (e as Error).message : 'Gagal membaca data';
-      if (!status || status >= 500) this.log.warn(`tool ${name} failed: ${(e as Error).message}`);
+      const userFacing = e instanceof DomainError || (status !== undefined && status < 500);
+      const message = userFacing ? (e as Error).message : 'Gagal membaca data';
+      if (!userFacing) this.log.warn(`tool ${name} failed: ${(e as Error).message}`);
       return { step: { tool: name, input: parsed.data, summary: message, ok: false }, content: `Gagal: ${message}`, out: null };
     }
+  }
+
+  // ── The asker's own conversations (A6) ──────────────────────────────────────
+
+  async conversations(a: Actor): Promise<AssistantConversationSummary[]> {
+    const rows = await this.prisma.aiConversation.findMany({ where: { companyId: a.companyId, userId: a.userId }, orderBy: { updatedAt: 'desc' }, take: 50, select: { id: true, title: true, updatedAt: true } });
+    return rows.map((r) => ({ id: r.id, title: r.title, updatedAt: r.updatedAt.toISOString() }));
+  }
+
+  async conversationDetail(a: Pick<Actor, 'companyId'> & { userId: string | null }, id: string): Promise<AssistantConversationDto> {
+    const c = await this.prisma.aiConversation.findFirst({
+      where: { id, companyId: a.companyId, ...(a.userId ? { userId: a.userId } : {}) },
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+    });
+    if (!c) throw new DomainError('ASSISTANT_CONVERSATION_NOT_FOUND', 'Percakapan tidak ditemukan.');
+    return { id: c.id, title: c.title, updatedAt: c.updatedAt.toISOString(), messages: c.messages.map(toDto) };
+  }
+
+  /** 👍/👎 on one of the asker's own answers (null clears it). */
+  async feedback(a: Actor, messageId: string, value: 'up' | 'down' | null): Promise<AssistantMessageDto> {
+    const m = await this.prisma.aiMessage.findFirst({ where: { id: messageId, companyId: a.companyId, userId: a.userId, role: 'assistant' } });
+    if (!m) throw new DomainError('ASSISTANT_MESSAGE_NOT_FOUND', 'Jawaban tidak ditemukan.');
+    return toDto(await this.prisma.aiMessage.update({ where: { id: m.id }, data: { feedback: value } }));
+  }
+
+  /** What the asker sees before typing: on/off, questions left today, examples for their tools. */
+  async quota(a: Actor): Promise<AssistantQuotaDto> {
+    const [s, u] = await Promise.all([this.settings.load(a.companyId), this.usageToday(a)]);
+    const names = new Set(this.toolsFor(a).map((t) => t.name));
+    const examples = EXAMPLES.filter(([tool]) => names.has(tool)).map(([, q]) => q).slice(0, 4);
+    return { enabled: s.enabled, usedToday: u.mine, limitToday: s.perUserDaily, examples };
   }
 
   private async conversation(a: Actor, id: string | undefined, question: string) {
     if (id) {
       const c = await this.prisma.aiConversation.findFirst({ where: { id, companyId: a.companyId, userId: a.userId } });
-      if (!c) throw new NotFoundException('Percakapan tidak ditemukan');
+      if (!c) throw new DomainError('ASSISTANT_CONVERSATION_NOT_FOUND', 'Percakapan tidak ditemukan.');
       return c;
     }
     const title = question.length > 60 ? `${question.slice(0, 57)}…` : question;
