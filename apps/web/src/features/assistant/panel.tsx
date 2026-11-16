@@ -60,22 +60,22 @@ export function AskAiButton({ variant = 'pill', className }: { variant?: 'pill' 
   const can = useCan(P.assistant.use);
   const [open, setOpen] = useState(false);
   if (!can) return null;
-  const glyph = <AiMark size={variant === 'icon' ? 22 : 18} variant={variant === 'icon' || variant === 'pill' ? 'dark' : 'light'} />;
   return (
     <>
       {variant === 'icon' ? (
-        <button type="button" onClick={() => setOpen(true)} data-testid="ask-ai" aria-label="Tanya AI" title="Tanya AI" className={clsx('inline-flex h-10 w-10 items-center justify-center rounded-full text-white', className)} style={{ background: '#4338CA' }}>
-          {glyph}
+        <button type="button" onClick={() => setOpen(true)} data-testid="ask-ai" aria-label="Tanya AI" title="Tanya AI (Ctrl J)" className={clsx('inline-flex h-11 w-11 items-center justify-center rounded-full border border-ai/30 bg-surface hover:bg-ai-soft', className)}>
+          <AiMark size={24} />
         </button>
       ) : variant === 'link' ? (
-        <button type="button" onClick={() => setOpen(true)} className={clsx('inline-flex items-center gap-1 text-[13px] text-primary hover:underline', className)}>
-          {glyph}
+        <button type="button" onClick={() => setOpen(true)} className={clsx('inline-flex items-center gap-1.5 text-[13px] font-medium text-ai-ink hover:underline', className)}>
+          <AiMark size={18} />
           Tanya AI
         </button>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} data-testid="ask-ai" className={clsx('inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-white', className)} style={{ background: '#4338CA' }}>
-          {glyph}
-          Tanya AI
+        <button type="button" onClick={() => setOpen(true)} data-testid="ask-ai" className={clsx('flex h-11 w-full items-center gap-2.5 rounded-full border border-ai/30 bg-surface pr-3.5 pl-2.5 text-sm font-semibold text-ai-ink hover:bg-ai-soft', className)}>
+          <AiMark size={26} />
+          <span className="flex-1 text-left">Tanya AI</span>
+          <kbd className="font-mono text-[11px] font-medium text-muted">Ctrl J</kbd>
         </button>
       )}
       <AskAiPanel open={open} onClose={() => setOpen(false)} />

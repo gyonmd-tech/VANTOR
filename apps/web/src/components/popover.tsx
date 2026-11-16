@@ -61,4 +61,4 @@ export function usePopover<T extends HTMLElement>(opts: { minWidth?: number; max
 
 /** Shared look of every floating panel (the only elevated element in the design system). */
 export const popoverClass =
-  'overflow-y-auto rounded-tile border border-border bg-surface p-2 text-foreground shadow-[0_12px_32px_rgba(22,24,26,0.12),0_2px_6px_rgba(22,24,26,0.06)]';
+  'overflow-y-auto rounded-tile border border-border bg-surface p-2 text-foreground shadow-pop';
