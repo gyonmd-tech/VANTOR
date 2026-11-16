@@ -35,11 +35,11 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => new Promise<void>((r) => server.close(() => r())));
 
-async function login(page: Page) {
+async function login(page: Page, who: { username: string; password: string } = admin) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
-  await page.getByLabel('Username').fill(admin.username);
-  await page.getByLabel('Kata sandi', { exact: true }).fill(admin.password);
+  await page.getByLabel('Username').fill(who.username);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(who.password);
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 90_000 });
 }
@@ -115,5 +115,72 @@ test('Asisten AI: tanya → langkah → jawaban + tabel + sumber; panel Tanya AI
     const incomplete = !f.model || (f.provider === 'openai_compatible' && !f.baseUrl);
     const restore = incomplete ? { ...form, enabled: false, model: f.model || 'belum-diatur', baseUrl: f.baseUrl ?? 'http://localhost:11434/v1' } : form;
     expect((await page.request.put('/api/v1/assistant/settings', { data: restore, headers })).status()).toBe(200);
+  }
+});
+
+const demoPassword = process.env.SEED_DEMO_PASSWORD ?? '';
+
+test('Administrasi › Asisten AI: atur lewat form, uji koneksi, pemakaian, log; non-Admin ditolak', async ({ page, browser }) => {
+  test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await login(page);
+  const before = await (await page.request.get('/api/v1/assistant/settings')).json();
+  const form = Object.fromEntries(Object.entries(before as Record<string, unknown>).filter(([k]) => !['keySet', 'isLocal', 'updatedAt'].includes(k)));
+  const headers = await csrf(page);
+
+  try {
+    await page.goto('/admin/assistant');
+    await expect(page.getByRole('heading', { name: 'Asisten AI' })).toBeVisible();
+    await page.getByRole('button', { name: /Model gratis \/ lokal/ }).click();
+    await page.getByLabel('Model', { exact: true }).fill('model-tiruan');
+    await page.getByLabel('Alamat server (base URL)').fill(baseUrl);
+    await page.getByRole('button', { name: 'Uji koneksi' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Tersambung ke model-tiruan' })).toBeVisible({ timeout: 20_000 });
+    const enable = page.getByLabel('Aktifkan Asisten AI untuk karyawan');
+    if (!(await enable.isChecked())) await enable.check();
+    // A local provider: no "data leaves the server" warning.
+    await expect(page.getByRole('note')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Tersimpan.')).toBeVisible();
+    const saved = await (await page.request.get('/api/v1/assistant/settings')).json();
+    expect(saved).toMatchObject({ enabled: true, provider: 'openai_compatible', model: 'model-tiruan', baseUrl, isLocal: true, priceIn: '0' });
+    if (shots) await page.screenshot({ path: `${shots}/m9b-admin-settings.png`, fullPage: true });
+
+    // Ask once so usage and the log have a fresh row.
+    await page.goto('/assistant');
+    await page.getByLabel('Pertanyaan untuk Asisten AI').fill('Stok kritis untuk log?');
+    await page.getByRole('button', { name: 'Tanya', exact: true }).click();
+    await expect(page.getByTestId('assistant-answer').last()).toContainText('Periksa tabel', { timeout: 30_000 });
+
+    await page.goto('/admin/assistant');
+    await page.getByRole('tab', { name: 'Pemakaian' }).click();
+    await expect(page.getByText('Pertanyaan per hari')).toBeVisible();
+    await expect(page.getByText('Claude Opus 5.5')).toBeVisible();
+    if (shots) await page.screenshot({ path: `${shots}/m9b-admin-usage.png`, fullPage: true });
+
+    await page.getByRole('tab', { name: 'Log pertanyaan' }).click();
+    await page.getByRole('button', { name: 'Stok kritis untuk log?' }).first().click();
+    const detail = page.getByRole('dialog', { name: 'Rincian percakapan' });
+    await expect(detail.getByText(/stok_kritis/).first()).toBeVisible();
+    if (shots) await page.screenshot({ path: `${shots}/m9b-admin-log.png` });
+    await detail.getByRole('button', { name: 'Hapus dari log' }).click();
+    await detail.getByRole('button', { name: 'Ya, hapus' }).click();
+    await expect(detail).toBeHidden();
+  } finally {
+    const f = form as { model: string; baseUrl: string | null; provider: string };
+    const incomplete = !f.model || (f.provider === 'openai_compatible' && !f.baseUrl);
+    const restore = incomplete ? { ...form, enabled: false, model: f.model || 'belum-diatur', baseUrl: f.baseUrl ?? 'http://localhost:11434/v1' } : form;
+    expect((await page.request.put('/api/v1/assistant/settings', { data: restore, headers })).status()).toBe(200);
+  }
+
+  // A cashier (demo account) cannot open the settings, usage or log.
+  if (demoPassword) {
+    const ctx = await browser.newContext();
+    const kasir = await ctx.newPage();
+    await login(kasir, { username: 'kasir.bks', password: demoPassword });
+    expect((await kasir.request.get('/api/v1/assistant/settings')).status()).toBe(403);
+    expect((await kasir.request.get('/api/v1/assistant/logs')).status()).toBe(403);
+    await ctx.close();
   }
 });

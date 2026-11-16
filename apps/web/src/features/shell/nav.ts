@@ -111,6 +111,7 @@ export const ADMIN_PAGES: NavLeaf[] = [
   { href: '/admin/settings', label: 'Pengaturan', perm: P.setting.view, caption: 'Konfigurasi' },
   { href: '/admin/numbering', label: 'Penomoran dokumen', perm: P.numbering.manage, caption: 'Konfigurasi' },
   { href: '/admin/approval-rules', label: 'Aturan approval', perm: P.approvalRule.manage, caption: 'Konfigurasi' },
+  { href: '/admin/assistant', label: 'Asisten AI', perm: P.assistant.settings, caption: 'Konfigurasi' },
   { href: '/admin/catalog', label: 'Kategori & merek', perm: P.product.view, caption: 'Master data' },
   { href: '/admin/partners', label: 'Mitra', perm: P.partner.view, caption: 'Master data' },
   { href: '/admin/prices', label: 'Daftar harga', perm: P.price.view, caption: 'Master data' },
