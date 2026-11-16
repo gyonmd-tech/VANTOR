@@ -161,6 +161,10 @@ cd services/data && uv run analytics-dbt --db vantor_demo
 
 Data yang ditulis sebelum perbaikan zona waktu (v0.9.0) tersimpan 7 jam lebih awal; untuk database seperti itu (run demo saat ini) tambahkan `--vars "{app_ts_fix_hours: 7}"`.
 
+### Kantor 3D (M9a)
+
+Menu **Kantor 3D** (`/office`, izin `office.scene.view`) memutar ulang sehari dari mart `analytics.mart_office_timeline` atau memantau langsung lewat `/api/v1/events/stream`. Data replay butuh dbt di database itu (`uv run analytics-dbt --db vantor_demo --vars "{app_ts_fix_hours: 7}"` untuk data demo saat ini). Demo: jalankan `api-demo` (4100), build web dengan `API_ORIGIN=http://localhost:4100 pnpm --filter @vantor/web build`, lalu `web-demo` (3200) → `http://localhost:3200/office`. E2E terhadap demo: `E2E_BASE_URL=http://localhost:3200 npx playwright test e2e/m9a-office.spec.ts`.
+
 ```bash
 cd services/data && uv run forecast --db vantor_demo --api http://localhost:4100
 ```

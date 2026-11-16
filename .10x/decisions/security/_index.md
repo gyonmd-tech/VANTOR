@@ -12,3 +12,4 @@ Checklist per fitur: docs/foundation/08 §7.
 - [m7b-pos-offline](m7b-pos-offline.md) — kiriman bertanda tangan, PIN tersegel, perangkat tanpa cookie
 - [m7c-pos-devices](m7c-pos-devices.md) — token layar hanya-baca, retur tanpa struk ber-PIN, void permanen
 - [m8-data-platform](m8-data-platform.md) — M8 data platform, analitik, ruang kerja
+- [m9a-office-3d](m9a-office-3d.md) — hanya baca, SSE berizin & tersaring cabang, tanpa data pribadi

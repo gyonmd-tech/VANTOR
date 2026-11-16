@@ -20,6 +20,8 @@ export const P = {
   sim: { clock: 'core.sim.clock' },
   /** M8 Analitik (ADR-031): one permission per topic page. */
   analytics: { sales: 'analytics.sales.view', stock: 'analytics.stock.view', finance: 'analytics.finance.view', store: 'analytics.store.view', delivery: 'analytics.delivery.view' },
+  /** M9a Kantor 3D (ADR-033): watch the office (Replay & Live). Read-only. */
+  office: { view: 'office.scene.view' },
   audit: { view: 'core.audit.view' },
   stock: { view: 'inventory.stock.view', viewCost: 'inventory.stock.view_cost' },
   transfer: { request: 'inventory.transfer.request', manage: 'inventory.transfer.manage', receive: 'inventory.transfer.receive' },
@@ -127,6 +129,7 @@ export const PERMISSION_GROUPS: { module: string; label: string }[] = [
   { module: 'core.approval', label: 'Approval' },
   { module: 'core.system', label: 'Analitik sistem' },
   { module: 'core.audit', label: 'Audit log' },
+  { module: 'office.scene', label: 'Kantor 3D' },
   { module: 'inventory.stock', label: 'Stok' },
   { module: 'inventory.transfer', label: 'Transfer stok' },
   { module: 'inventory.count', label: 'Stock opname' },

@@ -9,7 +9,7 @@ async function login(page: Page) {
   await page.getByLabel('Username').fill(admin.username);
   await page.getByLabel('Kata sandi', { exact: true }).fill(admin.password);
   await page.getByRole('button', { name: 'Masuk' }).click();
-  await expect(page).toHaveURL(/\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|admin)(\/|\?|$)/);
+  await expect(page).toHaveURL(/\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|office|admin)(\/|\?|$)/);
 }
 
 /** API call with the browser's session cookie and CSRF token (test data setup only). */

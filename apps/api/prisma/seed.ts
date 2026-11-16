@@ -70,6 +70,14 @@ const M8_GRANTS: Record<string, string[]> = {
   DISPATCHER: [AN.delivery],
 };
 
+/** M9a (ADR-033): who may watch the Kantor 3D (ADMIN gets it through ALL). */
+const M9_GRANTS: Record<string, string[]> = {
+  DIRECTOR: ['office.scene.view'],
+  OPS_MANAGER: ['office.scene.view'],
+  SALES_MANAGER: ['office.scene.view'],
+  FINANCE_MANAGER: ['office.scene.view'],
+};
+
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
@@ -201,7 +209,7 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     });
     roleIds[r.code] = role.id;
     // ADR-030: 'ALL' (ADMIN) excludes permissions marked admin: false (the simulator clock).
-    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : [...r.permissions, ...(M8_GRANTS[r.code] ?? [])];
+    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : [...r.permissions, ...(M8_GRANTS[r.code] ?? []), ...(M9_GRANTS[r.code] ?? [])];
     await db.rolePermission.createMany({
       data: keys.map((k) => ({ roleId: role.id, permissionKey: k })),
       skipDuplicates: true,

@@ -24,3 +24,9 @@ models:
   - name: mart_delivery_performance
     columns:
       - {name: trip_id, tests: [unique, not_null]}
+  - name: mart_office_timeline
+    columns:
+      - {name: id, tests: [unique, not_null]}
+      - {name: at, tests: [not_null]}
+      - {name: event_date, tests: [not_null]}
+      - {name: kind, tests: [not_null, {accepted_values: {values: ['GR_POSTED', 'TRIP_DEPARTED', 'TRIP_RETURNED', 'INVOICE_POSTED', 'PO_SUBMITTED', 'PO_APPROVED', 'STORE_SALES_HOUR', 'SESSION_CLOSED', 'SO_CREATED', 'STOCK_BELOW_MIN']}}]}

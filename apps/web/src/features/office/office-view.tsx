@@ -1,0 +1,254 @@
+'use client';
+
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NarratorQueue, officeRole, P, type Narration, type OfficeEvent, type OfficeRoleId, type OfficeRoom } from '@vantor/contracts';
+import { useHydrated, useMe } from '@/features/auth/use-me';
+import type { OfficeQuality } from './scene/office-canvas';
+import type { Positions } from './scene/positions';
+import { SPEEDS, useOfficePlayer, useReplayDays, type PlayerMode, type Speed } from './player/use-office-player';
+import { hudStyles as s, Minimap, NameTags, Narrator, Quests, Resources, RoleCard, Roster, TopLeft } from './hud/hud';
+
+// three.js + R3F load on this page only (ADR-033 §1).
+const OfficeCanvas = dynamic(() => import('./scene/office-canvas').then((m) => m.OfficeCanvas), {
+  ssr: false,
+  loading: () => <div className="grid h-full place-items-center text-sm text-white/70">Memuat kantor…</div>,
+});
+
+const clockFmt = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' });
+const dayFmt = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const longDayFmt = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+const STORAGE = 'vantor.office.quality';
+/** How long a speech bubble stays, in real time. */
+const BUBBLE_MS = 3500;
+
+function webglOk(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') ?? c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+/** The newest day whose receipts reach half the median day (skips a day cut short). */
+function latestFullDay(days: { date: string; receipts: number }[]): string | null {
+  const open = days.filter((d) => d.receipts > 0);
+  if (!open.length) return days.at(-1)?.date ?? null;
+  const median = [...open].sort((a, b) => a.receipts - b.receipts)[Math.floor(open.length / 2)]!.receipts;
+  return [...open].reverse().find((d) => d.receipts >= median / 2)?.date ?? open.at(-1)!.date;
+}
+
+/** The viewer's last choice; phones start on Halus (spec m9a O9). */
+function storedQuality(): OfficeQuality {
+  try {
+    const q = localStorage.getItem(STORAGE);
+    if (q === 'hd' || q === 'halus' || q === 'retro') return q;
+  } catch {
+    /* storage blocked */
+  }
+  return window.innerWidth < 900 ? 'halus' : 'hd';
+}
+
+/** Kantor 3D (M9a, ADR-033): the office, its people, and the game HUD over Replay or Live. */
+export function OfficeView() {
+  const { data: me } = useMe();
+  const hydrated = useHydrated();
+  const perms = new Set(me?.permissions ?? []);
+  const allowed = perms.has(P.office.view);
+
+  const [chosen, setChosen] = useState<OfficeQuality | null>(null);
+  const [hover, setHover] = useState<OfficeRoom | null>(null);
+  const [picked, setPicked] = useState<OfficeRoom | null>(null);
+  const [focus, setFocus] = useState<OfficeRoleId | null>(null);
+  const [mode, setMode] = useState<PlayerMode>('replay');
+  const [pickedDate, setDate] = useState<string | null>(null);
+  const [pickedStore, setStore] = useState<string | null>(null);
+  const [speed, setSpeed] = useState<Speed>(900);
+  const [playing, setPlaying] = useState(true);
+  const [line, setLine] = useState<Narration | null>(null);
+
+  // Browser-only facts, read once the page is hydrated (the server render shows the frame only).
+  const env = useMemo(() => (hydrated ? { gl: webglOk(), reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches, quality: storedQuality() } : null), [hydrated]);
+  const quality = chosen ?? env?.quality ?? 'hd';
+  const reduced = env?.reduced ?? false;
+
+  const days = useReplayDays(allowed && mode === 'replay');
+  const date = pickedDate ?? latestFullDay(days.data?.days ?? []);
+  const storeId = pickedStore ?? days.data?.stores[0]?.id ?? null;
+
+  // Narrator: template lines (Q4 C) paced so a fast replay stays readable.
+  const queue = useRef(new NarratorQueue(3500, 6));
+  const onApplied = useCallback((events: OfficeEvent[], reset: boolean) => {
+    if (reset) queue.current.clear();
+    for (const e of events) queue.current.offer(e);
+  }, []);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const n = queue.current.take(performance.now());
+      if (n) setLine(n);
+    }, 250);
+    return () => clearInterval(t);
+  }, []);
+
+  const player = useOfficePlayer({ mode, date, storeId, speed, playing, onApplied });
+  const positionsRef = useRef<Positions>({});
+  const focusRef = useRef<OfficeRoleId | null>(null);
+  const tagEls = useRef<Record<string, HTMLElement | null>>({});
+  useEffect(() => {
+    focusRef.current = focus;
+  }, [focus]);
+
+  if (me && !allowed) {
+    return <p className="rounded-2xl bg-surface p-6 text-sm text-muted">Kantor 3D hanya untuk Direktur, manajer, dan Admin.</p>;
+  }
+  const choose = (q: OfficeQuality) => {
+    setChosen(q);
+    try {
+      localStorage.setItem(STORAGE, q);
+    } catch {
+      /* ignore */
+    }
+  };
+  const onRoom = (r: OfficeRoom | null, click: boolean) => {
+    setHover(r);
+    if (click) {
+      setPicked(r);
+      if (r) setFocus(null);
+    }
+  };
+  const pickRole = (id: OfficeRoleId | null) => {
+    setFocus(id);
+    setPicked(null);
+  };
+  const link = picked?.link;
+  const st = player.state;
+  const dayTag = days.data?.days.find((d) => d.date === date)?.tag ?? null;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <header className="flex flex-wrap items-end gap-3 px-1">
+        <div className="min-w-0 flex-[1_1_320px]">
+          <p className="text-[13px] text-muted">Kantor 3D</p>
+          <h1 className="text-[28px] leading-tight font-normal tracking-tight">PT Sumber Makmur</h1>
+          <p className="mt-1 text-[13px] text-muted">Seret untuk memutar, scroll untuk zoom. Klik ruangan atau papan nama untuk membuka modulnya.</p>
+        </div>
+      </header>
+
+      <div role="toolbar" aria-label="Kontrol putar" className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface p-2 text-[13px]">
+        <div role="group" aria-label="Mode" className="flex gap-1 rounded-full bg-surface-2 p-1">
+          {(
+            [
+              ['replay', '⟲ Replay'],
+              ['live', '● Live'],
+            ] as const
+          ).map(([m, label]) => (
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={`h-8 rounded-full px-3 font-medium ${mode === m ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {mode === 'replay' ? (
+          <>
+            <label className="flex items-center gap-1.5">
+              <span className="text-muted">Tanggal</span>
+              <select aria-label="Tanggal" value={date ?? ''} onChange={(e) => setDate(e.target.value)} className="h-9 rounded-lg bg-surface-2 px-2">
+                {[...(days.data?.days ?? [])].reverse().map((d) => (
+                  <option key={d.date} value={d.date}>
+                    {dayFmt.format(new Date(`${d.date}T00:00:00Z`))}
+                    {d.tag ? ` · ${d.tag}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5">
+              <span className="text-muted">Toko</span>
+              <select aria-label="Toko" value={storeId ?? ''} onChange={(e) => setStore(e.target.value)} className="h-9 rounded-lg bg-surface-2 px-2">
+                {(days.data?.stores ?? []).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Jeda' : 'Putar'} className="h-9 w-9 rounded-full bg-foreground text-background">
+              {playing ? '⏸' : '▶'}
+            </button>
+            <div role="group" aria-label="Kecepatan" className="flex gap-1">
+              {SPEEDS.map((v) => (
+                <button key={v} type="button" aria-pressed={speed === v} onClick={() => setSpeed(v)} className={`h-8 rounded-lg px-2 tabular-nums ${speed === v ? 'bg-foreground text-background' : 'bg-surface-2 text-muted'}`}>
+                  ×{v}
+                </button>
+              ))}
+            </div>
+            {player.range ? (
+              <input type="range" aria-label="Jam" min={player.range[0]} max={player.range[1]} step={60_000} value={player.time} onChange={(e) => player.seek(Number(e.target.value))} className="min-w-[140px] flex-1 accent-foreground" />
+            ) : null}
+            <button type="button" disabled={!player.nextEventAt} onClick={() => player.nextEventAt && player.seek(player.nextEventAt - 60_000)} className="h-9 rounded-lg bg-surface-2 px-3 disabled:opacity-40">
+              Kejadian berikutnya ›
+            </button>
+          </>
+        ) : (
+          <span className="flex items-center gap-2 px-2">
+            <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${player.connected ? 'bg-[#3ddc84]' : 'bg-muted'}`} />
+            {player.connected ? 'Tersambung — kejadian tampil saat terjadi' : 'Menyambung…'}
+          </span>
+        )}
+        <span className="ml-auto rounded-lg bg-surface-2 px-3 py-1.5 font-mono text-[15px] tabular-nums" data-testid="office-clock">
+          {clockFmt.format(player.time)}
+        </span>
+      </div>
+
+      <section aria-label="Kantor 3D" className={s.game}>
+        <div className={s.view} data-testid="office-scene">
+          {env?.gl === false ? (
+            <div className="grid h-full place-items-center p-6 text-center text-sm text-white/80">Browser ini tidak mendukung WebGL — tampilan 3D tidak tersedia, angka & narator tetap berjalan.</div>
+          ) : env?.gl ? (
+            <OfficeCanvas quality={quality} levels={st.racks} hover={hover?.id ?? null} onRoom={onRoom} reduced={reduced} stateRef={player.stateRef} positionsRef={positionsRef} focusRef={focusRef} tagEls={tagEls} />
+          ) : null}
+          {env?.gl ? <NameTags tagEls={tagEls} state={st} focus={focus} onFocus={pickRole} bubbleMs={BUBBLE_MS * (mode === 'replay' ? speed : 1)} /> : null}
+        </div>
+
+        <TopLeft time={clockFmt.format(player.time)} day={player.time ? longDayFmt.format(player.time) : ''} tag={mode === 'replay' ? dayTag : 'Live'} quality={quality} onQuality={choose} />
+        <Resources st={st} />
+        {hover && !picked && !focus ? (
+          <div data-testid="office-hover" className="pointer-events-none absolute top-[76px] left-1/2 z-[4] -translate-x-1/2 rounded-md bg-[rgba(13,16,25,0.88)] px-3 py-1.5 text-[13px] text-white">
+            {hover.name}
+          </div>
+        ) : null}
+        {focus ? <RoleCard id={focus} st={st} canOpen={perms.has(officeRole(focus).link.permission)} onClose={() => setFocus(null)} /> : null}
+        {picked ? (
+          <div role="dialog" aria-label={picked.name} className={`${s.hud} ${s.panel} ${s.card}`} style={{ ['--c' as string]: '#f2c230' }}>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <h3>{picked.name}</h3>
+            </div>
+            <div className={s.acts}>
+              {link ? (
+                perms.has(link.permission) ? (
+                  <Link href={link.path} className={s.btn}>
+                    Buka {link.label} ›
+                  </Link>
+                ) : (
+                  <span>{link.label} — di luar hak akses Anda</span>
+                )
+              ) : (
+                <span>Ruangan ini tidak punya halaman modul.</span>
+              )}
+              <button type="button" className={`${s.btn} ${s.ghost}`} onClick={() => setPicked(null)}>
+                Tutup
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className={s.low}>
+          <Roster st={st} focus={focus} onFocus={pickRole} />
+          <Quests st={st} />
+          <Narrator line={line} />
+          <Minimap positionsRef={positionsRef} focus={focus} />
+        </div>
+      </section>
+    </div>
+  );
+}
