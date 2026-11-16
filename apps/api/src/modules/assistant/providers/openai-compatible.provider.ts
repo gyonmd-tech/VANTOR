@@ -19,12 +19,30 @@ const STOP: Record<string, LlmStop> = { tool_calls: 'tool', length: 'max', conte
 export class OpenAiCompatibleProvider implements LlmProvider {
   readonly kind = 'openai_compatible' as const;
 
+  static retryDelayMs = 1500;
+
   constructor(
     readonly model: string,
     private readonly apiKey: string | null,
     private readonly baseUrl: string,
     private readonly fetchImpl: FetchLike = fetch,
   ) {}
+
+  /** The provider's own error text, short and with the key masked (AI-R06) — helps the Admin. */
+  private async providerMessage(res: Response): Promise<string> {
+    const raw = await res.text().catch(() => '');
+    let msg = '';
+    try {
+      const j = JSON.parse(raw) as { error?: { message?: string } | string; message?: string } | { error?: { message?: string } }[];
+      const first = Array.isArray(j) ? j[0] : j;
+      msg = typeof first?.error === 'string' ? first.error : (first?.error?.message ?? (first as { message?: string })?.message ?? '');
+    } catch {
+      return '';
+    }
+    if (this.apiKey) msg = msg.split(this.apiKey).join('•••');
+    msg = msg.replace(/\s+/g, ' ').trim().slice(0, 200);
+    return msg ? ` — ${msg}` : '';
+  }
 
   async chat(req: LlmRequest): Promise<LlmReply> {
     const messages: OaMessage[] = [{ role: 'system', content: req.system }];
@@ -38,9 +56,9 @@ export class OpenAiCompatibleProvider implements LlmProvider {
           ...(t.toolCalls.length ? { tool_calls: t.toolCalls.map((c) => ({ id: c.id, type: 'function' as const, function: { name: c.name, arguments: JSON.stringify(c.input ?? {}) } })) } : {}),
         });
     }
-    let res: Response;
-    try {
-      res = await this.fetchImpl(`${this.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+    const deadline = AbortSignal.timeout(req.timeoutMs ?? PROVIDER_TIMEOUT_MS);
+    const send = () =>
+      this.fetchImpl(`${this.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}) },
         body: JSON.stringify({
@@ -49,14 +67,31 @@ export class OpenAiCompatibleProvider implements LlmProvider {
           max_tokens: req.maxTokens ?? 4096,
           ...(req.tools.length ? { tools: req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })), tool_choice: 'auto' } : {}),
         }),
-        signal: AbortSignal.timeout(req.timeoutMs ?? PROVIDER_TIMEOUT_MS),
+        signal: deadline,
       });
+    let res: Response;
+    try {
+      res = await send();
+      // A busy provider (overloaded 503, 500/502) often answers the second time.
+      if (res.status === 500 || res.status === 502 || res.status === 503) {
+        await new Promise((r) => setTimeout(r, OpenAiCompatibleProvider.retryDelayMs));
+        res = await send();
+      }
     } catch (e) {
-      throw new ProviderError(`Layanan AI tidak bisa dihubungi: ${(e as Error).name === 'TimeoutError' ? 'waktu habis' : (e as Error).message}`);
+      throw new ProviderError(`Layanan AI tidak bisa dihubungi: ${(e as Error).name === 'TimeoutError' || (e as Error).name === 'AbortError' ? 'waktu habis' : (e as Error).message}`);
     }
     if (!res.ok) {
-      const hint = res.status === 401 || res.status === 403 ? 'API key ditolak' : res.status === 429 ? 'kuota/batas layanan habis' : res.status === 404 ? 'model atau alamat tidak ditemukan' : 'galat layanan';
-      throw new ProviderError(`Layanan AI menolak permintaan (${res.status}: ${hint})`, res.status);
+      const hint =
+        res.status === 401 || res.status === 403
+          ? 'API key ditolak'
+          : res.status === 429
+            ? 'kuota/batas layanan habis'
+            : res.status === 404
+              ? 'model atau alamat tidak ditemukan'
+              : res.status === 503
+                ? 'layanan/model sedang sibuk — coba lagi nanti atau pilih model lain'
+                : 'galat layanan';
+      throw new ProviderError(`Layanan AI menolak permintaan (${res.status}: ${hint})${await this.providerMessage(res)}`, res.status);
     }
     // A web page (e.g. the provider's dashboard URL pasted as base URL) answers 200 with HTML:
     // that is not a connection to a chat API.

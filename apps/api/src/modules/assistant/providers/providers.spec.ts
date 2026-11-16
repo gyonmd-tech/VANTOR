@@ -111,6 +111,19 @@ describe('adaptor kompatibel OpenAI (layanan gratis / lokal)', () => {
     expect(f.seen[0]!.headers.authorization).toBeUndefined();
   });
 
+  it('503 sibuk: dicoba sekali lagi; tetap gagal → pesan penyedia ikut, key disamarkan', async () => {
+    OpenAiCompatibleProvider.retryDelayMs = 0;
+    let n = 0;
+    const flaky: FetchLike = async () =>
+      ++n === 1 ? new Response(JSON.stringify({ error: { message: 'The model is overloaded.' } }), { status: 503 }) : new Response(JSON.stringify(reply), { status: 200 });
+    expect((await new OpenAiCompatibleProvider('m', 'k', 'https://x/v1', flaky).chat({ system: 's', turns: [{ role: 'user', text: 'q' }], tools: [] })).stop).toBe('tool');
+    expect(n).toBe(2);
+    const busy: FetchLike = async () => new Response(JSON.stringify([{ error: { message: 'Overloaded for key kunci-gratis' } }]), { status: 503 });
+    const err = await new OpenAiCompatibleProvider('m', 'kunci-gratis', 'https://x/v1', busy).chat({ system: 's', turns: [{ role: 'user', text: 'q' }], tools: [] }).catch((e: unknown) => e);
+    expect((err as Error).message).toMatch(/503: layanan\/model sedang sibuk.*Overloaded for key •••/);
+    expect((err as Error).message).not.toContain('kunci-gratis');
+  });
+
   it('kuota habis (429) → pesan jelas tanpa key', async () => {
     const f = fake({ error: { message: 'rate limit for key kunci-gratis' } }, 429);
     const err = await new OpenAiCompatibleProvider('m', 'kunci-gratis', 'https://api.contoh.test/v1', f.fetch).chat({ system: 's', turns: [{ role: 'user', text: 'q' }], tools: [] }).catch((e: unknown) => e);
