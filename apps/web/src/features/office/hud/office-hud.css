@@ -253,6 +253,27 @@
   border-radius: 4px;
   background: #1d2338;
 }
+.vo-whoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vo-ask {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1d2338;
+  background: #b9acff;
+  border: 2px solid #9d8bff;
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.vo-ask:hover {
+  background: #d4cbff;
+}
 .vo-who {
   font-size: 13px;
   color: #b9acff;
