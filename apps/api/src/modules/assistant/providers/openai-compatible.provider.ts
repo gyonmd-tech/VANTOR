@@ -58,8 +58,11 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       const hint = res.status === 401 || res.status === 403 ? 'API key ditolak' : res.status === 429 ? 'kuota/batas layanan habis' : res.status === 404 ? 'model atau alamat tidak ditemukan' : 'galat layanan';
       throw new ProviderError(`Layanan AI menolak permintaan (${res.status}: ${hint})`, res.status);
     }
-    const body = (await res.json().catch(() => ({}))) as OaResponse;
-    const choice = body.choices?.[0];
+    // A web page (e.g. the provider's dashboard URL pasted as base URL) answers 200 with HTML:
+    // that is not a connection to a chat API.
+    const body = (await res.json().catch(() => null)) as OaResponse | null;
+    const choice = body?.choices?.[0];
+    if (!choice) throw new ProviderError('Alamat server tidak menjawab seperti API kompatibel OpenAI — periksa base URL (alamat API, bukan halaman web penyedia)');
     const toolCalls: LlmToolCall[] = (choice?.message?.tool_calls ?? []).map((c, i) => {
       let input: unknown = {};
       try {

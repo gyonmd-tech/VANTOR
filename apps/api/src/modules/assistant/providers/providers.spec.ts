@@ -134,5 +134,8 @@ describe('pabrik penyedia & uji koneksi', () => {
     expect(await testProvider(new OpenAiCompatibleProvider('m', null, 'http://x/v1', noTool.fetch))).toMatchObject({ ok: true, tools: false });
     const down = fake({}, 500);
     expect(await testProvider(new OpenAiCompatibleProvider('m', null, 'http://x/v1', down.fetch))).toMatchObject({ ok: false });
+    // A web page that answers 200 (dashboard URL pasted as base URL) is not "connected".
+    const page: FetchLike = async () => new Response('<!doctype html><title>API keys</title>', { status: 200, headers: { 'content-type': 'text/html' } });
+    expect(await testProvider(new OpenAiCompatibleProvider('m', 'k', 'https://aistudio.example/api-keys', page))).toMatchObject({ ok: false, message: expect.stringContaining('base URL') });
   });
 });

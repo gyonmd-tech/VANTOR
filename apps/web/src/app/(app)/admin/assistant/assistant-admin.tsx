@@ -161,7 +161,7 @@ function SettingsForm({ initial }: { initial: AiSettingsDto }) {
             <Dropdown id={`${uid}-provider`} value={f.provider} onChange={(v) => set('provider', v as Form['provider'])} options={PROVIDERS} />
           </Field>
           {input('model', 'Model', f.provider === 'anthropic' ? 'mis. claude-opus-5-5' : 'Nama model persis seperti di layanan, mis. llama-3.3-70b')}
-          {input('baseUrl', 'Alamat server (base URL)', f.provider === 'anthropic' ? 'Kosongkan untuk alamat resmi Anthropic' : 'Wajib, berakhiran /v1 — mis. https://…/v1 atau http://localhost:11434/v1', { placeholder: f.provider === 'anthropic' ? 'https://api.anthropic.com' : 'https://…/v1' })}
+          {input('baseUrl', 'Alamat server (base URL)', f.provider === 'anthropic' ? 'Kosongkan untuk alamat resmi Anthropic' : 'Wajib: alamat API (bukan halaman web penyedia) — mis. https://…/v1, http://localhost:11434/v1, atau Gemini: https://generativelanguage.googleapis.com/v1beta/openai', { placeholder: f.provider === 'anthropic' ? 'https://api.anthropic.com' : 'https://…/v1' })}
           <div className="space-y-1.5">
             {input('apiKey', 'API key', initial.keySet ? 'Tersimpan terenkripsi. Isi hanya untuk mengganti.' : 'Disimpan terenkripsi; tidak pernah ditampilkan lagi.', { type: 'password', autoComplete: 'off', placeholder: initial.keySet ? '•••••••• (tersimpan)' : '' })}
             {initial.keySet ? <Checkbox label="Hapus key yang tersimpan" checked={f.clearKey} onChange={(e) => set('clearKey', e.target.checked)} /> : null}
