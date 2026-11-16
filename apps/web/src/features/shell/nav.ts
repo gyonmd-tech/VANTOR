@@ -19,7 +19,7 @@ export type NavNode = {
   soon?: string;
 };
 export type NavSection = { title?: string; items: NavNode[] };
-export type IconName = 'dashboard' | 'check' | 'tag' | 'box' | 'cart' | 'calc' | 'store' | 'truck' | 'pos' | 'settings' | 'user';
+export type IconName = 'dashboard' | 'check' | 'tag' | 'box' | 'cart' | 'calc' | 'book' | 'trend' | 'cube' | 'ai' | 'store' | 'truck' | 'pos' | 'settings' | 'user';
 
 export const INVENTORY_PAGES: NavLeaf[] = [
   { href: '/inventory', label: 'Stok', perm: P.stock.view, exact: true },
@@ -156,15 +156,15 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
         ...(perms.has(P.product.view) ? [{ key: 'products', label: 'Produk', icon: 'tag' as const, href: '/products' }] : []),
         ...(inventory.length ? [{ key: 'inventory', label: 'Inventory', icon: 'box' as const, children: inventory }] : []),
         ...(purchasing.length ? [{ key: 'purchasing', label: 'Purchasing', icon: 'cart' as const, children: purchasing }] : []),
-        ...(accounting.length ? [{ key: 'accounting', label: 'Keuangan', icon: 'calc' as const, children: accounting }] : []),
+        ...(accounting.length ? [{ key: 'accounting', label: 'Keuangan', icon: 'book' as const, children: accounting }] : []),
         ...(sales.length ? [{ key: 'sales', label: 'Penjualan', icon: 'store' as const, children: sales }] : []),
         ...(distribution.length ? [{ key: 'distribution', label: 'Distribusi', icon: 'truck' as const, children: distribution }] : []),
         ...(perms.has(P.trip.drive) ? [{ key: 'driver', label: 'Halaman sopir', icon: 'truck' as const, href: '/driver' }] : []),
         ...(perms.has(P.posSale.create) ? [{ key: 'pos', label: 'Kasir', icon: 'pos' as const, href: '/pos' }] : []),
         ...(store.length ? [{ key: 'store', label: 'Toko', icon: 'store' as const, children: store }] : []),
-        ...(analytics.length ? [{ key: 'analytics', label: 'Analitik', icon: 'dashboard' as const, children: analytics }] : []),
-        ...(perms.has(P.office.view) ? [{ key: 'office', label: 'Kantor 3D', icon: 'dashboard' as const, href: '/office' }] : []),
-        ...(perms.has(P.assistant.use) ? [{ key: 'assistant', label: 'Asisten AI', icon: 'dashboard' as const, href: '/assistant' }] : []),
+        ...(analytics.length ? [{ key: 'analytics', label: 'Analitik', icon: 'trend' as const, children: analytics }] : []),
+        ...(perms.has(P.office.view) ? [{ key: 'office', label: 'Kantor 3D', icon: 'cube' as const, href: '/office' }] : []),
+        ...(perms.has(P.assistant.use) ? [{ key: 'assistant', label: 'Asisten AI', icon: 'ai' as const, href: '/assistant' }] : []),
       ],
     },
     {

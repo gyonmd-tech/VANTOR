@@ -186,7 +186,7 @@
 - [x] Q6 **A** masuk M8: halaman pilih ruang kerja (hanya pengguna dengan ≥ 2 ruang kerja, pilihan diingat, pindah lewat kepala sidebar) + strip ringkasan seragam di halaman daftar utama; direktori karyawan → parking lot; estimasi M8 ± 5–6 mgg
 - [x] Desain bagian 1 (jam simulasi & simulator) disetujui; bagian 2 (dbt, Analitik 5 halaman) + visual canvas 15–19; ruang kerja + strip ringkasan visual canvas 20–23 (kartu 1:1 bold, HP 2 kolom) + alur auth disetujui
 - [x] Desain bagian 3 (forecast, usulan min/max, ruang kerja, tes, rilis) disetujui → spec `.10x/specs/2026-11-14-m8-data-platform-design.md`, ADR-030/031/032, rencana 10 tugas (`decisions/engineering-manager/m8-data-platform.md`), branch `feat/m8-data-platform`
-- [ ] Tinjauan spec oleh pemilik → implementasi
+- [x] Tinjauan spec oleh pemilik → implementasi
 - [x] Tugas 1 jam simulasi (de3c70e); DB demo `vantor_demo` + api-demo :4100; setup simulator + aktor kasir (4d0f921, uji 3 hari: 245 struk, 0 Perlu dicek)
 - [x] Simulator lengkap: purchasing, grosir & distribusi (pakai ulang Seeder M6), kasir, keuangan + tutup buku; uji profil kecil 30 hari di `vantor_demo` (986 struk, 119 SO, 45 trip, 12 PO, Okt ditutup)
 - [x] dbt: 15 mart + uji rekonsiliasi (49 lulus), `uv run analytics-dbt`, otomatis di akhir `sim`
@@ -238,3 +238,14 @@
 - [x] Implementasi M9b (7 tugas) di `feat/m9b-assistant`: contracts & data, adaptor Claude/kompatibel OpenAI, registri alat + loop + batas + log, API SSE & Admin, web `/assistant` + panel Tanya AI + narator Kantor 3D, Administrasi › Asisten AI, uji nyata
 - [x] Uji nyata (pemilik mengisi key Google AI Studio): Gemini `gemini-3.5-flash-lite`, 21 pertanyaan — percobaan 1 menemukan bug `thought_signature` (16 gagal) dan bug alat `piutang_pelanggan` ("Rp 0"); setelah diperbaiki 21/21 benar; review `.10x/reviews/2026-11-16-m9b-review.md`; CHANGELOG 0.10.1
 - [x] Persetujuan pemilik: merge `feat/m9b-assistant` → main, tag v0.10.1, push (2026-11-16)
+
+## v0.10.2 — Revisi tampilan (brainstorm, 2026-11-16)
+- Dasar: daftar revisi pemilik sesudah M9b (logo AI, panel Tanya AI di halaman ruang kerja + bug latar ter-scroll, halaman AI riwayat kanan & kotak tanya polos, Kantor 3D rapi + layar penuh tanpa sidebar, sidebar & animasi lebih modern); HRD menyusul sesudah rilis ini
+- [x] Arah sidebar **c — mengambang** (contoh a/b/c); contoh visual digambar di design system **Vantor Brand System — ERP**: kanvas https://claude.ai/artifact/1Zz4cJA5YSzxgVLrrWFJYn (sidebar, Asisten AI, logo AI, panel Tanya AI, Kantor 3D layar penuh)
+- [x] Poin 2 = panel Tanya AI di halaman ruang kerja (bukan `/start`)
+- [x] Warna & font aplikasi **mengikuti design system** (lime #A3D30F, ink #0F141B, Inter + JetBrains Mono)
+- [x] Desain bagian 1 (fondasi & sidebar), 2 (panel & halaman Asisten AI), 3 (Kantor 3D layar penuh & HUD) disetujui
+- [x] Spec `.10x/specs/2026-11-16-v0102-ui-design.md`, ADR-036, rencana 7 tugas (`decisions/engineering-manager/v0102-ui.md`); branch `feat/v0102-ui`
+- [x] Tinjauan spec oleh pemilik → implementasi
+- [x] Implementasi 7 tugas di `feat/v0102-ui`: token & font design system, ikon & logo AI, sidebar mengambang, komponen percakapan, panel & halaman Asisten AI, Kantor 3D layar penuh & HUD; review `.10x/reviews/2026-11-16-v0102-review.md`; CHANGELOG 0.10.2
+- [x] Persetujuan pemilik: merge `feat/v0102-ui` → main, tag v0.10.2, push (2026-11-16)

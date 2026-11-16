@@ -49,6 +49,26 @@ async function csrf(page: Page) {
   return { 'x-csrf-token': decodeURIComponent(c?.value ?? '') };
 }
 
+/**
+ * Puts the company's AI settings back. Registered as soon as a test changes them and run in the
+ * test's `finally` and again in `afterEach` (its own timeout): a test that runs out of time must
+ * not leave the owner's real provider pointing at this suite's fake server.
+ */
+let restoreSettings: (() => Promise<void>) | null = null;
+function putBackLater(page: Page, form: Record<string, unknown>, headers: Record<string, string>) {
+  const f = form as { model: string; baseUrl: string | null; provider: string };
+  // Never-saved settings have no model/base URL yet: restore them switched off.
+  const incomplete = !f.model || (f.provider === 'openai_compatible' && !f.baseUrl);
+  const data = incomplete ? { ...form, enabled: false, model: f.model || 'belum-diatur', baseUrl: f.baseUrl ?? 'http://localhost:11434/v1' } : form;
+  restoreSettings = async () => {
+    expect((await page.request.put('/api/v1/assistant/settings', { data, headers, timeout: 30_000 })).status()).toBe(200);
+    restoreSettings = null;
+  };
+}
+test.afterEach(async () => {
+  await restoreSettings?.();
+});
+
 test('Asisten AI: tanya → langkah → jawaban + tabel + sumber; panel Tanya AI', async ({ page }) => {
   test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
   test.setTimeout(180_000);
@@ -60,6 +80,7 @@ test('Asisten AI: tanya → langkah → jawaban + tabel + sumber; panel Tanya AI
   const form = Object.fromEntries(Object.entries(before as Record<string, unknown>).filter(([k]) => !['keySet', 'isLocal', 'updatedAt'].includes(k)));
   // A stored key is kept as is (it only goes to this local fake server).
   const headers = await csrf(page);
+  putBackLater(page, form, headers);
   const put = await page.request.put('/api/v1/assistant/settings', { data: { ...form, enabled: true, provider: 'openai_compatible', baseUrl, model: 'model-tiruan', priceIn: '0', priceOut: '0', currency: 'USD', perUserDaily: 10_000, companyDailyQuestions: 1_000_000 }, headers });
   expect(put.status()).toBe(200);
 
@@ -74,8 +95,8 @@ test('Asisten AI: tanya → langkah → jawaban + tabel + sumber; panel Tanya AI
     const answer = page.getByTestId('assistant-answer').last();
     await expect(answer).toContainText('Periksa tabel', { timeout: 30_000 });
     await expect(answer.getByText(/Di bawah minimum \(\d+\)/)).toBeVisible();
-    await expect(answer.getByText(/Sumber: Gudang › Titik pesan ulang/)).toBeVisible();
-    await expect(answer.getByRole('link', { name: 'Buka' })).toHaveAttribute('href', '/inventory/reorder');
+    // Source chip (v0.10.2): the whole chip links to the page the data came from.
+    await expect(answer.getByRole('link', { name: /Gudang › Titik pesan ulang/ })).toHaveAttribute('href', '/inventory/reorder');
     await expect(page).toHaveURL(/\/assistant\?c=/);
     // Only permitted tools reach the model; the admin holds them all.
     expect(seenTools[0]).toEqual(expect.arrayContaining(['stok_kritis', 'cari_stok', 'status_dokumen']));
@@ -91,14 +112,14 @@ test('Asisten AI: tanya → langkah → jawaban + tabel + sumber; panel Tanya AI
     const panel = page.getByRole('dialog', { name: 'Tanya AI' });
     await expect(panel).toBeVisible();
     await panel.getByLabel('Pertanyaan untuk Asisten AI').fill('Stok apa yang kritis?');
-    await panel.getByRole('button', { name: 'Tanya', exact: true }).click();
+    await panel.getByRole('button', { name: 'Kirim pertanyaan' }).click();
     await expect(panel.getByTestId('assistant-answer')).toContainText('Periksa tabel', { timeout: 30_000 });
     if (shots) await page.screenshot({ path: `${shots}/m9b-assistant-panel.png` });
     await panel.getByRole('button', { name: 'Tutup' }).click();
 
     // Kantor 3D: the narrator's "Tanya Vantor AI ›" opens the same panel.
     await page.goto('/office');
-    await page.getByRole('button', { name: 'Tanya Vantor AI ›' }).click();
+    await page.getByRole('button', { name: 'Tanya Vantor AI' }).click();
     await expect(page.getByRole('dialog', { name: 'Tanya AI' })).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/m9b-assistant-office.png` });
 
@@ -110,11 +131,7 @@ test('Asisten AI: tanya → langkah → jawaban + tabel + sumber; panel Tanya AI
     await expect(page.getByRole('navigation', { name: 'Riwayat percakapan' })).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/m9b-assistant-phone.png` });
   } finally {
-    // Never-saved settings have no model/base URL yet: restore them switched off.
-    const f = form as { model: string; baseUrl: string | null; provider: string; enabled: boolean };
-    const incomplete = !f.model || (f.provider === 'openai_compatible' && !f.baseUrl);
-    const restore = incomplete ? { ...form, enabled: false, model: f.model || 'belum-diatur', baseUrl: f.baseUrl ?? 'http://localhost:11434/v1' } : form;
-    expect((await page.request.put('/api/v1/assistant/settings', { data: restore, headers })).status()).toBe(200);
+    await restoreSettings?.();
   }
 });
 
@@ -128,6 +145,7 @@ test('Administrasi › Asisten AI: atur lewat form, uji koneksi, pemakaian, log;
   const before = await (await page.request.get('/api/v1/assistant/settings')).json();
   const form = Object.fromEntries(Object.entries(before as Record<string, unknown>).filter(([k]) => !['keySet', 'isLocal', 'updatedAt'].includes(k)));
   const headers = await csrf(page);
+  putBackLater(page, form, headers);
 
   try {
     await page.goto('/admin/assistant');
@@ -152,7 +170,7 @@ test('Administrasi › Asisten AI: atur lewat form, uji koneksi, pemakaian, log;
     // Ask once so usage and the log have a fresh row.
     await page.goto('/assistant');
     await page.getByLabel('Pertanyaan untuk Asisten AI').fill('Stok kritis untuk log?');
-    await page.getByRole('button', { name: 'Tanya', exact: true }).click();
+    await page.getByRole('button', { name: 'Kirim pertanyaan' }).click();
     await expect(page.getByTestId('assistant-answer').last()).toContainText('Periksa tabel', { timeout: 30_000 });
 
     await page.goto('/admin/assistant');
@@ -170,10 +188,7 @@ test('Administrasi › Asisten AI: atur lewat form, uji koneksi, pemakaian, log;
     await detail.getByRole('button', { name: 'Ya, hapus' }).click();
     await expect(detail).toBeHidden();
   } finally {
-    const f = form as { model: string; baseUrl: string | null; provider: string };
-    const incomplete = !f.model || (f.provider === 'openai_compatible' && !f.baseUrl);
-    const restore = incomplete ? { ...form, enabled: false, model: f.model || 'belum-diatur', baseUrl: f.baseUrl ?? 'http://localhost:11434/v1' } : form;
-    expect((await page.request.put('/api/v1/assistant/settings', { data: restore, headers })).status()).toBe(200);
+    await restoreSettings?.();
   }
 
   // A cashier (demo account) cannot open the settings, usage or log.

@@ -4,6 +4,21 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.10.2] — 2026-11-16 — Revisi tampilan
+
+### Diubah
+- **Sidebar mengambang**: panel bersudut besar yang bisa diciutkan menjadi dok ikon dengan animasi halus (pilihan diingat). Susunan baru: logo, ruang kerja, cari menu (Ctrl K), menu dengan ikon sendiri-sendiri, lalu **Tanya AI** dan akun di bawah. Item aktif bersorot lime.
+- **Pindah ruang kerja dari sidebar**: klik ruang kerja aktif untuk membuka daftar semua ruang kerja Anda di tempat, tanpa pindah halaman.
+- **Panel Tanya AI** di semua halaman, layar kasir, dan halaman sopir: kini mengambang di kanan, halaman di belakangnya terkunci (tidak ikut ter-scroll), Esc atau klik latar menutupnya, dan percakapan tetap ada saat panel dibuka lagi. Ada tombol Riwayat, Percakapan baru, dan Buka halaman penuh; pintasan **Ctrl J**. Contoh pertanyaan mengikuti ruang kerja yang sedang dibuka.
+- **Halaman Asisten AI**: riwayat pindah ke kanan (dikelompokkan per hari, bisa dicari), halaman pas satu layar — hanya percakapan yang bergeser. Jawaban lebih rapi: langkah yang dijalankan dan lamanya, tabel di kartu abu-abu, sumber sebagai chip yang bisa diklik, tombol salin, saran pertanyaan lanjutan. Kotak tanya polos tanpa garis.
+- **Logo Asisten AI** baru: gelembung indigo dengan bintang lime.
+- **Kantor 3D**: mode **layar penuh** tanpa sidebar (tombol atau tombol **F**, keluar dengan Esc). Semua kontrol dalam satu bar di atas scene; pilihan tanggal dan toko memakai pilihan standar aplikasi (sebelumnya tampil kosong); angka KPI menampilkan "–" sampai data termuat; panel HUD seragam; narator dengan logo Asisten AI dan tombol **Tanya Vantor AI**. Halaman pas satu layar, narator tidak lagi terpotong.
+- **Huruf dan warna mengikuti design system Vantor**: Inter untuk antarmuka, JetBrains Mono untuk nomor dokumen dan kode; warna kartu Toko dan Kasir serta grafik Analitik diselaraskan.
+
+### Diperbaiki
+- Halaman di belakang panel Tanya AI masih bisa di-scroll.
+- Kotak tanya Asisten AI menampilkan kotak hitam saat diklik.
+
 ## [0.10.1] — 2026-11-16 — M9b Asisten AI
 
 ### Ditambahkan

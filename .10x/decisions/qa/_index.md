@@ -13,3 +13,4 @@ Test integrasi selalu pakai PostgreSQL nyata; E2E pakai `getByRole` (Next 16 men
 - [m8-data-platform](m8-data-platform.md) — unit + 6 integration, 2 E2E, pytest, dbt 49
 - [m9a-office-3d](m9a-office-3d.md) — +21 unit, 6 integration, 2 E2E, dbt, fps
 - [m9b-assistant](m9b-assistant.md) — +15 unit, 16 integration, 2 E2E, uji nyata Gemini 21/21
+- [v0102-ui](v0102-ui.md) — 3 E2E baru, kontras token, keyboard, reduced motion

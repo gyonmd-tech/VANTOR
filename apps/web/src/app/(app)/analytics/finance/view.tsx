@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { FinanceAnalyticsDto } from '@vantor/contracts';
 import { AnalyticsPage, Card, Chip, Columns, grid2, Kpis, Legend, pct, rp, Table, useAnalytics, type Period } from '@/features/analytics/ui';
 
-const COLORS = ['#16181A', '#7C8BB0', '#E6F15F', '#C2331F'];
+const COLORS = ['#0F141B', '#7C8BB0', '#A3D30F', '#C2331F'];
 
 export function FinanceAnalytics() {
   const [period, setPeriod] = useState<Period>('12m');
@@ -35,14 +35,14 @@ export function FinanceAnalytics() {
           />
         </Card>
         <Card title="Arus kas mingguan" subtitle="Semua rekening kas & bank · 8 minggu">
-          <Legend items={[['Masuk', '#16181A'], ['Keluar', '#E6F15F']]} />
+          <Legend items={[['Masuk', '#0F141B'], ['Keluar', '#A3D30F']]} />
           <Columns
             label="Arus kas masuk dan keluar per minggu"
             height={170}
             data={(d?.cashWeekly ?? []).map((w) => ({ key: w.week, label: w.week.slice(5), values: [w.cashIn, w.cashOut] }))}
             series={[
-              { name: 'Masuk', color: '#16181A' },
-              { name: 'Keluar', color: '#E6F15F' },
+              { name: 'Masuk', color: '#0F141B' },
+              { name: 'Keluar', color: '#A3D30F' },
             ]}
           />
         </Card>

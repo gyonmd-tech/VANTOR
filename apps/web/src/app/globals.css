@@ -31,6 +31,15 @@
   --info-soft: #e5eefc;
   --info-dot: #2f6fe4;
   --neutral-dot: #9097a6;
+  /* v0.10.2 (ADR-036): from the Vantor Brand System design system. */
+  --accent-hover: #7db213; /* brand-lime-deep */
+  --lime-tint: #a3d30f26; /* selected rows, active nav item */
+  --ai: #4338ca; /* Asisten AI identity (workspace colour) */
+  --ai-foreground: #ffffff;
+  --ai-soft: #efebfb;
+  --ai-ink: #3730a3; /* AI-coloured text on white / ai-soft (8.9:1) */
+  --shadow-card: 0 1px 2px #0f141b0f, 0 4px 12px #0f141b0f;
+  --shadow-pop: 0 8px 32px #0f141b26;
   color-scheme: light;
 }
 
@@ -63,6 +72,14 @@
   --info-soft: #16223a;
   --info-dot: #6c9bf2;
   --neutral-dot: #5b6270;
+  --accent-hover: #c6ea1e;
+  --lime-tint: #a3d30f33;
+  --ai: #6c63ff;
+  --ai-foreground: #ffffff;
+  --ai-soft: #221f45;
+  --ai-ink: #b9acff;
+  --shadow-card: 0 1px 2px #0000004d, 0 4px 12px #0000004d;
+  --shadow-pop: 0 8px 32px #00000080;
 }
 
 @theme inline {
@@ -89,8 +106,16 @@
   --color-info-soft: var(--info-soft);
   --color-info-dot: var(--info-dot);
   --color-neutral-dot: var(--neutral-dot);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-accent-hover: var(--accent-hover);
+  --color-lime-tint: var(--lime-tint);
+  --color-ai: var(--ai);
+  --color-ai-foreground: var(--ai-foreground);
+  --color-ai-soft: var(--ai-soft);
+  --color-ai-ink: var(--ai-ink);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --font-sans: var(--font-inter), system-ui, 'Segoe UI', Arial, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, Consolas, monospace;
   --radius-panel: 24px;
   --radius-tile: 20px;
   --radius-card: 16px;
@@ -100,6 +125,36 @@
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Sidebar content swapping between wide and rail (v0.10.2): a short fade + slide. */
+@keyframes sb-fade {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Kantor 3D full screen (v0.10.2 U9): the app chrome steps aside. */
+:root[data-immersive] [data-shell-sidebar],
+:root[data-immersive] [data-shell-header] {
+  display: none;
+}
+
+/* Tanya AI panel entering (v0.10.2 U5). */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .tabular {

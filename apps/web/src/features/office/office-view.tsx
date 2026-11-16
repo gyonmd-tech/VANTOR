@@ -1,15 +1,19 @@
 'use client';
 
+import clsx from 'clsx';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NarratorQueue, officeRole, P, type Narration, type OfficeEvent, type OfficeRoleId, type OfficeRoom } from '@vantor/contracts';
 import { useHydrated, useMe } from '@/features/auth/use-me';
-import { AskAiPanel } from '@/features/assistant/panel';
+import { useAskAi } from '@/features/assistant/panel';
+import { Dropdown } from '@/components/dropdown';
+import { IconMaximize, IconMinimize, IconPause, IconPlay } from '@/components/icons';
 import type { OfficeQuality } from './scene/office-canvas';
 import type { Positions } from './scene/positions';
 import { SPEEDS, useOfficePlayer, useReplayDays, type PlayerMode, type Speed } from './player/use-office-player';
-import { hudStyles as s, Minimap, NameTags, Narrator, Quests, Resources, RoleCard, Roster, TopLeft } from './hud/hud';
+import { hudStyles as s, Minimap, NameTags, Narrator, Quests, Resources, RoleCard, Roster } from './hud/hud';
+import { useImmersive } from './use-immersive';
 
 // three.js + R3F load on this page only (ADR-033 §1).
 const OfficeCanvas = dynamic(() => import('./scene/office-canvas').then((m) => m.OfficeCanvas), {
@@ -56,7 +60,8 @@ function storedQuality(): OfficeQuality {
 export function OfficeView() {
   const { data: me } = useMe();
   const canAsk = me?.permissions.includes(P.assistant.use) ?? false;
-  const [askOpen, setAskOpen] = useState(false);
+  const askAi = useAskAi();
+  const immersive = useImmersive();
   const hydrated = useHydrated();
   const perms = new Set(me?.permissions ?? []);
   const allowed = perms.has(P.office.view);
@@ -129,81 +134,29 @@ export function OfficeView() {
   const st = player.state;
   const dayTag = days.data?.days.find((d) => d.date === date)?.tag ?? null;
 
+  const imm = immersive.on;
+  const ready = mode === 'live' ? player.connected : !!player.range;
+  const dayOptions = [...(days.data?.days ?? [])].reverse().map((d) => ({ value: d.date, label: `${dayFmt.format(new Date(`${d.date}T00:00:00Z`))}${d.tag ? ` · ${d.tag}` : ''}` }));
+  const storeOptions = (days.data?.stores ?? []).map((x) => ({ value: x.id, label: x.code }));
+
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <header className="flex flex-wrap items-end gap-3 px-1">
-        <div className="min-w-0 flex-[1_1_320px]">
-          <p className="text-[13px] text-muted">Kantor 3D</p>
-          <h1 className="text-[28px] leading-tight font-normal tracking-tight">PT Sumber Makmur</h1>
-          <p className="mt-1 text-[13px] text-muted">Seret untuk memutar, scroll untuk zoom. Klik ruangan atau papan nama untuk membuka modulnya.</p>
-        </div>
-      </header>
+    <div className={clsx('flex min-w-0 flex-col', imm ? 'fixed inset-0 z-40 bg-[#0d1019]' : 'gap-3 md:h-[calc(100dvh-3.75rem)]')}>
+      {imm ? null : (
+        <header className="flex shrink-0 flex-wrap items-end gap-3 px-1">
+          <div className="min-w-0 flex-[1_1_320px]">
+            <p className="text-[13px] text-muted">Kantor 3D</p>
+            <h1 className="text-2xl leading-8 font-semibold tracking-tight">PT Sumber Makmur</h1>
+            <p className="mt-0.5 text-[13px] text-muted">Seret untuk memutar, scroll untuk zoom. Klik ruangan atau papan nama untuk membuka modulnya.</p>
+          </div>
+          <button type="button" onClick={immersive.enter} className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground">
+            <IconMaximize size={16} />
+            Layar penuh
+            <kbd className="font-mono text-[11px] text-white/60">F</kbd>
+          </button>
+        </header>
+      )}
 
-      <div role="toolbar" aria-label="Kontrol putar" className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface p-2 text-[13px]">
-        <div role="group" aria-label="Mode" className="flex gap-1 rounded-full bg-surface-2 p-1">
-          {(
-            [
-              ['replay', '⟲ Replay'],
-              ['live', '● Live'],
-            ] as const
-          ).map(([m, label]) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={`h-8 rounded-full px-3 font-medium ${mode === m ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {mode === 'replay' ? (
-          <>
-            <label className="flex items-center gap-1.5">
-              <span className="text-muted">Tanggal</span>
-              <select aria-label="Tanggal" value={date ?? ''} onChange={(e) => setDate(e.target.value)} className="h-9 rounded-lg bg-surface-2 px-2">
-                {[...(days.data?.days ?? [])].reverse().map((d) => (
-                  <option key={d.date} value={d.date}>
-                    {dayFmt.format(new Date(`${d.date}T00:00:00Z`))}
-                    {d.tag ? ` · ${d.tag}` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-1.5">
-              <span className="text-muted">Toko</span>
-              <select aria-label="Toko" value={storeId ?? ''} onChange={(e) => setStore(e.target.value)} className="h-9 rounded-lg bg-surface-2 px-2">
-                {(days.data?.stores ?? []).map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.code}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Jeda' : 'Putar'} className="h-9 w-9 rounded-full bg-foreground text-background">
-              {playing ? '⏸' : '▶'}
-            </button>
-            <div role="group" aria-label="Kecepatan" className="flex gap-1">
-              {SPEEDS.map((v) => (
-                <button key={v} type="button" aria-pressed={speed === v} onClick={() => setSpeed(v)} className={`h-8 rounded-lg px-2 tabular-nums ${speed === v ? 'bg-foreground text-background' : 'bg-surface-2 text-muted'}`}>
-                  ×{v}
-                </button>
-              ))}
-            </div>
-            {player.range ? (
-              <input type="range" aria-label="Jam" min={player.range[0]} max={player.range[1]} step={60_000} value={player.time} onChange={(e) => player.seek(Number(e.target.value))} className="min-w-[140px] flex-1 accent-foreground" />
-            ) : null}
-            <button type="button" disabled={!player.nextEventAt} onClick={() => player.nextEventAt && player.seek(player.nextEventAt - 60_000)} className="h-9 rounded-lg bg-surface-2 px-3 disabled:opacity-40">
-              Kejadian berikutnya ›
-            </button>
-          </>
-        ) : (
-          <span className="flex items-center gap-2 px-2">
-            <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${player.connected ? 'bg-[#3ddc84]' : 'bg-muted'}`} />
-            {player.connected ? 'Tersambung — kejadian tampil saat terjadi' : 'Menyambung…'}
-          </span>
-        )}
-        <span className="ml-auto rounded-lg bg-surface-2 px-3 py-1.5 font-mono text-[15px] tabular-nums" data-testid="office-clock">
-          {clockFmt.format(player.time)}
-        </span>
-      </div>
-
-      <section aria-label="Kantor 3D" className={s.game}>
+      <section aria-label="Kantor 3D" className={clsx(s.game, 'min-h-0 md:flex-1', imm && s.full)}>
         <div className={s.view} data-testid="office-scene">
           {env?.gl === false ? (
             <div className="grid h-full place-items-center p-6 text-center text-sm text-white/80">Browser ini tidak mendukung WebGL — tampilan 3D tidak tersedia, angka & narator tetap berjalan.</div>
@@ -213,8 +166,89 @@ export function OfficeView() {
           {env?.gl ? <NameTags tagEls={tagEls} state={st} focus={focus} onFocus={pickRole} bubbleMs={BUBBLE_MS * (mode === 'replay' ? speed : 1)} /> : null}
         </div>
 
-        <TopLeft time={clockFmt.format(player.time)} day={player.time ? longDayFmt.format(player.time) : ''} tag={mode === 'replay' ? dayTag : 'Live'} quality={quality} onQuality={choose} />
-        <Resources st={st} />
+        <div className={`${s.hud} ${s.top}`}>
+          <div className={s.row}>
+            {imm ? (
+              <button type="button" onClick={immersive.leave} className={`${s.pill} ${s.exit}`}>
+                <IconMinimize size={16} />
+                Keluar layar penuh
+                <kbd>Esc</kbd>
+              </button>
+            ) : null}
+            <div className={`${s.pill} ${s.co}`}>
+              <span className={s.clock} data-testid="office-clock">
+                {clockFmt.format(player.time)}
+              </span>
+              <span className={s.sep} aria-hidden />
+              <b>PT Sumber Makmur</b>
+              <small>
+                {player.time ? longDayFmt.format(player.time) : ''}
+                {mode === 'replay' ? (dayTag ? ` · ${dayTag}` : '') : ' · Live'}
+              </small>
+            </div>
+            <Resources st={st} ready={ready} />
+            <div className={`${s.pill} ${s.q}`} role="group" aria-label="Ketajaman gambar">
+              {(
+                [
+                  ['hd', 'HD'],
+                  ['halus', 'Halus'],
+                  ['retro', 'Retro'],
+                ] as const
+              ).map(([q, label]) => (
+                <button key={q} type="button" aria-pressed={quality === q} onClick={() => choose(q)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div role="toolbar" aria-label="Kontrol putar" className={s.row}>
+            <div role="group" aria-label="Mode" className={s.pill}>
+              {(
+                [
+                  ['replay', 'Replay'],
+                  ['live', 'Live'],
+                ] as const
+              ).map(([m, label]) => (
+                <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={m === 'replay' ? s.lime : ''}>
+                  {m === 'live' ? <span aria-hidden className={clsx(s.dot, player.connected && s.on)} /> : null}
+                  {label}
+                </button>
+              ))}
+            </div>
+            {mode === 'replay' ? (
+              <>
+                <div className={`${s.pill} ${s.light}`}>
+                  <Dropdown label="Tanggal" variant="filter" prefix="Tanggal" value={date ?? ''} onChange={setDate} options={dayOptions} placeholder={days.isLoading ? 'Memuat…' : 'Belum ada data replay'} disabled={!dayOptions.length} />
+                  <Dropdown label="Toko" variant="filter" prefix="Toko" value={storeId ?? ''} onChange={setStore} options={storeOptions} placeholder="–" disabled={!storeOptions.length} />
+                </div>
+                <div className={`${s.pill} ${s.grow}`}>
+                  <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Jeda' : 'Putar'} className={s.play}>
+                    {playing ? <IconPause size={14} /> : <IconPlay size={14} />}
+                  </button>
+                  <div role="group" aria-label="Kecepatan" className="flex">
+                    {SPEEDS.map((v) => (
+                      <button key={v} type="button" aria-pressed={speed === v} onClick={() => setSpeed(v)}>
+                        ×{v}
+                      </button>
+                    ))}
+                  </div>
+                  {player.range ? (
+                    <input type="range" aria-label="Jam" min={player.range[0]} max={player.range[1]} step={60_000} value={player.time} onChange={(e) => player.seek(Number(e.target.value))} className={s.seek} />
+                  ) : (
+                    <span className={s.seek} />
+                  )}
+                  <button type="button" disabled={!player.nextEventAt} onClick={() => player.nextEventAt && player.seek(player.nextEventAt - 60_000)} className={s.next}>
+                    Kejadian berikutnya ›
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className={s.pill}>
+                <span className="px-3 text-[13px]">{player.connected ? 'Tersambung — kejadian tampil saat terjadi' : 'Menyambung…'}</span>
+              </div>
+            )}
+          </div>
+        </div>
         {hover && !picked && !focus ? (
           <div data-testid="office-hover" className="pointer-events-none absolute top-[76px] left-1/2 z-[4] -translate-x-1/2 rounded-md bg-[rgba(13,16,25,0.88)] px-3 py-1.5 text-[13px] text-white">
             {hover.name}
@@ -248,8 +282,7 @@ export function OfficeView() {
         <div className={s.low}>
           <Roster st={st} focus={focus} onFocus={pickRole} />
           <Quests st={st} />
-          <Narrator line={line} onAsk={canAsk ? () => setAskOpen(true) : undefined} />
-          <AskAiPanel open={askOpen} onClose={() => setAskOpen(false)} />
+          <Narrator line={line} onAsk={canAsk ? askAi.open : undefined} />
           <Minimap positionsRef={positionsRef} focus={focus} />
         </div>
       </section>

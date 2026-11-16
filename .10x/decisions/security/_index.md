@@ -14,3 +14,4 @@ Checklist per fitur: docs/foundation/08 §7.
 - [m8-data-platform](m8-data-platform.md) — M8 data platform, analitik, ruang kerja
 - [m9a-office-3d](m9a-office-3d.md) — hanya baca, SSE berizin & tersaring cabang, tanpa data pribadi
 - [m9b-assistant](m9b-assistant.md) — hanya baca sebagai penanya, key terenkripsi hanya-tulis, injeksi prompt, log Admin
+- [v0102-ui](v0102-ui.md) — murni tampilan, panel hanya untuk pemegang izin

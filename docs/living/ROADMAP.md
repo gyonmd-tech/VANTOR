@@ -21,7 +21,7 @@
 | M6 | Distribusi | Pick list → STAGING, trip (DO + transfer + muatan balik), halaman sopir offline, bukti terima, COD, Kas Sopir & Tutup trip | 4–5 mgg (Q7 A) | ✅ v0.7.0 |
 | M7 | POS Kasir | M7a v0.8.0 kasir online (terminal, sesi laci, bon grosir, PIN, retur, voucher, setoran, pencairan, demo Docker) · M7b v0.8.1 offline penuh · M7c v0.8.2 perangkat & kontrol | ± 8 mgg (Q8 B) | ✅ M7a ✅ v0.8.0 · M7b ✅ v0.8.1 · M7c ✅ v0.8.2 |
 | M8 | Data Platform & Dashboard | Simulator (demo ± 2 bulan), dbt marts, Analitik 5 halaman, ruang kerja, forecast → usulan min/max | 5–6 mgg | ✅ v0.9.0 |
-| M9 | AI Office 3D | M9a v0.10.0 Kantor 3D pixel + 3D (Replay/Live, 10 peran, HUD game) · M9b v0.10.1 Asisten AI (ruang kerja untuk semua karyawan, model bebas diatur di Administrasi) | 3–4 mgg + 2 mgg | M9a ✅ v0.10.0 · M9b ✅ v0.10.1 |
+| M9 | AI Office 3D | M9a v0.10.0 Kantor 3D pixel + 3D (Replay/Live, 10 peran, HUD game) · M9b v0.10.1 Asisten AI (ruang kerja untuk semua karyawan, model bebas diatur di Administrasi) | 3–4 mgg + 2 mgg | M9a ✅ v0.10.0 · M9b ✅ v0.10.1 · revisi tampilan ✅ v0.10.2 |
 | | **Total** | | **± 28–31 mgg (± 7 bulan)** | |
 
 Status: ⬜ belum · 🟦 berjalan · ✅ selesai · ⛔ terblokir
@@ -126,3 +126,4 @@ Detail task setiap milestone ditulis **saat milestone sebelumnya hampir selesai*
 | 2026-11-09 | M1a selesai (v0.1.0) | Semua kriteria terima lulus |
 | 2026-11-09 | M1b selesai (v0.2.0) | Data dummy master masuk lewat Data Hub |
 | 2026-11-16 | M8 v0.9.0 & M9a v0.10.0 dirilis; M9b Asisten AI dirancang; arah produk: modul kerja lintas industri (HRD, data, IT/security, aftersales, digital marketing, sosmed, designer, auditor, manajer/PM) | Penjelasan pemilik |
+| 2026-11-16 | M9b v0.10.1 Asisten AI dan v0.10.2 revisi tampilan (sidebar mengambang, panel & halaman Asisten AI, Kantor 3D layar penuh, font & warna design system) dirilis; berikutnya brainstorm modul HRD | Permintaan pemilik |

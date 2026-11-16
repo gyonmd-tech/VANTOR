@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 
-/** Stroke icons of the Vantor design system (24-grid, 1.8 stroke, currentColor). Decorative by default. */
+/** Stroke icons of the Vantor design system (24-grid, 1.5 stroke, Lucide style, currentColor). Decorative by default. */
 type P = SVGProps<SVGSVGElement> & { size?: number };
 const base = (size = 18): SVGProps<SVGSVGElement> => ({
   width: size,
@@ -8,7 +8,7 @@ const base = (size = 18): SVGProps<SVGSVGElement> => ({
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.8,
+  strokeWidth: 1.5,
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
   'aria-hidden': true,
@@ -156,5 +156,87 @@ export const IconSidebar = ({ size, ...p }: P) => (
 export const IconMenu = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}>
     <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+export const IconBook = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h8M8 11h6" />
+  </svg>
+);
+export const IconTrend = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="m3 17 6-6 4 4 8-8M15 7h6v6" />
+  </svg>
+);
+export const IconCube = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5" />
+  </svg>
+);
+export const IconChevronsLeft = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="m11 17-5-5 5-5M18 17l-5-5 5-5" />
+  </svg>
+);
+export const IconSelector = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="m7 15 5 5 5-5M7 9l5-5 5 5" />
+  </svg>
+);
+export const IconHistory = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />
+  </svg>
+);
+export const IconExpand = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7" />
+  </svg>
+);
+export const IconMaximize = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+  </svg>
+);
+export const IconMinimize = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+  </svg>
+);
+export const IconArrowUp = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M12 19V5M5 12l7-7 7 7" />
+  </svg>
+);
+export const IconArrowUpRight = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M7 17 17 7M8 7h9v9" />
+  </svg>
+);
+export const IconCopy = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <rect x="8" y="8" width="12" height="12" rx="2" />
+    <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+  </svg>
+);
+export const IconThumbUp = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M7 11v9H4v-9zM7 11l4-8a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7" />
+  </svg>
+);
+export const IconThumbDown = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M17 13V4h3v9zM17 13l-4 8a2 2 0 0 1-2-2v-4H5a2 2 0 0 1-2-2l2-7a2 2 0 0 1 2-2h10" />
+  </svg>
+);
+export const IconPlay = ({ size, ...p }: P) => (
+  <svg {...base(size)} fill="currentColor" stroke="none" {...p}>
+    <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" />
+  </svg>
+);
+export const IconPause = ({ size, ...p }: P) => (
+  <svg {...base(size)} fill="currentColor" stroke="none" {...p}>
+    <rect x="6" y="4" width="4" height="16" rx="1" />
+    <rect x="14" y="4" width="4" height="16" rx="1" />
   </svg>
 );

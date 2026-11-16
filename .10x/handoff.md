@@ -1,3 +1,9 @@
+# Handoff → pemilik (tinjau spec v0.10.2) / SDE (revisi tampilan)
+
+Status: M9b v0.10.1 dirilis (CI hijau). v0.10.2 "Revisi tampilan" dirancang: spec `.10x/specs/2026-11-16-v0102-ui-design.md`, ADR-036, rencana 7 tugas `decisions/engineering-manager/v0102-ui.md`, kanvas acuan https://claude.ai/artifact/1Zz4cJA5YSzxgVLrrWFJYn. Branch `feat/v0102-ui`. Murni web (tanpa API/izin/data). Mulai dari tugas 1 (token & font design system) karena mengubah semua layar. Sesudah rilis: brainstorm modul HRD.
+
+---
+
 # Handoff → pemilik (M9a siap rilis v0.10.0) / berikutnya (M9b tanya-jawab AI)
 
 Status: M9a selesai di `feat/m9a-office` — review `.10x/reviews/2026-11-16-m9a-review.md`, keputusan `decisions/*/m9a-office-3d.md`, CHANGELOG 0.10.0. Menunggu persetujuan merge + tag v0.10.0 + push.

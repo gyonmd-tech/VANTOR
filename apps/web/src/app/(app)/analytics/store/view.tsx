@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { StoreAnalyticsDto } from '@vantor/contracts';
 import { AnalyticsPage, Card, Chip, grid2, HBars, Kpis, Legend, pct, rp, Table, useAnalytics, type Period } from '@/features/analytics/ui';
 
-const PAL = ['#EEF1F9', '#C9D2E8', '#7C8BB0', '#3F4A63', '#16181A'];
+const PAL = ['#EEF1F9', '#C9D2E8', '#7C8BB0', '#3F4A63', '#0F141B'];
 const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const HOURS = Array.from({ length: 15 }, (_, i) => i + 7);
 const METHODS: Record<string, string> = { CASH: 'Tunai', QRIS: 'QRIS', DEBIT: 'Kartu debit', CREDIT_CARD: 'Kartu kredit', EWALLET: 'E-wallet', TRANSFER: 'Transfer', VOUCHER: 'Voucher' };

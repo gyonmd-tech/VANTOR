@@ -5,20 +5,24 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
+  IconBook,
   IconBox,
   IconCalc,
   IconCart,
   IconCheck,
   IconChevronDown,
+  IconCube,
   IconDashboard,
   IconPos,
   IconSearch,
   IconSettings,
   IconStore,
   IconTag,
+  IconTrend,
   IconTruck,
   IconUser,
 } from '@/components/icons';
+import { AiMark } from '@/components/brand';
 import { isLeafActive, isNodeActive, type IconName, type NavLeaf, type NavNode, type NavSection } from './nav';
 
 const ICONS: Record<IconName, (p: { size?: number }) => ReactNode> = {
@@ -28,6 +32,10 @@ const ICONS: Record<IconName, (p: { size?: number }) => ReactNode> = {
   box: IconBox,
   cart: IconCart,
   calc: IconCalc,
+  book: IconBook,
+  trend: IconTrend,
+  cube: IconCube,
+  ai: ({ size }) => <AiMark size={(size ?? 17) + 3} />,
   store: IconStore,
   truck: IconTruck,
   pos: IconPos,
@@ -47,7 +55,7 @@ function Waiting({ value, inverted }: { value: number; inverted?: boolean }) {
     <span
       className={clsx(
         'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold',
-        inverted ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground',
+        inverted ? 'bg-primary-foreground text-primary' : 'bg-accent text-accent-foreground',
       )}
       aria-label={`${value} menunggu`}
     >
@@ -79,7 +87,7 @@ function NavSearch({ sections, onNavigate }: { sections: NavSection[]; onNavigat
   };
   return (
     <div className="relative">
-      <label className="flex h-10 items-center gap-2 rounded-xl bg-surface-2 px-3 focus-within:ring-2 focus-within:ring-primary">
+      <label className="flex h-10 items-center gap-2.5 rounded-full bg-background px-3.5 focus-within:ring-2 focus-within:ring-primary">
         <IconSearch size={16} className="text-muted" />
         <span className="sr-only">Cari menu</span>
         <input
@@ -110,10 +118,10 @@ function NavSearch({ sections, onNavigate }: { sections: NavSection[]; onNavigat
           placeholder="Cari menu…"
           className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted"
         />
-        <kbd className="hidden rounded-md bg-surface px-1.5 py-0.5 font-mono text-[11px] text-muted md:inline">Ctrl K</kbd>
+        <kbd className="hidden rounded-md border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-muted md:inline">Ctrl K</kbd>
       </label>
       {term ? (
-        <ul id="nav-search-results" role="listbox" aria-label="Hasil pencarian menu" className="mt-1.5 flex flex-col gap-0.5 rounded-card bg-surface-2 p-1.5">
+        <ul id="nav-search-results" role="listbox" aria-label="Hasil pencarian menu" className="mt-1.5 flex flex-col gap-0.5 rounded-card bg-background p-1.5">
           {hits.length === 0 ? <li className="px-2.5 py-2 text-[13px] text-muted">Tidak ada menu &ldquo;{q}&rdquo;</li> : null}
           {hits.map((h, i) => (
             <li key={h.href} role="option" aria-selected={i === active}>
@@ -121,7 +129,7 @@ function NavSearch({ sections, onNavigate }: { sections: NavSection[]; onNavigat
                 type="button"
                 onMouseEnter={() => setActive(i)}
                 onClick={() => go(h.href)}
-                className={clsx('flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-left text-[13px]', i === active && 'bg-surface')}
+                className={clsx('flex w-full items-center justify-between gap-2 rounded-full px-3 py-2 text-left text-[13px]', i === active && 'bg-surface')}
               >
                 <span className="truncate">{h.label}</span>
                 {h.context ? <span className="shrink-0 text-xs text-muted">{h.context}</span> : null}
@@ -157,7 +165,7 @@ function Children({ items, pathname, onNavigate, tiles }: { items: NavLeaf[]; pa
     );
   }
   return (
-    <ul className="ml-[19px] flex flex-col gap-px border-l-[1.5px] border-border pb-1 pl-3">
+    <ul className="ml-[23px] flex flex-col gap-px border-l-[1.5px] border-border pb-1 pl-2.5">
       {items.map((c, i) => {
         const on = isLeafActive(pathname, c);
         const caption = c.caption && c.caption !== items[i - 1]?.caption ? c.caption : undefined;
@@ -169,12 +177,12 @@ function Children({ items, pathname, onNavigate, tiles }: { items: NavLeaf[]; pa
               onClick={onNavigate}
               aria-current={on ? 'page' : undefined}
               className={clsx(
-                'relative flex h-[34px] items-center rounded-[10px] px-2.5 text-[13px]',
-                on ? 'bg-surface font-semibold' : 'text-foreground/80 hover:bg-surface hover:text-foreground',
+                'relative flex h-[34px] items-center gap-2 rounded-full px-3 text-[13px]',
+                on ? 'bg-lime-tint font-semibold' : 'text-foreground/80 hover:bg-background hover:text-foreground',
               )}
             >
-              {on ? <span aria-hidden className="absolute top-[9px] -left-[14.5px] h-4 w-[3px] rounded-full bg-primary" /> : null}
-              <span className="truncate">{c.label}</span>
+              <span className="flex-1 truncate">{c.label}</span>
+              {on ? <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-hover" /> : null}
             </Link>
           </li>
         );
@@ -218,7 +226,7 @@ export function NavTree({
             rail ? (
               <span aria-hidden className="my-1.5 h-px w-8 bg-border" />
             ) : (
-              <p className="mx-2 mt-3 mb-1 text-[11px] font-medium tracking-wide text-muted uppercase">{s.title}</p>
+              <p className="mx-3 mt-3 mb-1 text-xs font-medium text-muted">{s.title}</p>
             )
           ) : null}
           {s.items.map((n) => (
@@ -250,8 +258,8 @@ function NavItem({
     <span
       className={clsx(
         'inline-flex shrink-0 items-center justify-center',
-        mode === 'rail' ? 'h-11 w-12 rounded-[14px]' : 'h-7 w-7 rounded-[9px]',
-        on ? 'bg-primary text-accent' : '',
+        mode === 'rail' ? 'h-11 w-11 rounded-full' : 'h-6 w-6',
+        on ? 'text-foreground' : 'text-muted',
       )}
     >
       <Icon name={n.icon} size={mode === 'rail' ? 19 : 17} />
@@ -277,10 +285,10 @@ function NavItem({
   if (!n.children) {
     if (mode === 'rail') {
       return (
-        <Link href={n.href!} aria-label={n.label} title={n.label} aria-current={active ? 'page' : undefined} className={clsx('relative rounded-[14px]', !active && 'hover:bg-surface-2')}>
+        <Link href={n.href!} aria-label={n.label} title={n.label} aria-current={active ? 'page' : undefined} className={clsx('relative rounded-full', active ? 'bg-lime-tint' : 'hover:bg-background')}>
           {tile(active)}
           {n.badge ? (
-            <span className="absolute top-1.5 right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">{n.badge}</span>
+            <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-accent-foreground">{n.badge}</span>
           ) : null}
         </Link>
       );
@@ -290,7 +298,7 @@ function NavItem({
         href={n.href!}
         onClick={onNavigate}
         aria-current={active ? 'page' : undefined}
-        className={clsx('flex items-center gap-2.5 rounded-xl px-1.5 text-sm', mode === 'drawer' ? 'h-11 text-[15px]' : 'h-10', active ? 'bg-surface-2 font-semibold' : 'hover:bg-surface-2')}
+        className={clsx('flex items-center gap-3 rounded-full px-3 text-sm', mode === 'drawer' ? 'h-11 text-[15px]' : 'h-10', active ? 'bg-lime-tint font-semibold' : 'hover:bg-background')}
       >
         {tile(active)}
         <span className="flex-1">{n.label}</span>
@@ -308,17 +316,17 @@ function NavItem({
           aria-label={n.label}
           aria-haspopup="menu"
           aria-current={active ? 'page' : undefined}
-          className={clsx('block rounded-[14px]', !active && 'hover:bg-surface-2')}
+          className={clsx('block rounded-full', active ? 'bg-lime-tint' : 'hover:bg-background')}
         >
           {tile(active)}
         </Link>
         <div className="invisible absolute top-0 left-full z-50 pl-3 group-focus-within/fly:visible group-hover/fly:visible">
-          <div role="menu" aria-label={n.label} className="w-60 rounded-tile border border-border bg-surface p-2 shadow-[0_12px_32px_rgba(22,24,26,0.12),0_2px_6px_rgba(22,24,26,0.06)]">
+          <div role="menu" aria-label={n.label} className="w-60 rounded-tile border border-border bg-surface p-2 shadow-pop">
             <p className="px-2.5 pt-1 pb-1.5 text-[13px] font-semibold">{n.label}</p>
             {n.children.map((c) => {
               const on = isLeafActive(pathname, c);
               return (
-                <Link key={c.href} role="menuitem" href={c.href} aria-current={on ? 'page' : undefined} className={clsx('flex h-9 items-center rounded-[10px] px-2.5 text-[13px]', on ? 'bg-surface-2 font-semibold' : 'hover:bg-surface-2')}>
+                <Link key={c.href} role="menuitem" href={c.href} aria-current={on ? 'page' : undefined} className={clsx('flex h-9 items-center rounded-full px-3 text-[13px]', on ? 'bg-lime-tint font-semibold' : 'hover:bg-background')}>
                   {c.label}
                 </Link>
               );
@@ -331,22 +339,21 @@ function NavItem({
 
   const listId = `nav-${n.key}`;
   return (
-    <div className={clsx('flex flex-col gap-0.5 rounded-card', open && 'bg-surface-2 p-1')}>
+    <div className="flex flex-col gap-0.5">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => onToggle(n.key, !open)}
         className={clsx(
-          'flex items-center gap-2.5 rounded-xl px-1.5 text-left text-sm',
+          'flex items-center gap-3 rounded-full px-3 text-left text-sm hover:bg-background',
           mode === 'drawer' ? 'h-11 text-[15px]' : 'h-10',
           active && 'font-semibold',
-          !open && 'hover:bg-surface-2',
         )}
       >
         {tile(active)}
         <span className="flex-1">{n.label}</span>
-        <IconChevronDown size={14} className={clsx('mr-1 transition-transform', open && 'rotate-180')} />
+        <IconChevronDown size={14} className={clsx('text-muted transition-transform', open && 'rotate-180')} />
       </button>
       {open ? (
         <div id={listId} role="group" aria-label={n.label}>

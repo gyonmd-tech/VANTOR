@@ -50,7 +50,7 @@ test('uji aturan: PO Rp 60 jt disetujui 2 level dari HP', async ({ page, browser
   // The sidebar shows the active workspace only (ADR-032) and the admin may have left another one
   // open last time: open the Administrasi workspace, then its sidebar group.
   await page.goto('/admin');
-  await page.getByRole('button', { name: 'Administrasi' }).click();
+  await page.getByRole('button', { name: 'Administrasi', exact: true }).click();
   await page.getByRole('group', { name: 'Administrasi' }).getByRole('link', { name: 'Aturan approval' }).click();
   await page.getByRole('button', { name: 'Uji aturan' }).click();
   const dialog = page.getByRole('dialog', { name: 'Uji aturan approval' });
