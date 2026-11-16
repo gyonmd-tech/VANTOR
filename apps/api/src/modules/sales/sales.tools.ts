@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { AssistantToolRegistry, defineTool, rp } from '../../platform/assistant/tool-registry.js';
 import { OrdersService } from './application/orders.service.js';
 import { ReceivablesService } from './application/receivables.service.js';
+import { SalesScope } from './application/support.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 
 /** Asisten AI tools of Sales (ADR-035 §3): receivables per customer + document lookups. */
 @Injectable()
@@ -12,6 +14,8 @@ export class SalesAssistantTools implements OnModuleInit {
     private readonly registry: AssistantToolRegistry,
     private readonly orders: OrdersService,
     private readonly ar: ReceivablesService,
+    private readonly scope: SalesScope,
+    private readonly prisma: PrismaService,
   ) {}
 
   onModuleInit(): void {
@@ -23,11 +27,19 @@ export class SalesAssistantTools implements OnModuleInit {
         input: z.object({ pelanggan: z.string().trim().min(2).max(80) }),
         step: 'Membaca piutang pelanggan…',
         run: async (a, i) => {
-          const r = await this.ar.arList(a, { page: 1, pageSize: 20, status: 'OPEN', q: i.pelanggan });
-          const total = r.data.reduce((s, x) => s + Number(x.outstanding), 0);
+          // The AR list's `q` matches document numbers only: find the customers by code/name first
+          // (the trial found "Rp 0" for a customer with open invoices).
+          const customers = await this.scope.partners.searchCustomers(this.prisma, a.companyId, i.pelanggan, 5);
+          if (customers.length === 0) {
+            return { data: { ditemukan: false, catatan: `Tidak ada pelanggan dengan kode/nama "${i.pelanggan}".` }, source: { label: 'Penjualan › Piutang & penagihan', path: '/sales/receivables', dataAt: new Date().toISOString() } };
+          }
+          const lists = await Promise.all(customers.map((c) => this.ar.arList(a, { page: 1, pageSize: 20, status: 'OPEN', customerId: c.id })));
+          const items = lists.flatMap((l) => l.data).slice(0, 30);
+          const count = lists.reduce((s, l) => s + l.meta.total, 0);
+          const total = items.reduce((s, x) => s + Number(x.outstanding), 0);
           return {
-            data: { fakturTerbuka: r.meta.total, totalSisa: total, baris: r.data.map((x) => ({ pelanggan: x.customer.code, nama: x.customer.name, faktur: x.docNo, jatuhTempo: x.dueDate, sisa: Number(x.outstanding), telatHari: x.daysOverdue })) },
-            table: { title: `Piutang "${i.pelanggan}" — ${rp(total)}`, columns: ['Pelanggan', 'Faktur', 'Jatuh tempo', 'Sisa', 'Telat'], rows: r.data.map((x) => [x.customer.name, x.docNo, x.dueDate, rp(x.outstanding), x.daysOverdue > 0 ? `${x.daysOverdue} hari` : '–']) },
+            data: { pelangganCocok: customers.map((c) => ({ kode: c.code, nama: c.name })), fakturTerbuka: count, totalSisaDiTabel: total, baris: items.map((x) => ({ pelanggan: x.customer.code, nama: x.customer.name, faktur: x.docNo, jatuhTempo: x.dueDate, sisa: Number(x.outstanding), telatHari: x.daysOverdue })) },
+            table: { title: `Piutang "${i.pelanggan}" — ${rp(total)}${count > items.length ? ` (${items.length} dari ${count} faktur)` : ''}`, columns: ['Pelanggan', 'Faktur', 'Jatuh tempo', 'Sisa', 'Telat'], rows: items.map((x) => [x.customer.name, x.docNo, x.dueDate, rp(x.outstanding), x.daysOverdue > 0 ? `${x.daysOverdue} hari` : '–']) },
             source: { label: 'Penjualan › Piutang & penagihan', path: '/sales/receivables', dataAt: new Date().toISOString() },
           };
         },

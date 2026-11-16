@@ -104,6 +104,19 @@ describe('adaptor kompatibel OpenAI (layanan gratis / lokal)', () => {
     expect(r).toMatchObject({ stop: 'tool', toolCalls: [{ id: 'c1', input: { periode: '7d' } }], usage: { inputTokens: 900, outputTokens: 40 }, model: 'model-gratis-8b' });
   });
 
+  it('Gemini: thought_signature pemanggilan alat dikirim kembali pada giliran berikutnya', async () => {
+    const sig = { google: { thought_signature: 'sig-abc' } };
+    const first = await new OpenAiCompatibleProvider('gemini', 'k', 'https://x/v1', fake({ ...reply, choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'g1', type: 'function', function: { name: 'ringkasan_penjualan', arguments: '{"periode":"30d"}' }, extra_content: sig }] }, finish_reason: 'tool_calls' }] }).fetch).chat({ system: 's', turns: [{ role: 'user', text: 'q' }], tools: [TOOL] });
+    const f = fake(reply);
+    await new OpenAiCompatibleProvider('gemini', 'k', 'https://x/v1', f.fetch).chat({
+      system: 's',
+      turns: [{ role: 'user', text: 'q' }, { role: 'assistant', text: first.text, toolCalls: first.toolCalls, raw: first.raw }, { role: 'tool', results: [{ id: 'g1', content: '{}', isError: false }] }],
+      tools: [TOOL],
+    });
+    const msgs = f.seen[0]!.body.messages as { role: string; tool_calls?: { id: string; extra_content?: unknown }[] }[];
+    expect(msgs[2]).toMatchObject({ role: 'assistant', tool_calls: [{ id: 'g1', extra_content: sig }] });
+  });
+
   it('argumen rusak tidak menjatuhkan loop; tanpa key → tanpa header Authorization', async () => {
     const f = fake({ ...reply, choices: [{ message: { tool_calls: [{ id: 'c1', function: { name: 'x', arguments: '{rusak' } }] }, finish_reason: 'tool_calls' }] });
     const r = await new OpenAiCompatibleProvider('m', null, 'http://localhost:11434/v1', f.fetch).chat({ system: 's', turns: [{ role: 'user', text: 'q' }], tools: [TOOL] });

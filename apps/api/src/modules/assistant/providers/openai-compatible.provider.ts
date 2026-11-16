@@ -49,12 +49,19 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     for (const t of req.turns) {
       if (t.role === 'user') messages.push({ role: 'user', content: t.text });
       else if (t.role === 'tool') for (const r of t.results) messages.push({ role: 'tool', tool_call_id: r.id, content: r.isError ? `ERROR: ${r.content}` : r.content });
-      else
+      else {
+        // The provider's own message is sent back with its extra fields: Gemini requires each
+        // tool call's `extra_content.google.thought_signature` on the next turn (400 without it).
+        const raw = (t.raw && typeof t.raw === 'object' ? t.raw : {}) as { tool_calls?: Record<string, unknown>[] } & Record<string, unknown>;
         messages.push({
+          ...raw,
           role: 'assistant',
           content: t.text || null,
-          ...(t.toolCalls.length ? { tool_calls: t.toolCalls.map((c) => ({ id: c.id, type: 'function' as const, function: { name: c.name, arguments: JSON.stringify(c.input ?? {}) } })) } : {}),
-        });
+          ...(t.toolCalls.length
+            ? { tool_calls: t.toolCalls.map((c, i) => ({ ...(raw.tool_calls?.[i] ?? {}), id: c.id, type: 'function' as const, function: { name: c.name, arguments: JSON.stringify(c.input ?? {}) } })) }
+            : {}),
+        } as OaMessage);
+      }
     }
     const deadline = AbortSignal.timeout(req.timeoutMs ?? PROVIDER_TIMEOUT_MS);
     const send = () =>
@@ -112,7 +119,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       toolCalls,
       usage: { inputTokens: body.usage?.prompt_tokens ?? 0, outputTokens: body.usage?.completion_tokens ?? 0 },
       stop: toolCalls.length ? 'tool' : (STOP[choice?.finish_reason ?? ''] ?? 'end'),
-      raw: null,
+      raw: choice.message ?? null, // echoed back on the next turn (thought signatures, see above)
       model: body.model ?? this.model,
     };
   }
