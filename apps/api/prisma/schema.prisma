@@ -2446,3 +2446,72 @@ model PosDrawerEvent {
   @@map("drawer_events")
   @@schema("pos")
 }
+
+// ═══ M9b: Asisten AI (ADR-035) ═════════════════════════════════════════════
+
+/// One row per company: provider, model, prices, limits. The API key is AES-256-GCM encrypted
+/// with AI_SETTINGS_KEY and never leaves the server (AI-R06).
+model AiSettings {
+  companyId             String    @id @map("company_id") @db.Uuid
+  enabled               Boolean   @default(false)
+  provider              String    @db.VarChar(24) // anthropic | openai_compatible
+  baseUrl               String?   @map("base_url") @db.VarChar(300)
+  model                 String    @db.VarChar(120)
+  apiKeyEnc             String?   @map("api_key_enc")
+  priceIn               Decimal   @default(0) @map("price_in") @db.Decimal(14, 6)
+  priceOut              Decimal   @default(0) @map("price_out") @db.Decimal(14, 6)
+  currency              String    @default("USD") @db.VarChar(3)
+  usdRate               Decimal   @default(16300) @map("usd_rate") @db.Decimal(12, 2)
+  perUserDaily          Int       @default(50) @map("per_user_daily")
+  companyDailyBudget    Decimal   @default(200000) @map("company_daily_budget") @db.Decimal(14, 2)
+  companyDailyQuestions Int       @default(1000) @map("company_daily_questions")
+  updatedAt             DateTime? @map("updated_at") @db.Timestamptz(6)
+  updatedBy             String?   @map("updated_by") @db.Uuid
+
+  @@map("ai_settings")
+  @@schema("core")
+}
+
+model AiConversation {
+  id        String      @id @db.Uuid
+  companyId String      @map("company_id") @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  title     String      @db.VarChar(120)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  messages  AiMessage[]
+
+  @@index([companyId, userId, updatedAt])
+  @@index([companyId, updatedAt])
+  @@map("ai_conversations")
+  @@schema("core")
+}
+
+/// A question or an answer. Answers keep the tool steps (name, input, short summary), tokens,
+/// cost in Rp, provider/model and duration; deleted after 90 days (A10).
+model AiMessage {
+  id             String         @id @db.Uuid
+  conversationId String         @map("conversation_id") @db.Uuid
+  companyId      String         @map("company_id") @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  role           String         @db.VarChar(12) // user | assistant
+  text           String
+  tables         Json?
+  sources        Json?
+  steps          Json?
+  provider       String?        @db.VarChar(24)
+  model          String?        @db.VarChar(120)
+  inputTokens    Int            @default(0) @map("input_tokens")
+  outputTokens   Int            @default(0) @map("output_tokens")
+  costIdr        Decimal        @default(0) @map("cost_idr") @db.Decimal(14, 2)
+  durationMs     Int            @default(0) @map("duration_ms")
+  feedback       String?        @db.VarChar(8) // up | down
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([companyId, userId, createdAt])
+  @@map("ai_messages")
+  @@schema("core")
+}

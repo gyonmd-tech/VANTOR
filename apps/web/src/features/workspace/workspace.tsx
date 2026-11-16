@@ -80,6 +80,7 @@ const PATHS: Record<WorkspaceIcon, string> = {
   book: 'M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4zM8 4v12',
   trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   office: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5M8 9.8v4.4M16 9.8v4.4',
+  chat: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 10h.01M12 10h.01M16 10h.01',
   gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1',
 };
 

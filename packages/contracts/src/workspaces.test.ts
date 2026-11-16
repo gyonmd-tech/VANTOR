@@ -23,6 +23,10 @@ describe('ruang kerja (ADR-032)', () => {
     expect(landingAfterLogin({ next: null, permissions: [P.posSale.create], lastWorkspace: null, openLast: false })).toBe('/pos');
     expect(landingAfterLogin({ next: null, permissions: multi, lastWorkspace: 'purchasing', openLast: true })).toBe('/purchasing/orders');
     expect(landingAfterLogin({ next: null, permissions: multi, lastWorkspace: 'purchasing', openLast: false })).toBe('/start');
+    // Everyone has Asisten AI (M9b Q5): it never sends a cashier to the picker.
+    expect(landingAfterLogin({ next: null, permissions: [P.posSale.create, P.assistant.use], lastWorkspace: null, openLast: false })).toBe('/pos');
+    expect(landingAfterLogin({ next: null, permissions: [P.assistant.use], lastWorkspace: null, openLast: false })).toBe('/assistant');
+    expect(landingAfterLogin({ next: null, permissions: [], lastWorkspace: null, openLast: false })).toBe('/account');
     // A last workspace no longer allowed → picker.
     expect(landingAfterLogin({ next: null, permissions: multi, lastWorkspace: 'keuangan', openLast: true })).toBe('/start');
   });
