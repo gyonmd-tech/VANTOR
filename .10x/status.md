@@ -186,7 +186,7 @@
 - [x] Q6 **A** masuk M8: halaman pilih ruang kerja (hanya pengguna dengan ≥ 2 ruang kerja, pilihan diingat, pindah lewat kepala sidebar) + strip ringkasan seragam di halaman daftar utama; direktori karyawan → parking lot; estimasi M8 ± 5–6 mgg
 - [x] Desain bagian 1 (jam simulasi & simulator) disetujui; bagian 2 (dbt, Analitik 5 halaman) + visual canvas 15–19; ruang kerja + strip ringkasan visual canvas 20–23 (kartu 1:1 bold, HP 2 kolom) + alur auth disetujui
 - [x] Desain bagian 3 (forecast, usulan min/max, ruang kerja, tes, rilis) disetujui → spec `.10x/specs/2026-11-14-m8-data-platform-design.md`, ADR-030/031/032, rencana 10 tugas (`decisions/engineering-manager/m8-data-platform.md`), branch `feat/m8-data-platform`
-- [ ] Tinjauan spec oleh pemilik → implementasi
+- [x] Tinjauan spec oleh pemilik → implementasi
 - [x] Tugas 1 jam simulasi (de3c70e); DB demo `vantor_demo` + api-demo :4100; setup simulator + aktor kasir (4d0f921, uji 3 hari: 245 struk, 0 Perlu dicek)
 - [x] Simulator lengkap: purchasing, grosir & distribusi (pakai ulang Seeder M6), kasir, keuangan + tutup buku; uji profil kecil 30 hari di `vantor_demo` (986 struk, 119 SO, 45 trip, 12 PO, Okt ditutup)
 - [x] dbt: 15 mart + uji rekonsiliasi (49 lulus), `uv run analytics-dbt`, otomatis di akhir `sim`
@@ -246,4 +246,6 @@
 - [x] Warna & font aplikasi **mengikuti design system** (lime #A3D30F, ink #0F141B, Inter + JetBrains Mono)
 - [x] Desain bagian 1 (fondasi & sidebar), 2 (panel & halaman Asisten AI), 3 (Kantor 3D layar penuh & HUD) disetujui
 - [x] Spec `.10x/specs/2026-11-16-v0102-ui-design.md`, ADR-036, rencana 7 tugas (`decisions/engineering-manager/v0102-ui.md`); branch `feat/v0102-ui`
-- [ ] Tinjauan spec oleh pemilik → implementasi
+- [x] Tinjauan spec oleh pemilik → implementasi
+- [x] Implementasi 7 tugas di `feat/v0102-ui`: token & font design system, ikon & logo AI, sidebar mengambang, komponen percakapan, panel & halaman Asisten AI, Kantor 3D layar penuh & HUD; review `.10x/reviews/2026-11-16-v0102-review.md`; CHANGELOG 0.10.2
+- [ ] Persetujuan pemilik: merge `feat/v0102-ui` → main, tag v0.10.2, push
