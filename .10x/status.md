@@ -248,4 +248,4 @@
 - [x] Spec `.10x/specs/2026-11-16-v0102-ui-design.md`, ADR-036, rencana 7 tugas (`decisions/engineering-manager/v0102-ui.md`); branch `feat/v0102-ui`
 - [x] Tinjauan spec oleh pemilik → implementasi
 - [x] Implementasi 7 tugas di `feat/v0102-ui`: token & font design system, ikon & logo AI, sidebar mengambang, komponen percakapan, panel & halaman Asisten AI, Kantor 3D layar penuh & HUD; review `.10x/reviews/2026-11-16-v0102-review.md`; CHANGELOG 0.10.2
-- [ ] Persetujuan pemilik: merge `feat/v0102-ui` → main, tag v0.10.2, push
+- [x] Persetujuan pemilik: merge `feat/v0102-ui` → main, tag v0.10.2, push (2026-11-16)
