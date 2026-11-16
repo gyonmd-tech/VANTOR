@@ -17,7 +17,8 @@ export type LlmTurn =
 export type LlmStop = 'end' | 'tool' | 'max' | 'refusal';
 export type LlmReply = { text: string; toolCalls: LlmToolCall[]; usage: { inputTokens: number; outputTokens: number }; stop: LlmStop; raw: unknown; model: string };
 
-export type LlmRequest = { system: string; turns: LlmTurn[]; tools: LlmToolDef[]; maxTokens?: number };
+/** `timeoutMs`: per request (the connection test answers sooner than a real question). */
+export type LlmRequest = { system: string; turns: LlmTurn[]; tools: LlmToolDef[]; maxTokens?: number; timeoutMs?: number };
 
 export interface LlmProvider {
   readonly kind: AiProvider;

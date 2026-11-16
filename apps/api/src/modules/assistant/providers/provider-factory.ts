@@ -16,6 +16,9 @@ export function createProvider(c: ProviderConfig, fetchImpl?: FetchLike): LlmPro
   return new OpenAiCompatibleProvider(c.model, c.apiKey, c.baseUrl, fetchImpl);
 }
 
+/** The test answers within this, well inside the web proxy's limit. */
+export const TEST_TIMEOUT_MS = 25_000;
+
 /** Connection test: one small request that asks the model to call a tool (does it support tools?). */
 export async function testProvider(p: LlmProvider): Promise<AssistantTestResult> {
   const t0 = Date.now();
@@ -25,6 +28,7 @@ export async function testProvider(p: LlmProvider): Promise<AssistantTestResult>
       turns: [{ role: 'user', text: 'Panggil alat cek_jam satu kali.' }],
       tools: [{ name: 'cek_jam', description: 'Mengembalikan jam sekarang.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } }],
       maxTokens: 512,
+      timeoutMs: TEST_TIMEOUT_MS,
     });
     const tools = r.toolCalls.some((c) => c.name === 'cek_jam');
     return { ok: true, ms: Date.now() - t0, tools, message: tools ? `Tersambung ke ${r.model}; model bisa memakai alat.` : `Tersambung ke ${r.model}, tetapi model tidak memanggil alat — jawaban berbasis data bisa kurang andal.` };

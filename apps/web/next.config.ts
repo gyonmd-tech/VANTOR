@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   transpilePackages: ['@vantor/contracts'],
   poweredByHeader: false,
+  // The /api proxy waits up to 30 s by default; an Asisten AI answer (several model rounds) or a
+  // connection test to a slow provider can take longer (ADR-035). The API has its own timeouts.
+  experimental: { proxyTimeout: 150_000 },
   // The browser only talks to the web origin; /api is proxied to NestJS. Same origin means the
   // session cookie stays first-party (SameSite=Lax) and no CORS is needed (docs/foundation/05 §7).
   async redirects() {

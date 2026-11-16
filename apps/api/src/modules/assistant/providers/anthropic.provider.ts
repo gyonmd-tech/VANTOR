@@ -43,7 +43,7 @@ export class AnthropicProvider implements LlmProvider {
         tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema as Anthropic.Beta.BetaTool.InputSchema })),
         ...(current ? { output_config: { effort: 'medium' as const } } : {}),
         ...(FALLBACKS.test(this.model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
-      });
+      }, req.timeoutMs ? { timeout: req.timeoutMs, maxRetries: 0 } : undefined);
       const text = res.content
         .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
         .map((b) => b.text)

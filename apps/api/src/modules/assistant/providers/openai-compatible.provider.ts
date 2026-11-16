@@ -49,7 +49,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
           max_tokens: req.maxTokens ?? 4096,
           ...(req.tools.length ? { tools: req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })), tool_choice: 'auto' } : {}),
         }),
-        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+        signal: AbortSignal.timeout(req.timeoutMs ?? PROVIDER_TIMEOUT_MS),
       });
     } catch (e) {
       throw new ProviderError(`Layanan AI tidak bisa dihubungi: ${(e as Error).name === 'TimeoutError' ? 'waktu habis' : (e as Error).message}`);
