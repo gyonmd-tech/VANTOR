@@ -97,6 +97,7 @@ const NODE_WORKSPACE: Record<string, WorkspaceId> = {
   pos: 'kasir',
   store: 'toko',
   analytics: 'analitik',
+  office: 'kantor',
   admin: 'admin',
 };
 
@@ -160,6 +161,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
         ...(perms.has(P.posSale.create) ? [{ key: 'pos', label: 'Kasir', icon: 'pos' as const, href: '/pos' }] : []),
         ...(store.length ? [{ key: 'store', label: 'Toko', icon: 'store' as const, children: store }] : []),
         ...(analytics.length ? [{ key: 'analytics', label: 'Analitik', icon: 'dashboard' as const, children: analytics }] : []),
+        ...(perms.has(P.office.view) ? [{ key: 'office', label: 'Kantor 3D', icon: 'dashboard' as const, href: '/office' }] : []),
       ],
     },
     {
