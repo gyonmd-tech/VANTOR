@@ -237,4 +237,4 @@
 - [x] Tinjauan spec oleh pemilik → implementasi
 - [x] Implementasi M9b (7 tugas) di `feat/m9b-assistant`: contracts & data, adaptor Claude/kompatibel OpenAI, registri alat + loop + batas + log, API SSE & Admin, web `/assistant` + panel Tanya AI + narator Kantor 3D, Administrasi › Asisten AI, uji nyata
 - [x] Uji nyata (pemilik mengisi key Google AI Studio): Gemini `gemini-3.5-flash-lite`, 21 pertanyaan — percobaan 1 menemukan bug `thought_signature` (16 gagal) dan bug alat `piutang_pelanggan` ("Rp 0"); setelah diperbaiki 21/21 benar; review `.10x/reviews/2026-11-16-m9b-review.md`; CHANGELOG 0.10.1
-- [ ] Persetujuan pemilik: merge `feat/m9b-assistant` → main, tag v0.10.1, push
+- [x] Persetujuan pemilik: merge `feat/m9b-assistant` → main, tag v0.10.1, push (2026-11-16)
