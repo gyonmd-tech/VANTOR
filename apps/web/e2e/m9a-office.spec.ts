@@ -41,3 +41,33 @@ test('Kantor 3D: kantor tampil, mode kualitas, klik ruangan → modul', async ({
   await expect(card.getByRole('link', { name: /Buka Toko › Sesi kasir/ })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/m9a-office-room.png` });
 });
+
+test('Kantor 3D: replay satu hari berjalan dan karakter bereaksi', async ({ page }) => {
+  test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/login');
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Username').fill(admin.username);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(admin.password);
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 90_000 });
+  await page.goto('/office');
+  await expect(page.getByTestId('office-scene').locator('canvas')).toBeVisible({ timeout: 60_000 });
+  const dates = page.getByRole('combobox', { name: 'Tanggal' });
+  await page.waitForTimeout(1500);
+  test.skip((await dates.locator('option').count()) === 0, 'no replay data (run dbt on this database)');
+  const clock = page.getByTestId('office-clock');
+  await expect(clock).toHaveText(/^0[7-9][.:]\d\d/, { timeout: 15_000 });
+  await page.getByRole('button', { name: '×3600' }).click();
+  await expect(clock).not.toHaveText(/^0[7-9]/, { timeout: 15_000 }); // the scene clock runs
+  await page.getByRole('button', { name: 'Jeda' }).click();
+  const day = await dates.inputValue();
+  await page.getByRole('slider', { name: 'Jam' }).fill(String(Date.parse(`${day}T09:30:00+07:00`)));
+  await expect(clock).toHaveText(/^09[.:]3\d/);
+  await page.waitForTimeout(1200);
+  if (shots) await page.screenshot({ path: `${shots}/m9a-office-replay-0930.png` });
+  await page.getByRole('slider', { name: 'Jam' }).fill(String(Date.parse(`${day}T17:30:00+07:00`)));
+  await page.waitForTimeout(1200);
+  if (shots) await page.screenshot({ path: `${shots}/m9a-office-replay-1730.png` });
+});

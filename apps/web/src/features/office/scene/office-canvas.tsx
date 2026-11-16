@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { OFFICE_SIZE, type OfficeRoom } from '@vantor/contracts';
+import { OFFICE_SIZE, type OfficeRoleId, type OfficeRoom, type OfficeSceneState } from '@vantor/contracts';
 import { World } from './world';
 
 export type OfficeQuality = 'hd' | 'halus' | 'retro';
@@ -83,12 +83,16 @@ export function OfficeCanvas({
   hover,
   onRoom,
   reduced,
+  stateRef,
+  onRolePositions,
 }: {
   quality: OfficeQuality;
   levels: Record<'A' | 'B' | 'C', number>;
   hover: string | null;
   onRoom: (r: OfficeRoom | null, click: boolean) => void;
   reduced: boolean;
+  stateRef: RefObject<OfficeSceneState>;
+  onRolePositions?: (p: Partial<Record<OfficeRoleId, THREE.Vector3 | null>>) => void;
 }) {
   return (
     <Canvas
@@ -104,7 +108,7 @@ export function OfficeCanvas({
       <hemisphereLight args={['#ffffff', '#4a5570', 2.2]} />
       <Sun />
       <Rig reduced={reduced} />
-      <World levels={levels} hover={hover} onRoom={onRoom} reduced={reduced} />
+      <World levels={levels} hover={hover} onRoom={onRoom} reduced={reduced} stateRef={stateRef} onRolePositions={onRolePositions} />
     </Canvas>
   );
 }
