@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Quantity } from '@vantor/domain-kit';
+import { DomainError, Quantity, clock } from '@vantor/domain-kit';
 import type { MovementType } from '@vantor/contracts';
 import type { PrismaService, Tx } from '../../../platform/prisma/prisma.service.js';
 import type { Actor } from '../../../platform/auth/actor.js';
@@ -203,7 +203,7 @@ export class InventoryFacade {
     const rows = await db.$queryRaw<{ warehouse_id: string; value: string }[]>`
       SELECT warehouse_id, ROUND(SUM(qty_base * unit_cost), 2)::text AS value
       FROM inventory.stock_movements
-      WHERE company_id = ${companyId}::uuid AND occurred_at <= ${upTo ?? new Date()}
+      WHERE company_id = ${companyId}::uuid AND occurred_at <= ${upTo ?? clock.now()}
       GROUP BY warehouse_id`;
     return new Map(rows.map((r) => [r.warehouse_id, r.value]));
   }

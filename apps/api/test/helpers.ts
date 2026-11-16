@@ -18,6 +18,7 @@ process.env.DATABASE_URL = process.env.DATABASE_URL_TEST;
 process.env.OUTBOX_WORKER = 'off'; // tests drive the worker explicitly
 process.env.LOG_LEVEL = 'error';
 process.env.NODE_ENV = 'test';
+process.env.SIMULATION_ENABLED = 'true'; // ADR-030: only accounts with core.sim.clock are affected
 
 export const ADMIN_PASSWORD = 'Test-Admin-Password-1';
 export const VIEWER = { username: 'kasir.test', password: 'Test-Kasir-Password-1' };

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { DeliveryConfirmInput, DeliveryDto, DeliveryInput, DeliveryStatus, DeliverySummaryDto, Paginated, SalesListQuery } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -100,7 +100,7 @@ export class DeliveriesService {
           const cost = picks.reduce((s, p) => s.plus(Money.of(p.qtyBase).times(p.unitCost)), Money.zero());
           await tx.deliveryLine.update({ where: { id: dl.id }, data: { picks: picks as unknown as Prisma.InputJsonValue, unitCostBase: qtyBase.isPositive() ? cost.dividedBy(qtyBase.toString()).raw.toDecimalPlaces(4).toFixed(4) : '0' } });
         }
-        await tx.delivery.update({ where: { id }, data: { status: 'IN_TRANSIT', departedAt: new Date() } });
+        await tx.delivery.update({ where: { id }, data: { status: 'IN_TRANSIT', departedAt: clock.now() } });
         await tx.salesOrder.update({ where: { id: so.id }, data: { status: soStatusAfterDelivery(so.lines.map((l) => ({ qty: l.qty.toString(), qtyShipped: l.qtyShipped.toString() }))), version: { increment: 1 } } });
         await this.audit.record(tx, actor, { action: 'DEPART', entity: 'sales.delivery', entityId: id, after: { docNo: d.docNo, value: posted.value } });
         return this.load(tx, actor, id);
@@ -154,7 +154,7 @@ export class DeliveriesService {
         const outcome = deliveryOutcome(fresh.map((l) => ({ qty: l.qty.toString(), qtyAccepted: l.qtyAccepted.toString() })));
         let invoiceId: string | null = null;
         if (outcome !== 'REJECTED') invoiceId = await this.invoice(tx, actor, d.id, d.docNo, so, fresh, today);
-        await tx.delivery.update({ where: { id }, data: { status: outcome, receivedAt: new Date(), receiverName: dto.receiverName, notes: dto.notes ?? d.notes, invoiceId } });
+        await tx.delivery.update({ where: { id }, data: { status: outcome, receivedAt: clock.now(), receiverName: dto.receiverName, notes: dto.notes ?? d.notes, invoiceId } });
         await tx.salesOrder.update({ where: { id: so.id }, data: { status: soStatusAfterDelivery(so.lines.map((l) => ({ qty: l.qty.toString(), qtyShipped: l.qtyShipped.toString() }))), version: { increment: 1 } } });
         await this.audit.record(tx, actor, { action: 'CONFIRM', entity: 'sales.delivery', entityId: id, after: { docNo: d.docNo, outcome } });
         return this.load(tx, actor, id);
@@ -272,7 +272,7 @@ export class DeliveriesService {
     for (const id of deliveryIds) {
       const lines = await tx.deliveryLine.findMany({ where: { deliveryId: id }, select: { qty: true } });
       const empty = lines.every((l) => !Quantity.of(l.qty.toString()).isPositive());
-      await tx.delivery.updateMany({ where: { id, status: 'DRAFT' }, data: empty ? { status: 'CANCELLED', pickListId: null, notes: 'Dibatalkan: semua barang kurang saat picking' } : { pickedAt: new Date() } });
+      await tx.delivery.updateMany({ where: { id, status: 'DRAFT' }, data: empty ? { status: 'CANCELLED', pickListId: null, notes: 'Dibatalkan: semua barang kurang saat picking' } : { pickedAt: clock.now() } });
     }
   }
 

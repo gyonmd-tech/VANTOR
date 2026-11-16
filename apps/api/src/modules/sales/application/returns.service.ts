@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { Paginated, SalesListQuery, SalesReturnDto, SalesReturnInput, SalesReturnReceiveInput, SalesReturnStatus } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -112,7 +112,7 @@ export class SalesReturnsService {
         const cnId = uuidv7();
         await tx.arItem.create({ data: { id: cnId, companyId: actor.companyId, customerId: c.id, kind: 'CREDIT_NOTE', sourceId: r.id, docNo: r.docNo, docDate: toDate(today), dueDate: toDate(today), amount: Money.zero().minus(r.total.toString()).toString(), branchId: inv.branchId, salesmanId: inv.salesmanId } });
         await this.receivables.offsetCreditNote(tx, cnId, inv.id);
-        await tx.salesReturn.update({ where: { id }, data: { status: 'RECEIVED', receivedAt: new Date(), receivedBy: actor.userId } });
+        await tx.salesReturn.update({ where: { id }, data: { status: 'RECEIVED', receivedAt: clock.now(), receivedBy: actor.userId } });
         await this.outbox.add(
           tx,
           makeEvent<SalesMoneyPayload>(actor, {

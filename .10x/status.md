@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M7c dirilis v0.8.2 — berikutnya M8 Data Platform & Dashboard
+**Fase saat ini:** M8 Data Platform, Analitik & Ruang kerja — spec & ADR-030..032 ditulis, menunggu tinjauan pemilik
 **Terakhir diupdate:** 2026-11-14
 
 ## Lingkungan
@@ -174,3 +174,47 @@
 - [x] Tes: integration `m7c.int.ts` (10), E2E simulator (1), pytest history (3); `seed-pos --days 14` di DB dev
 - [x] Review `.10x/reviews/2026-11-14-m7c-review.md`, keputusan `decisions/{sde,dba,security}/m7c-pos-devices.md`, CHANGELOG 0.8.2
 - [x] Merge ke main + tag v0.8.2; CI hijau (run 43567207959)
+
+## M8 Data Platform & Dashboard — Phase 0 Brainstorming (mulai 2026-11-14)
+- Dasar: docs/foundation/10-platform-data-python.md (simulator lewat API, dbt staging/marts, analytics), ROADMAP M8 (± 3 mgg).
+- Temuan: semua `seed-*` hanya membuat transaksi hari ini (kecuali `seed-pos --days` lewat sinkron offline); "hari ini" tersebar di ± 59 file modul API; belum ada schema `analytics`/dbt.
+- [x] Q1 **C** riwayat 12 bulan: jam simulasi di API (hanya pengguna simulator, dev/demo) untuk semua modul + struk kasir lewat sinkron offline (tanggal lampau sudah didukung)
+- [x] Q2 **A** 12 bulan volume penuh (± 270 rb struk, ± 12 rb SO, ± 300 PO, ± 1,5 jt pergerakan stok); simulator tetap punya `--profile small` & skala volume
+- [x] Q3 **B** menu Analitik per topik (Penjualan, Stok, Piutang & kas, Toko & kasir, Pengiriman) sesuai izin; beranda per peran dapat 1–2 kartu tren yang menautkan
+- [x] Q4 **A** forecast menghitung ulang min/max (permintaan × lead time + stok pengaman, ABC/XYZ) → usulan lewat API, disetujui Manajer Purchasing; alur PR tidak berubah
+- [x] Q5 **A** satu rilis v0.9.0 (± 4–5 mgg)
+- [x] Q6 **A** masuk M8: halaman pilih ruang kerja (hanya pengguna dengan ≥ 2 ruang kerja, pilihan diingat, pindah lewat kepala sidebar) + strip ringkasan seragam di halaman daftar utama; direktori karyawan → parking lot; estimasi M8 ± 5–6 mgg
+- [x] Desain bagian 1 (jam simulasi & simulator) disetujui; bagian 2 (dbt, Analitik 5 halaman) + visual canvas 15–19; ruang kerja + strip ringkasan visual canvas 20–23 (kartu 1:1 bold, HP 2 kolom) + alur auth disetujui
+- [x] Desain bagian 3 (forecast, usulan min/max, ruang kerja, tes, rilis) disetujui → spec `.10x/specs/2026-11-14-m8-data-platform-design.md`, ADR-030/031/032, rencana 10 tugas (`decisions/engineering-manager/m8-data-platform.md`), branch `feat/m8-data-platform`
+- [ ] Tinjauan spec oleh pemilik → implementasi
+- [x] Tugas 1 jam simulasi (de3c70e); DB demo `vantor_demo` + api-demo :4100; setup simulator + aktor kasir (4d0f921, uji 3 hari: 245 struk, 0 Perlu dicek)
+- [x] Simulator lengkap: purchasing, grosir & distribusi (pakai ulang Seeder M6), kasir, keuangan + tutup buku; uji profil kecil 30 hari di `vantor_demo` (986 struk, 119 SO, 45 trip, 12 PO, Okt ditutup)
+- [x] dbt: 15 mart + uji rekonsiliasi (49 lulus), `uv run analytics-dbt`, otomatis di akhir `sim`
+- [x] Ruang kerja: `/start`, sidebar per ruang kerja, alur masuk, preferensi server; E2E
+- [x] Modul API `analytics` + 5 halaman Analitik + strip ringkasan di 9 halaman daftar; E2E
+- [x] Forecast + usulan min/max (API propose/list/decide, UI persetujuan + grafik); integration 5/5, E2E
+- [x] Pemilik setuju DB demo dibuat ulang (2026-11-15); `vantor_demo` dihapus & dibuat ulang
+- [x] ~~Run penuh 12 bulan~~ (dipangkas, lihat di bawah). Catatan run (`services/data/out/sim-full.log`, state `out/sim-state.json`; lanjut otomatis dari hari terakhir bila dijalankan ulang). Toko & grosir paralel sejak 25 Nov 2025; insiden mulai-ulang 25 Nov: 257 Perlu dicek diselesaikan dengan catatan, sesi TK-CBT ditutup pada tanggalnya
+
+## M9 — AI Office 3D (brainstorm, 2026-11-15)
+- Dasar: `docs/foundation/11-ai-office-3d.md` (zona, mode Live/Replay, asisten AI, R3F); data setahun dari M8 di `vantor_demo`
+- [x] Q1 **A** milestone berikutnya = M9 AI Office 3D (persiapan produksi & parking lot ERP menyusul)
+- [x] Q2 **C** keduanya, showcase dulu: rilis pertama Replay + narator untuk demo; klik ruangan = tautan ke modul terkait; panel kerja di dalam 3D menyusul
+- [x] Q3 gaya visual: **pixel + 3D (render HD default, tekstur pixel; mode Halus/Retro), karakter per peran dengan papan nama + gelembung, HUD game menyatu (jam, sumber daya, misi hari ini, daftar tim, dialog narator AI, minimap), kantor besar**: gudang, armada, toko, ruang Direktur/Purchasing/Keuangan + gedung kantor pusat (lobi, ruang kerja terbuka, ruang rapat, pantry, musholla, lounge, ruang server); 10 peran. Contoh: artifact FiurtJs3PBQHixVQZXdKLk (voxel, efek pixel, pixel 2D top-down ditolak)
+- [x] Q4 **C** hibrida: narasi Replay/Live dari template (aturan + event, gratis, offline, akurat); tanya-jawab bebas lewat LLM (Claude) dengan tool hanya-baca (endpoint analitik terkurasi, tanpa SQL bebas), hanya saat pengguna bertanya
+- [x] Q5 **B** Replay (data historis vantor_demo, pilih tanggal, ×60–×3600, play/pause/maju) + Live (SSE dari outbox event yang sudah ada; karakter bereaksi saat kejadian)
+- [x] Q6 **A** di dalam apps/web: route `/office` + kartu ruang kerja baru "Kantor 3D" (izin baru mis. `office.view` untuk Direktur/Manajer/Admin), login & kontrak bersama, "Buka modul" ke halaman ERP; pustaka 3D dimuat hanya di `/office`; demo publik → parking lot
+- [x] Q7 **B** dua rilis: **M9a v0.10.0** (kantor 3D, 10 peran, HUD, narator template, Replay + Live, klik ke modul; ± 3–4 mgg) lalu **M9b v0.10.1** (tanya-jawab AI Claude + tool hanya-baca, API key, batas biaya, log percakapan; ± 2 mgg)
+- [x] Desain M9a bagian 1 disetujui: `/office` di apps/web (R3F + drei, dimuat hanya di halaman itu, izin `office.view`), tata letak kantor sebagai data (zona ↔ GD-CKR, toko pilihan, trip DC, rak A/B/C ↔ kelompok produk), 10 peran di contracts, HUD React bergaya pixel; Replay dari mart dbt `mart_office_timeline` lewat `GET /office/replay`, Live lewat SSE `GET /events/stream` dari outbox (filter perusahaan & cabang), satu tipe `OfficeEvent`; narator template `narrate(event)` berprioritas; tes unit/int/E2E
+- [x] Desain M9a bagian 2 disetujui: karakter & perabot dari bentuk dasar lewat kode, mesin keadaan per peran digerakkan event (trip, GR, stok kritis, PO, struk, sesi/setoran) + rutinitas terjadwal (rapat, Dzuhur, backup); kamera isometrik + ikuti peran; bar kontrol Live/Replay (tanggal + hari penting, toko, ×60–×3600, geser jam, lompat kejadian; Live sambung ulang otomatis); HP 4:3 + panel bawah, default Halus; instancing, ±30 karakter, mode ringkas tanpa WebGL, kurangi gerakan, keyboard/screen reader; parking lot: panel kerja 3D, demo publik, audio, editor tata letak
+- [x] Desain M9a bagian 3 disetujui → spec `.10x/specs/2026-11-15-m9a-office-3d-design.md`, ADR-033 (Kantor 3D) & ADR-034 (aliran event Live SSE), rencana 8 tugas (`decisions/engineering-manager/m9a-office-3d.md`); branch `feat/m9a-office` dari `main` sesudah M8 v0.9.0 dirilis
+- [ ] Tinjauan spec oleh pemilik → implementasi (menunggu rilis M8)
+
+### Insiden run penuh M8 (2026-11-15)
+- Run dihentikan di 2026-04-19. Sejak lanjut-ulang 26 Feb (API demo mati karena preview tertutup), toko **TK-CBT & TK-BKS** punya sesi kasir menggantung: tiap hari "Sesi belum diterima server" + tutup hari REJECTED → ±52 hari tanpa penjualan 2 toko (±700 kejadian gagal/hari).
+- Tutup buku akhir bulan gagal sejak Des 2025: checklist "Persediaan buku besar = nilai buku stok" tidak cocok → perlu investigasi (bug posting/valuasi atau simulator).
+- Keputusan pemilik: **perbaiki & ulang dari awal**. Penyebab: sesi menggantung setelah API mati (simulator kini menutupnya saat lanjut) + pembulatan nilai stok per baris (kini sekali per dokumen; toleransi Rp 0,005/dokumen). `vantor_demo` dibuat ulang; run penuh ke-2 berjalan sejak 2026-11-15 malam (±45 dtk/hari). Log run pertama: `out/sim-full-run1.log`.
+- 2026-11-16: bug zona waktu koneksi DB ditemukan (instan tersimpan −7 jam karena server berzona Asia/Bangkok) → diperbaiki di kode (`PG_UTC`). Pemilik memilih **demo lanjut**: API demo tidak di-restart sehingga seluruh data run ke-2 konsisten tergeser −7 jam (jam per jam di Analitik toko & tanggal WIB sebelum 07:00 bergeser); dicatat untuk review QA.
+- 2026-11-16: **keputusan pemilik — cakupan data demo dipangkas (C: berhenti sekarang)**; 12 bulan terlalu lama di laptop ini. Data `vantor_demo`: 19 Nov 2025 – 23 Jan 2026 (50.109 struk, 2.090 SO, 111 PO, 672 trip, 111.846 pergerakan stok); tutup buku Nov & Des berhasil (perbaikan pembulatan terbukti), Jan terbuka; sesi kasir 23 Jan ditutup lewat pemulihan. dbt 57/57 lulus (`--vars '{app_ts_fix_hours: 7}'`), forecast 2.667 usulan, MAPE A 66% · B 67% · C 59% (riwayat ± 9 minggu). Spec D2/D3 (12 bulan) disesuaikan: simulator tetap bisa diperpanjang kapan saja.
+- [x] Tugas 10 rilis: review `.10x/reviews/2026-11-16-m8-review.md`, `decisions/qa/m8-data-platform.md`, CHANGELOG 0.9.0 (2026-11-16), README, makro dbt `wib`/`app_ts` (+ var koreksi data lama), TD-49; lint/typecheck/unit/integration 145/E2E 17/pytest 27/dbt 49/next build lulus
+- [ ] Persetujuan pemilik: merge `feat/m8-data-platform` → main, tag v0.9.0, push

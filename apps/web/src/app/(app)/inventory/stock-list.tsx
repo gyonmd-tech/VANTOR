@@ -8,6 +8,7 @@ import { DataTable, PageHeader, Pager, Tabs, SearchInput } from '@/components/ki
 import { useStock } from '@/features/inventory/api';
 import { WarehouseSelect } from '@/features/inventory/ui';
 import { formatDate, formatQty, formatRupiah } from '@/lib/format';
+import { ListStrip } from '@/features/analytics/strip';
 
 /** Stock per warehouse (total per product) or per rack & batch (spec C8). */
 export function StockList() {
@@ -31,6 +32,7 @@ export function StockList() {
   return (
     <>
       <PageHeader title="Stok" description="Saldo stok dalam satuan dasar. Stok di rak TRANSIT adalah barang yang sedang dikirim ke gudang tersebut." />
+      <ListStrip page="stock" />
       <Tabs<'product' | 'location'>
         value={groupBy}
         onChange={(v) => {

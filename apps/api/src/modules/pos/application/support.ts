@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { DomainError, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, uuidv7, clock } from '@vantor/domain-kit';
 import type { OverrideKind, PosContextDto, SaleDto, SettingValue } from '@vantor/contracts';
 import type { PrismaService, Tx } from '../../../platform/prisma/prisma.service.js';
 import { canAccessBranch, type Actor } from '../../../platform/auth/actor.js';
@@ -17,7 +17,7 @@ import { SalesFacade } from '../../sales/public/sales.facade.js';
 export type Db = Tx | PrismaService;
 export const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 export const toDate = (s: string) => new Date(`${s}T00:00:00Z`);
-export const jakartaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+export const jakartaToday = () => clock.today();
 export const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 /** Readable random code (no 0/O/1/I). */
 export function randomCode(length: number): string {
@@ -117,7 +117,7 @@ export class PosScope {
     if (!o || o.kind !== kind || o.terminalId !== terminalId || o.cashierId !== actor.userId) throw new DomainError('POS_OVERRIDE_INVALID', 'Persetujuan atasan tidak berlaku untuk aksi ini');
     if (o.usedAt && o.usedFor !== usedFor) throw new DomainError('POS_OVERRIDE_INVALID', 'Persetujuan atasan sudah dipakai — minta PIN lagi');
     if (!o.usedAt && o.expiresAt < new Date()) throw new DomainError('POS_OVERRIDE_EXPIRED', 'Persetujuan atasan kedaluwarsa — minta PIN lagi');
-    if (!o.usedAt) await tx.posOverride.update({ where: { id: o.id }, data: { usedAt: new Date(), usedFor } });
+    if (!o.usedAt) await tx.posOverride.update({ where: { id: o.id }, data: { usedAt: clock.now(), usedFor } });
     return { id: o.id, approverId: o.approverId, value: o.value };
   }
 

@@ -13,3 +13,5 @@ Modular monolith, schema per modul, facade sinkron untuk stok, outbox untuk efek
 - [m7-pos](m7-pos.md) — modul pos + schema pos, ADR-025/026/027
 - [m7b-pos-offline](m7b-pos-offline.md) — ADR-028 paket offline, jatah nomor, sinkron
 - [m7c-pos-devices](m7c-pos-devices.md) — ADR-029 perangkat, layar pelanggan, kontrol
+- [m8-data-platform](m8-data-platform.md) — ADR-030..032 jam simulasi, analitik, ruang kerja
+- [m9a-office-3d](m9a-office-3d.md) — ADR-033 Kantor 3D, ADR-034 aliran event Live (SSE)

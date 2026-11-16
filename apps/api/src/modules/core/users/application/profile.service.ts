@@ -13,6 +13,7 @@ import {
   type ProfileInput,
   type UserCardDto,
   type WorkStatus,
+  type WorkspacePrefDto,
 } from '@vantor/contracts';
 import { PrismaService } from '../../../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../../../platform/audit/audit.service.js';
@@ -135,6 +136,20 @@ export class ProfileService {
       const docNo = typeof after.docNo === 'string' ? after.docNo : null;
       return { id: r.id, at: r.at.toISOString(), action: r.action, entity: r.entity, label: r.action === 'AUTH_LOGIN' ? 'Masuk ke Vantor' : `${ACTION_LABELS[r.action] ?? r.action} ${(ENTITY_LABELS[r.entity] ?? r.entity).toLowerCase()}`, docNo };
     });
+  }
+
+  /** ADR-032: the workspace preference (server side, so it follows the person to other devices). */
+  async workspace(actor: Actor): Promise<WorkspacePrefDto> {
+    const p = await this.prisma.userProfile.findUnique({ where: { userId: actor.userId }, select: { lastWorkspace: true, openLastOnLogin: true } });
+    return { lastWorkspace: (p?.lastWorkspace as WorkspacePrefDto['lastWorkspace']) ?? null, openLastOnLogin: p?.openLastOnLogin ?? true };
+  }
+
+  async setWorkspace(actor: Actor, dto: { lastWorkspace?: string | null; openLastOnLogin?: boolean }): Promise<WorkspacePrefDto> {
+    const data: Record<string, unknown> = {};
+    if (dto.lastWorkspace !== undefined) data.lastWorkspace = dto.lastWorkspace;
+    if (dto.openLastOnLogin !== undefined) data.openLastOnLogin = dto.openLastOnLogin;
+    if (Object.keys(data).length) await this.upsert(actor.userId, data);
+    return this.workspace(actor);
   }
 
   private upsert(userId: string, data: Record<string, unknown>) {

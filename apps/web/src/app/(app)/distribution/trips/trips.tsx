@@ -15,6 +15,7 @@ import { CashSummary, DistStatus, day, statusOptions, stopKindLabel } from '@/fe
 import { CollectForm, ExpenseForm, StopConfirmForm } from '@/features/distribution/stop-forms';
 import { api, ApiError } from '@/lib/api';
 import { formatDateTime, formatQty, formatRupiah } from '@/lib/format';
+import { ListStrip } from '@/features/analytics/strip';
 
 const INVALIDATE = [distKeys.all, ['sales'], ['inventory'], ['accounting'], ['approvals']];
 const errText = (e: unknown) => (e instanceof ApiError ? (Object.values(e.fieldErrors)[0] ?? e.message) : 'Gagal');
@@ -41,6 +42,7 @@ export function Trips() {
         description="Satu trip = satu armada + sopir membawa surat jalan siap muat, transfer ke toko, dan muatan balik (jemput retur / pembelian). Berangkat = stok keluar dari STAGING."
         actions={canManage ? <Button onClick={() => setForm('new')}>+ Buat trip</Button> : undefined}
       />
+      <ListStrip page="trips" />
       {canManage ? <Conflicts /> : null}
       <div className="flex flex-wrap gap-2">
         <Dropdown label="Status" variant="filter" prefix="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={statusOptions('trip')} />

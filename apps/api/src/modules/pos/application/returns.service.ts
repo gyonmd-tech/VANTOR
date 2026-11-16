@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { NoReceiptQuoteDto, PosReturnDto, RefundMethod, ReturnCondition } from '@vantor/contracts';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
@@ -162,7 +162,7 @@ export class PosReturnsService {
         voucherId,
         overrideId,
         reason: dto.reason,
-        occurredAt: off?.at ?? new Date(),
+        occurredAt: off?.at ?? clock.now(),
         offline: !!off,
         packId: off?.packId ?? null,
         lines: { create: lines.map((x) => ({ id: uuidv7(), lineNo: x.lineNo, saleLineId: x.l.id, productId: x.l.productId, uomCode: x.l.uomCode, factor: x.l.factor, qty: x.qty, netPrice: x.l.netPrice, amount: x.amount, condition: x.condition, unitCostBase: x.l.unitCostBase })) },
@@ -234,7 +234,7 @@ export class PosReturnsService {
   async noReceiptPrice(db: Db, actor: Actor, t: TerminalRow, productId: string, uomCode: string): Promise<{ unitPrice: string; source: 'MIN_30D' | 'RETAIL' }> {
     const rows = await db.$queryRaw<{ p: string | null }[]>`
       SELECT MIN(l.net_price)::text AS p FROM pos.sale_lines l JOIN pos.sales s ON s.id = l.sale_id
-      WHERE s.company_id = ${actor.companyId}::uuid AND s.branch_id = ${t.branchId}::uuid AND s.sale_date >= (CURRENT_DATE - 30)
+      WHERE s.company_id = ${actor.companyId}::uuid AND s.branch_id = ${t.branchId}::uuid AND s.sale_date >= (${clock.today()}::date - 30)
         AND l.product_id = ${productId}::uuid AND l.uom_code = ${uomCode} AND NOT l.is_bonus AND l.net_price > 0`;
     if (rows[0]?.p) return { unitPrice: Money.of(rows[0].p).toString(), source: 'MIN_30D' };
     const retail = await this.scope.pricing.priceListId(db, actor.companyId, 'RETAIL');

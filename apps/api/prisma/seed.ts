@@ -21,7 +21,8 @@ try {
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is not set');
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.replace(/\?.*$/, '') }) });
+// Sessions in UTC: see PG_UTC in src/platform/prisma/prisma.service.ts.
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.replace(/\?.*$/, ''), options: '-c timezone=UTC' }) });
 
 const BRANCHES = [
   { code: 'HO', name: 'Kantor Pusat Bekasi', kind: 'OFFICE' },
@@ -55,6 +56,20 @@ const FLEET = ['core.vehicle.manage', 'core.employee.manage'];
 const POS_CASHIER = ['pos.sale.create', 'pos.session.manage'];
 const POS_HEAD = [...POS_CASHIER, 'pos.override.approve', 'pos.terminal.manage', 'pos.cash.manage', 'pos.report.view'];
 const INV_MANAGE = [STOCK, COST, 'inventory.transfer.request', 'inventory.transfer.manage', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'inventory.reorder.manage'];
+// M8 (ADR-031): Analitik pages per role, and who decides forecast-based min/max proposals.
+const AN = { sales: 'analytics.sales.view', stock: 'analytics.stock.view', finance: 'analytics.finance.view', store: 'analytics.store.view', delivery: 'analytics.delivery.view' };
+const M8_GRANTS: Record<string, string[]> = {
+  DIRECTOR: [...Object.values(AN), 'inventory.reorder.approve'],
+  OPS_MANAGER: [AN.sales, AN.stock, AN.store, AN.delivery, 'inventory.reorder.approve'],
+  SALES_MANAGER: [AN.sales, AN.finance],
+  FINANCE_MANAGER: [AN.finance, AN.sales],
+  ACCOUNTANT: [AN.finance],
+  PURCHASING_STAFF: [AN.stock],
+  WAREHOUSE_HEAD: [AN.stock],
+  STORE_HEAD: [AN.store],
+  DISPATCHER: [AN.delivery],
+};
+
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
   { code: 'ADMIN', name: 'Admin IT', permissions: 'ALL', isSystem: true },
   {
@@ -81,6 +96,8 @@ const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSyst
     permissions: [...VIEW, DECIDE, STOCK, 'inventory.transfer.request', 'inventory.transfer.receive', 'inventory.count.manage', 'inventory.adjustment.create', 'core.partner.view', ...POS_HEAD],
   },
   { code: 'CASHIER', name: 'Kasir', permissions: [...VIEW, STOCK, 'core.partner.view', ...POS_CASHIER] },
+  // ADR-030: given to demo accounts only while the simulator runs against a dev/demo database.
+  { code: 'SIMULATOR', name: 'Simulator (dev/demo)', permissions: ['core.sim.clock'] },
   {
     code: 'DISPATCHER',
     name: 'Dispatcher',
@@ -172,7 +189,7 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
   }
 
   for (const p of ALL_PERMISSIONS) {
-    await db.permission.upsert({ where: { key: p.key }, create: p, update: { description: p.description } });
+    await db.permission.upsert({ where: { key: p.key }, create: { key: p.key, description: p.description }, update: { description: p.description } });
   }
 
   const roleIds: Record<string, string> = {};
@@ -183,7 +200,8 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       update: { isSystem: r.isSystem ?? false },
     });
     roleIds[r.code] = role.id;
-    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.map((p) => p.key) : r.permissions;
+    // ADR-030: 'ALL' (ADMIN) excludes permissions marked admin: false (the simulator clock).
+    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : [...r.permissions, ...(M8_GRANTS[r.code] ?? [])];
     await db.rolePermission.createMany({
       data: keys.map((k) => ({ roleId: role.id, permissionKey: k })),
       skipDuplicates: true,

@@ -3,6 +3,8 @@
 import { P } from '@vantor/contracts';
 import { useHydrated, useMe } from '@/features/auth/use-me';
 import { useApprovalCount } from '@/features/admin/api';
+import { useActiveWorkspace } from '@/features/workspace/workspace';
+import type { WorkspaceId } from '@vantor/contracts';
 
 /** One page in the menu. `exact`: active only on that path (module landing pages). */
 export type NavLeaf = { href: string; label: string; perm?: string; exact?: boolean; caption?: string };
@@ -74,6 +76,30 @@ export const ACCOUNTING_PAGES: NavLeaf[] = [
   { href: '/accounting/coa', label: 'Daftar akun', perm: P.accReport.view, caption: 'Buku besar' },
 ];
 
+/** Analitik (M8, ADR-031): one page per topic, each with its own permission. */
+export const ANALYTICS_PAGES: NavLeaf[] = [
+  { href: '/analytics/sales', label: 'Penjualan', perm: P.analytics.sales },
+  { href: '/analytics/stock', label: 'Stok', perm: P.analytics.stock },
+  { href: '/analytics/finance', label: 'Piutang & kas', perm: P.analytics.finance },
+  { href: '/analytics/store', label: 'Toko & kasir', perm: P.analytics.store },
+  { href: '/analytics/delivery', label: 'Pengiriman', perm: P.analytics.delivery },
+];
+
+/** Which workspace each sidebar module belongs to (ADR-032). */
+const NODE_WORKSPACE: Record<string, WorkspaceId> = {
+  products: 'gudang',
+  inventory: 'gudang',
+  purchasing: 'purchasing',
+  accounting: 'keuangan',
+  sales: 'penjualan',
+  distribution: 'distribusi',
+  driver: 'distribusi',
+  pos: 'kasir',
+  store: 'toko',
+  analytics: 'analitik',
+  admin: 'admin',
+};
+
 /** Administrasi pages (spec M1a/M1b), with the caption of their sub-group. */
 export const ADMIN_PAGES: NavLeaf[] = [
   { href: '/admin', label: 'Ringkasan', perm: P.system.view, exact: true, caption: 'Umum' },
@@ -98,6 +124,7 @@ export const isNodeActive = (pathname: string | null, n: NavNode) =>
 
 /** The menu the current user may see (permissions decide; the API checks again). */
 export function useNavTree(): { sections: NavSection[]; pending: number } {
+  const { active, all } = useActiveWorkspace();
   const { data: me } = useMe();
   const hydrated = useHydrated();
   const count = useApprovalCount();
@@ -111,6 +138,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
   const sales = perms.has(P.salesOrder.view) ? SALES_PAGES.filter(can) : [];
   const distribution = DISTRIBUTION_PAGES.filter(can);
   const store = STORE_PAGES.filter(can);
+  const analytics = ANALYTICS_PAGES.filter(can);
 
   const sections: NavSection[] = [
     {
@@ -131,6 +159,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
         ...(perms.has(P.trip.drive) ? [{ key: 'driver', label: 'Halaman sopir', icon: 'truck' as const, href: '/driver' }] : []),
         ...(perms.has(P.posSale.create) ? [{ key: 'pos', label: 'Kasir', icon: 'pos' as const, href: '/pos' }] : []),
         ...(store.length ? [{ key: 'store', label: 'Toko', icon: 'store' as const, children: store }] : []),
+        ...(analytics.length ? [{ key: 'analytics', label: 'Analitik', icon: 'dashboard' as const, children: analytics }] : []),
       ],
     },
     {
@@ -141,5 +170,9 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
       ],
     },
   ];
-  return { sections, pending };
+  // With several workspaces, the menu shows only the active one's modules (shared pages stay).
+  if (all.length > 1 && active) {
+    for (const s of sections) s.items = s.items.filter((n) => !NODE_WORKSPACE[n.key] || NODE_WORKSPACE[n.key] === active.id);
+  }
+  return { sections: sections.filter((s) => s.items.length), pending };
 }

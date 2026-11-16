@@ -1,5 +1,5 @@
 /** A permission declared in code by a module's `public/permissions.ts`. */
-export type PermissionDef = { key: string; description: string };
+export type PermissionDef = { key: string; description: string; /** false = not granted to ADMIN automatically */ admin?: boolean };
 
 const KEY = /^[a-z]+\.[a-z_]+\.[a-z_]+$/;
 

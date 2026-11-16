@@ -11,7 +11,7 @@ async function login(page: Page, username: string, password: string) {
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Masuk' }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|admin)(\/|\?|$)/);
 }
 
 /** A phone-sized browser context (375 × 812), like an approver opening a link on their phone. */
@@ -23,9 +23,14 @@ async function phone(browser: Browser) {
 async function decideOnPhone(browser: Browser, username: string, title: string, expectAfter: RegExp) {
   const { ctx, page } = await phone(browser);
   await login(page, username, demoPassword);
-  // Phone: the menu is a drawer behind the menu button (design system v1 revisi 1).
-  await page.getByRole('button', { name: 'Buka menu' }).click();
-  await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: /Approval/ }).click();
+  // ADR-032: several workspaces → the picker, which links to the approval queue; otherwise the
+  // phone menu (a drawer behind the menu button).
+  if (/\/start$/.test(page.url())) {
+    await page.getByRole('link', { name: /menunggu persetujuan Anda/ }).click();
+  } else {
+    await page.getByRole('button', { name: 'Buka menu' }).click();
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: /Approval/ }).click();
+  }
   await expect(page).toHaveURL(/\/approvals/);
   const card = page.getByRole('listitem').filter({ hasText: title });
   await expect(card).toBeVisible();
@@ -42,7 +47,9 @@ test('uji aturan: PO Rp 60 jt disetujui 2 level dari HP', async ({ page, browser
   const title = `E2E PO besar ${Date.now().toString(36)}`;
 
   await login(page, admin.username, admin.password);
-  // Administrasi is a sidebar group: expand it, then open the page.
+  // The sidebar shows the active workspace only (ADR-032) and the admin may have left another one
+  // open last time: open the Administrasi workspace, then its sidebar group.
+  await page.goto('/admin');
   await page.getByRole('button', { name: 'Administrasi' }).click();
   await page.getByRole('group', { name: 'Administrasi' }).getByRole('link', { name: 'Aturan approval' }).click();
   await page.getByRole('button', { name: 'Uji aturan' }).click();

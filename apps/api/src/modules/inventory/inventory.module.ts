@@ -11,12 +11,14 @@ import { SummaryService } from './application/summary.service.js';
 import { StocksImporter } from './application/stocks.importer.js';
 import { ReorderImporter } from './application/reorder.importer.js';
 import { InventoryFacade } from './public/inventory.facade.js';
+import { ProposalsService } from './application/proposals.service.js';
 
 /** Inventory module (M2, PostgreSQL schema `inventory`). Other modules use only InventoryFacade. */
 @Global()
 @Module({
   controllers: [InventoryController],
   providers: [
+    ProposalsService,
     StockEngine,
     InventoryScope,
     AdjustmentsService,

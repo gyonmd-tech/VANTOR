@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, uuidv7, clock } from '@vantor/domain-kit';
 import { Prisma } from '../../../generated/prisma/client.js';
 import {
   RECEIPT_PHOTO_MAX_BYTES,
@@ -113,10 +113,10 @@ export class SessionsService {
       if (!day) throw new DomainError('POS_DAY_STATE_CONFLICT', 'Tidak ada hari yang terbuka di terminal ini');
       if (await tx.posDrawerSession.count({ where: { dayId: day.id, status: 'OPEN' } })) throw new DomainError('POS_DAY_STATE_CONFLICT', 'Masih ada sesi kasir yang berjalan — tutup semua sesi dulu');
       const z = await this.zReport(tx, actor, day.id);
-      await tx.posTerminalDay.update({ where: { id: day.id }, data: { status: 'CLOSED', closedBy: actor.userId, closedAt: off?.at ?? new Date(), zReport: z as unknown as Prisma.InputJsonValue } });
+      await tx.posTerminalDay.update({ where: { id: day.id }, data: { status: 'CLOSED', closedBy: actor.userId, closedAt: off?.at ?? clock.now(), zReport: z as unknown as Prisma.InputJsonValue } });
       await this.outbox.add(tx, makeEvent(actor, { type: PosEvents.TerminalDayClosed, branchId: t.branchId, aggregate: { type: 'TerminalDay', id: day.id, documentNo: `${t.code}/${dateOnly(day.businessDate)}` }, summary: { sales: z.totals.sales, total: z.totals.salesTotal }, payload: { terminalId: t.id, dayId: day.id, date: dateOnly(day.businessDate), branchId: t.branchId } }));
       await this.audit.record(tx, actor, { action: 'CLOSE_DAY', entity: 'pos.terminal_day', entityId: day.id, after: { terminal: t.code, sales: z.totals.salesTotal } });
-      return { ...z, closedAt: (off?.at ?? new Date()).toISOString(), closedBy: (await this.scope.names(tx, actor.companyId, [actor.userId])).get(actor.userId) ?? null };
+      return { ...z, closedAt: (off?.at ?? clock.now()).toISOString(), closedBy: (await this.scope.names(tx, actor.companyId, [actor.userId])).get(actor.userId) ?? null };
   }
 
   async zReport(db: Db, actor: Actor, dayId: string): Promise<ZReportDto> {
@@ -237,7 +237,7 @@ export class SessionsService {
     const j = lines.length ? await this.scope.accounting.postDocument(tx, actor.companyId, { date, sourceType: 'POS_SESSION', sourceId: s.id, sourceNo: s.docNo, description: `Ringkasan sesi ${s.docNo} — ${t.code}`, lines }, actor.userId) : null;
     await tx.posDrawerSession.update({
       where: { id: s.id },
-      data: { status: 'CLOSED', closedAt: at ?? new Date(), closingCount: dto.count, countedCash: counted, expectedCash: expected, variance: v.variance, varianceNote: dto.note, needsVerify: v.needsVerify || forced, summary: f.totals as unknown as Prisma.InputJsonValue, journalId: j?.id ?? null, version: { increment: 1 } },
+      data: { status: 'CLOSED', closedAt: at ?? clock.now(), closingCount: dto.count, countedCash: counted, expectedCash: expected, variance: v.variance, varianceNote: dto.note, needsVerify: v.needsVerify || forced, summary: f.totals as unknown as Prisma.InputJsonValue, journalId: j?.id ?? null, version: { increment: 1 } },
     });
     await this.outbox.add(tx, makeEvent(actor, { type: PosEvents.SessionClosed, branchId: t.branchId, aggregate: { type: 'DrawerSession', id: s.id, documentNo: s.docNo }, summary: { sales: f.totals.sales, total: f.totals.salesTotal, variance: v.variance }, payload: { sessionId: s.id, terminalId: t.id, branchId: t.branchId, date } }));
     await this.audit.record(tx, actor, { action: forced ? 'FORCE_CLOSE_SESSION' : 'CLOSE_SESSION', entity: 'pos.session', entityId: s.id, after: { docNo: s.docNo, expected, counted, variance: v.variance, note: dto.note } });
@@ -249,7 +249,7 @@ export class SessionsService {
     return this.prisma.tx(async (tx) => {
       const s = await this.own(tx, actor, id);
       if (s.status !== 'CLOSED') throw new DomainError('POS_SESSION_STATE_CONFLICT', 'Hanya sesi yang sudah ditutup yang bisa diverifikasi');
-      await tx.posDrawerSession.update({ where: { id }, data: { status: 'VERIFIED', verifiedBy: actor.userId, verifiedAt: new Date(), varianceNote: note ? `${s.varianceNote ?? ''}${s.varianceNote ? ' · ' : ''}Verifikasi: ${note}`.slice(0, 300) : s.varianceNote, version: { increment: 1 } } });
+      await tx.posDrawerSession.update({ where: { id }, data: { status: 'VERIFIED', verifiedBy: actor.userId, verifiedAt: clock.now(), varianceNote: note ? `${s.varianceNote ?? ''}${s.varianceNote ? ' · ' : ''}Verifikasi: ${note}`.slice(0, 300) : s.varianceNote, version: { increment: 1 } } });
       await this.audit.record(tx, actor, { action: 'VERIFY_SESSION', entity: 'pos.session', entityId: id, after: { docNo: s.docNo, variance: s.variance?.toFixed(2), note } });
       return this.dto(tx, actor, await tx.posDrawerSession.findUniqueOrThrow({ where: { id } }));
     });

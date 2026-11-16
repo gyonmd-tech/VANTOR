@@ -1,2 +1,5 @@
 .venv/
 out/
+dbt/target/
+dbt/logs/
+dbt/.user.yml

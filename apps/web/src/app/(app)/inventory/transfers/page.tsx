@@ -14,6 +14,7 @@ import { ProductPicker, type PickedProduct } from '@/features/inventory/product-
 import { StatusBadge, WarehouseSelect } from '@/features/inventory/ui';
 import { api, ApiError } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { ListStrip } from '@/features/analytics/strip';
 
 /** Stock transfers between warehouses (spec C5). */
 export default function TransfersPage() {
@@ -41,6 +42,7 @@ export default function TransfersPage() {
           </>
         }
       />
+      <ListStrip page="transfers" />
       <div className="flex flex-wrap gap-2">
         <Dropdown
           label="Status"

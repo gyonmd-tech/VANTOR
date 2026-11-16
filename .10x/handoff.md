@@ -1,3 +1,21 @@
+# Handoff → pemilik (M8 siap rilis v0.9.0) / SDE berikutnya (M9a Kantor 3D)
+
+Status: M8 selesai di `feat/m8-data-platform` — review `.10x/reviews/2026-11-16-m8-review.md`, keputusan `decisions/{architect,engineering-manager,sde,dba,security,qa}/m8-data-platform.md`, CHANGELOG 0.9.0. Menunggu persetujuan merge + tag v0.9.0 + push.
+
+Data demo: `vantor_demo` 19 Nov 2025 – 23 Jan 2026 (keputusan pemilik: dipangkas dari 12 bulan). Jalankan `api-demo` (4100) + `web-demo` (3200). dbt: `uv run analytics-dbt --db vantor_demo --vars "{app_ts_fix_hours: 7}"` (run ini ditulis sebelum perbaikan zona waktu). Perpanjang data: `cd services/data && uv run sim --api http://localhost:4100 --profile full`.
+
+M9a (v0.10.0, ADR-033/034): branch `feat/m9a-office` (dari M8) sudah berisi tugas 1–3 (contracts, SSE Live, Replay + mart `mart_office_timeline`); rebase ke `main` sesudah merge M8, lalu tugas 4 (halaman `/office` R3F). Sisa M8: TD-45..49.
+
+---
+
+# Handoff → pemilik (tinjau spec M8) / SDE (M8 Data Platform, Analitik & Ruang kerja)
+
+Spec: `.10x/specs/2026-11-14-m8-data-platform-design.md` · ADR-030 (jam simulasi & simulator), ADR-031 (dbt, modul analitik, forecast → usulan min/max), ADR-032 (ruang kerja) · rencana 10 tugas `decisions/engineering-manager/m8-data-platform.md` · branch `feat/m8-data-platform`. Visual: canvas *Vantor Design System* artboard 15–23.
+
+Titik sambung: `jakartaToday()` ada di `core/pricing/domain/price.ts` dan `inventory/domain/stock.ts` (dua salinan) → satu `Clock`; tutup periode ADR-018; sinkron offline `/pos/sync` (ADR-028) untuk struk lampau; min/max M2 (`/inventory/reorder`, `reorder.importer.ts`); seed Python `services/data/vantor_data/*` (pola `Client`, `Register`, `history.py`).
+
+---
+
 # Handoff → pemilik (M7c siap rilis v0.8.2) / SDE berikutnya (M8 Data Platform)
 
 Status: M7c selesai di `feat/m7c-pos-devices` — review `.10x/reviews/2026-11-14-m7c-review.md`, keputusan `decisions/{sde,dba,security}/m7c-pos-devices.md`, CHANGELOG 0.8.2. Menunggu persetujuan merge + tag v0.8.2 + push.

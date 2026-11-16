@@ -9,6 +9,7 @@ import { DataTable, Modal, PageHeader, Pager } from '@/components/kit';
 import { useInvoice, useInvoices } from '@/features/sales/api';
 import { CustomerSelect, SalesStatus, day } from '@/features/sales/ui';
 import { formatQty, formatRupiah } from '@/lib/format';
+import { ListStrip } from '@/features/analytics/strip';
 
 /** Sales invoices — made automatically from accepted delivery quantities (SAL-R05). */
 export function Invoices() {
@@ -25,6 +26,7 @@ export function Invoices() {
   return (
     <>
       <PageHeader title="Faktur penjualan" description="Dibuat otomatis saat surat jalan dikonfirmasi, dari qty yang diterima pelanggan. Jatuh tempo = tanggal faktur + termin pelanggan." />
+      <ListStrip page="invoices" />
       <CustomerSelect variant="filter" allowAll value={customerId} onChange={(v) => { setCustomerId(v); setPage(1); }} />
       {error ? <Alert>{error.message}</Alert> : null}
       <DataTable<SalesInvoiceSummaryDto>

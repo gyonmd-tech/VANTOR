@@ -768,6 +768,35 @@ model ReorderRule {
   @@schema("inventory")
 }
 
+/// M8 (ADR-031, spec D8): min/max proposed by the forecast; a person approves or rejects.
+model ReorderProposal {
+  id            String    @id @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  runId         String    @map("run_id") @db.VarChar(48)
+  productId     String    @map("product_id") @db.Uuid
+  warehouseId   String    @map("warehouse_id") @db.Uuid
+  currentMin    Decimal?  @map("current_min") @db.Decimal(18, 4)
+  currentMax    Decimal?  @map("current_max") @db.Decimal(18, 4)
+  proposedMin   Decimal   @map("proposed_min") @db.Decimal(18, 4)
+  proposedMax   Decimal   @map("proposed_max") @db.Decimal(18, 4)
+  dailyForecast Decimal   @map("daily_forecast") @db.Decimal(18, 4)
+  leadTimeDays  Int       @map("lead_time_days")
+  abc           String?   @db.VarChar(1)
+  xyz           String?   @db.VarChar(1)
+  reason        String    @db.VarChar(200)
+  status        String    @default("PENDING") @db.VarChar(12) // PENDING | APPROVED | REJECTED | EXPIRED | SUPERSEDED
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdBy     String    @map("created_by") @db.Uuid
+  decidedBy     String?   @map("decided_by") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(6)
+
+  @@index([companyId, status])
+  @@index([productId, warehouseId, status])
+  @@map("reorder_proposals")
+  @@schema("inventory")
+}
+
 // ═══ M3: purchasing schema (ADR-015, ADR-016) ═══════════════════════════════
 // References to core / inventory (supplier, product, warehouse, location, batch) are plain UUIDs:
 // the purchasing module reaches other modules only through their facades (ADR-001).
@@ -1630,6 +1659,9 @@ model UserProfile {
   pinFailed      Int       @default(0) @map("pin_failed")
   pinLockedUntil DateTime? @map("pin_locked_until") @db.Timestamptz(6)
   pinSetAt       DateTime? @map("pin_set_at") @db.Timestamptz(6)
+  /// M8 (ADR-032): the workspace opened last and whether to go straight there after signing in.
+  lastWorkspace   String?  @map("last_workspace") @db.VarChar(24)
+  openLastOnLogin Boolean  @default(true) @map("open_last_on_login")
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

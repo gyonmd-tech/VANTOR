@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import {
   ADJUSTMENT_REASONS,
   P,
@@ -93,7 +93,7 @@ export class AdjustmentsService {
     const gross = Money.sum(values.map((v) => (Money.of(v).raw.isNegative() ? Money.of(v).times(-1) : Money.of(v))));
 
     const id = uuidv7();
-    const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'ADJ', branchId: wh.branchId, date: new Date() });
+    const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'ADJ', branchId: wh.branchId, date: clock.now() });
     await tx.stockAdjustment.create({
       data: {
         id,
@@ -169,9 +169,9 @@ export class AdjustmentsService {
     for (const [i, l] of lines.entries()) {
       await tx.stockAdjustmentLine.update({ where: { id: l.id }, data: { unitCost: result.lines[i]!.unitCost } });
     }
-    await tx.stockAdjustment.update({ where: { id }, data: { status: 'POSTED', postedAt: new Date(), totalValue: result.value } });
+    await tx.stockAdjustment.update({ where: { id }, data: { status: 'POSTED', postedAt: clock.now(), totalValue: result.value } });
     if (adj.sourceType === 'COUNT' && adj.sourceId) {
-      await tx.stockCount.update({ where: { id: adj.sourceId }, data: { status: 'POSTED', postedAt: new Date() } });
+      await tx.stockCount.update({ where: { id: adj.sourceId }, data: { status: 'POSTED', postedAt: clock.now() } });
       await tx.locationLock.deleteMany({ where: { countId: adj.sourceId } });
     }
     await this.audit.record(tx, actor, { action: 'POST', entity: 'inventory.stock_adjustment', entityId: id, after: { docNo: adj.docNo, value: result.value } });

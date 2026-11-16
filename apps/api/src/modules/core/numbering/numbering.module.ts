@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Global, Injectable, Module, Param, Put } from '@nestjs/common';
 import { z } from 'zod';
-import { DomainError } from '@vantor/domain-kit';
+import { DomainError, clock } from '@vantor/domain-kit';
 import {
   P,
   updateDocumentFormatSchema,
@@ -30,7 +30,7 @@ class NumberingAdminService {
       this.prisma.documentFormat.findMany({ where: { companyId: actor.companyId }, orderBy: { docType: 'asc' } }),
       this.prisma.branch.findFirst({ where: { companyId: actor.companyId, isActive: true }, orderBy: { code: 'asc' } }),
     ]);
-    const now = new Date();
+    const now = clock.now();
     // Preview = what the next number would be for the first branch, without consuming it.
     const seqs = await this.prisma.documentSequence.findMany({
       where: { companyId: actor.companyId, branchId: branch?.id ?? NO_BRANCH },

@@ -1,4 +1,4 @@
-import { uuidv7 } from '@vantor/domain-kit';
+import { uuidv7, clock } from '@vantor/domain-kit';
 import type { Actor } from '../auth/actor.js';
 
 /**
@@ -28,7 +28,7 @@ export function makeEvent<T>(
   return {
     id: uuidv7(),
     type: e.type,
-    occurredAt: (e.occurredAt ?? new Date()).toISOString(),
+    occurredAt: (e.occurredAt ?? clock.now()).toISOString(),
     companyId: actor.companyId,
     branchId: e.branchId ?? null,
     actor: { userId: actor.userId, roles: actor.roles },

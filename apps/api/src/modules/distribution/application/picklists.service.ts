@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { DistListQuery, Paginated, PickAlternativeDto, PickLineStatus, PickListDto, PickListSummaryDto, PickStatus, PickableDeliveryDto } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -129,9 +129,9 @@ export class PickListsService {
         const staging = await this.scope.inventory.stagingLocation(tx, actor.companyId, pl.warehouseId);
         const data = await apply(tx, pl, line, staging);
         const done = data.status !== 'PENDING';
-        await tx.pickListLine.update({ where: { id: line.id }, data: { ...data, ...(done ? { pickedBy: actor.userId, pickedAt: new Date() } : {}) } });
+        await tx.pickListLine.update({ where: { id: line.id }, data: { ...data, ...(done ? { pickedBy: actor.userId, pickedAt: clock.now() } : {}) } });
         const status = pickListStatus(pl.lines.map((l) => ({ status: (l.id === line.id ? data.status : l.status) as PickLineStatus })));
-        await tx.pickList.update({ where: { id }, data: { status, version: { increment: 1 }, ...(status === 'PICKED' ? { pickedAt: new Date() } : {}) } });
+        await tx.pickList.update({ where: { id }, data: { status, version: { increment: 1 }, ...(status === 'PICKED' ? { pickedAt: clock.now() } : {}) } });
         if (status === 'PICKED') await this.scope.sales.markPicked(tx, [...new Set(pl.lines.map((l) => l.deliveryId))]);
         await this.audit.record(tx, actor, { action, entity: 'distribution.pick_list', entityId: id, after: { docNo: pl.docNo, line: line.lineNo, status: data.status, reason: data.reason ?? null } });
         return this.load(tx, actor, id);

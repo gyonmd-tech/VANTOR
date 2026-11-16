@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, uuidv7, clock } from '@vantor/domain-kit';
 import type { ApAgingRowDto, ApItemDto, ApListQuery, ApSummaryDto, AccountingListQuery, Paginated, PaymentDto, PaymentInput, PaymentSummaryDto } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -16,7 +16,7 @@ import { LedgerService } from './ledger.service.js';
 import { AccountingScope, type Db, dateOnly, refOf, toDate } from './support.js';
 
 type ApRow = Prisma.ApItemGetPayload<object>;
-const today = () => jakartaDate(new Date());
+const today = () => jakartaDate(clock.now());
 
 /** AP sub-ledger views and supplier payments (Q2 B, spec C5–C6). */
 @Injectable()
@@ -198,12 +198,12 @@ export class PaymentsService {
       paymentJournal({ paymentId: p.id, docNo: p.docNo, date: dateOnly(p.paymentDate), supplierId: sup.id, supplierName: sup.name, cashAccountId: cash.accountId, cashBranchId: cash.branchId, allocated: p.allocated.toFixed(2), bankFee: p.bankFee.toFixed(2), discount: p.discount.toFixed(2), reference: p.reference }),
       { createdBy: p.createdBy },
     );
-    await tx.supplierPayment.update({ where: { id }, data: { status: 'POSTED', journalId: j?.id ?? null, decidedAt: new Date() } });
+    await tx.supplierPayment.update({ where: { id }, data: { status: 'POSTED', journalId: j?.id ?? null, decidedAt: clock.now() } });
     await this.audit.record(tx, actor, { action: 'POST', entity: 'accounting.payment', entityId: id, after: { docNo: p.docNo, journal: j?.entryNo } });
   }
 
   async reject(tx: Tx, actor: Actor, id: string): Promise<void> {
-    const n = await tx.supplierPayment.updateMany({ where: { id, status: 'PENDING_APPROVAL' }, data: { status: 'REJECTED', decidedAt: new Date() } });
+    const n = await tx.supplierPayment.updateMany({ where: { id, status: 'PENDING_APPROVAL' }, data: { status: 'REJECTED', decidedAt: clock.now() } });
     if (n.count) await this.audit.record(tx, actor, { action: 'REJECT', entity: 'accounting.payment', entityId: id });
   }
 

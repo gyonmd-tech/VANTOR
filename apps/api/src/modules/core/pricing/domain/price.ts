@@ -1,4 +1,4 @@
-import { DomainError, Quantity } from '@vantor/domain-kit';
+import { DomainError, Quantity, clock } from '@vantor/domain-kit';
 
 /** Pure pricing rules (ADR-012). No I/O, so every rule is unit-tested. */
 
@@ -52,6 +52,6 @@ export function assertEditable(item: { validFrom: string }, today: string): void
 }
 
 /** Today's business date (Asia/Jakarta) as YYYY-MM-DD. */
-export function jakartaToday(now: Date = new Date()): string {
+export function jakartaToday(now: Date = clock.now()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }

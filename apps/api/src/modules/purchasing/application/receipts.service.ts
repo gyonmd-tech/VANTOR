@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { OpenReceiptLineDto, Paginated, PurchasingListQuery, ReceiptDto, ReceiptInputDto, ReceiptSummaryDto } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -105,7 +105,7 @@ export class ReceiptsService {
         }
         if (grLines.length === 0) throw new DomainError('PUR_RECEIPT_EMPTY', 'Isi minimal satu qty yang diterima');
 
-        const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'GR', branchId: wh.branchId, date: new Date() });
+        const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'GR', branchId: wh.branchId, date: clock.now() });
         await tx.goodsReceipt.create({
           data: { id: receiptId, companyId: actor.companyId, docNo, orderId: order.id, supplierId: order.supplierId, warehouseId: wh.id, deliveryNo: dto.deliveryNo, notes: dto.notes, value: value.round().toString(), createdBy: actor.userId },
         });

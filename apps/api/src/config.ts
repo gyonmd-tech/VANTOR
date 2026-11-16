@@ -16,6 +16,8 @@ const schema = z.object({
   SESSION_TTL_HOURS: z.coerce.number().positive().default(12),
   OUTBOX_WORKER: z.enum(['on', 'off']).default('on'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  /** ADR-030: honour the simulator's `x-sim-date` (never in production). */
+  SIMULATION_ENABLED: z.enum(['true', 'false']).default('false'),
 });
 
 /** Typed, validated configuration. Injected as a provider so tests can override it. */
@@ -27,6 +29,7 @@ export class AppConfig {
   readonly sessionTtlMs: number;
   readonly outboxWorker: boolean;
   readonly logLevel: string;
+  readonly simulationEnabled: boolean;
 
   constructor(env: NodeJS.ProcessEnv = process.env) {
     const e = schema.parse(env);
@@ -37,6 +40,7 @@ export class AppConfig {
     this.sessionTtlMs = e.SESSION_TTL_HOURS * 3_600_000;
     this.outboxWorker = e.OUTBOX_WORKER === 'on';
     this.logLevel = e.LOG_LEVEL;
+    this.simulationEnabled = e.SIMULATION_ENABLED === 'true' && e.NODE_ENV !== 'production';
   }
 
   get isProduction(): boolean {

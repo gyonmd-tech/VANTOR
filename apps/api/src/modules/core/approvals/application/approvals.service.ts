@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, uuidv7, clock } from '@vantor/domain-kit';
 import {
   APPROVAL_DOC_TYPES,
   P,
@@ -102,7 +102,7 @@ export class ApprovalsService {
       const row = await tx.approvalRequest.findUniqueOrThrow({ where: { id }, include: requestInclude });
 
       const result = decide(toState(row), actor, dto.decision);
-      const now = new Date();
+      const now = clock.now();
       const decided = row.steps.find((s) => s.level === result.decidedLevel)!;
       await tx.approvalStep.update({
         where: { id: decided.id },
@@ -163,7 +163,7 @@ export class ApprovalsService {
         throw new DomainError('CORE_BRANCH_FORBIDDEN', 'Anda tidak punya akses ke cabang ini.');
       }
       const docId = uuidv7();
-      const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'TEST', branchId: dto.branchId, date: new Date() });
+      const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'TEST', branchId: dto.branchId, date: clock.now() });
       const r = await this.facade.submit(tx, actor, {
         docType: 'TEST',
         docId,

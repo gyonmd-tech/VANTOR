@@ -35,6 +35,20 @@
         "3100"
       ],
       "port": 3100
+    },
+    {
+      "name": "api-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "apps/api/scripts/demo-db.mjs",
+        "run",
+        "pnpm",
+        "--filter",
+        "@vantor/api",
+        "start"
+      ],
+      "port": 4100,
+      "url": "http://localhost:4100"
     }
   ]
 }

@@ -10,6 +10,7 @@ import { useCan } from '@/features/auth/use-me';
 import { useOrders } from '@/features/sales/api';
 import { CustomerSelect, SalesStatus, day, statusOptions } from '@/features/sales/ui';
 import { formatRupiah } from '@/lib/format';
+import { ListStrip } from '@/features/analytics/strip';
 
 /** Sales orders (spec m5 C2). */
 export function Orders() {
@@ -31,6 +32,7 @@ export function Orders() {
           ) : null
         }
       />
+      <ListStrip page="so" />
       <div className="flex flex-wrap gap-2">
         <Dropdown label="Status" variant="filter" prefix="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={statusOptions('order')} />
         <CustomerSelect variant="filter" allowAll value={customerId} onChange={(v) => { setCustomerId(v); setPage(1); }} />

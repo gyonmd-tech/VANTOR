@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type { MovementType } from '@vantor/contracts';
 import { Prisma } from '../../../generated/prisma/client.js';
 import type { Tx } from '../../../platform/prisma/prisma.service.js';
@@ -14,7 +14,6 @@ import {
   assertBalanceAllowed,
   movingAverage,
   resolveBatch,
-  stockValue,
   warehouseKind,
   type FefoCandidate,
   type FefoPick,
@@ -162,7 +161,7 @@ export class StockEngine {
       UPDATE inventory.stock_balances b SET qty_on_hand = v.qty, qty_reserved = v.reserved, updated_at = now()
       FROM unnest(${updates.map((u) => u.id)}::uuid[], ${updates.map((u) => u.qty)}::numeric[], ${updates.map((u) => u.reserved)}::numeric[]) AS v(id, qty, reserved)
       WHERE b.id = v.id`;
-    const now = new Date();
+    const now = clock.now();
     await tx.stockMovement.createMany({
       data: posted.map((l) => ({
         id: uuidv7(),
@@ -185,7 +184,9 @@ export class StockEngine {
       await tx.productCost.update({ where: { productId }, data: { avgCost: avg, updatedAt: now } });
     }
 
-    const value = Money.sum(posted.map((l) => Money.of(stockValue(l.qtyBase, l.unitCost)))).toString();
+    // Rounded once per document, like the stock book (`ledgerValueByWarehouse`/`sourceValue`):
+    // rounding each line first drifts the journals away from the stock book over a year.
+    const value = Money.sum(posted.map((l) => Money.of(l.qtyBase).times(l.unitCost))).round().toString();
     const firstWh = ctx.warehouses.get(posted[0]!.warehouseId)!;
     await this.outbox.add(
       tx,

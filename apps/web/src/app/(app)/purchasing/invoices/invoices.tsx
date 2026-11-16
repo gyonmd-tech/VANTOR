@@ -12,6 +12,7 @@ import { purKeys, useInvoice, useInvoices, useOpenReceiptLines } from '@/feature
 import { PurStatus, SupplierSelect, statusOptions } from '@/features/purchasing/ui';
 import { api, ApiError } from '@/lib/api';
 import { formatDate, formatQty, formatRupiah } from '@/lib/format';
+import { ListStrip } from '@/features/analytics/strip';
 
 const day = (iso: string) => formatDate(`${iso}T00:00:00+07:00`);
 
@@ -32,6 +33,7 @@ export function Invoices() {
         description={`Tagihan dicocokkan per baris dengan PO & penerimaan. Harga beda > ${PRICE_TOLERANCE_PCT}% atau qty melebihi yang diterima → perlu approval Manajer Keuangan. Pembayaran ada di modul Accounting (M4).`}
         actions={canManage ? <Button onClick={() => setCreating(true)}>+ Tagihan</Button> : null}
       />
+      <ListStrip page="supplier-invoices" />
       <div className="flex flex-wrap gap-2">
         <Dropdown label="Status" variant="filter" prefix="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={statusOptions('invoice')} />
       </div>

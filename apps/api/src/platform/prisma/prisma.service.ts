@@ -3,6 +3,14 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Prisma } from '../../generated/prisma/client.js';
 import { AppConfig } from '../../config.js';
 
+/**
+ * The pg adapter sends timestamps as UTC wall-clock text without a zone and reads them back the
+ * same way. On a server whose default zone is not UTC (Asia/Bangkok on a Windows install) every
+ * instant was stored 7 hours early — invisible in the app (the read undoes it) but wrong for any
+ * SQL that turns time into WIB dates/hours (dbt marts, reports). Pin every session to UTC.
+ */
+export const PG_UTC = '-c timezone=UTC';
+
 /** Transaction-scoped client handed to repositories and facades (one DB transaction per use case). */
 export type Tx = Prisma.TransactionClient;
 
@@ -11,7 +19,7 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor(config: AppConfig) {
     // Schemas are explicit in every model (@@schema), so the `?schema=` hint is not needed by pg.
     const connectionString = config.databaseUrl.replace(/\?.*$/, '');
-    super({ adapter: new PrismaPg({ connectionString }) });
+    super({ adapter: new PrismaPg({ connectionString, options: PG_UTC }) });
   }
 
   /**

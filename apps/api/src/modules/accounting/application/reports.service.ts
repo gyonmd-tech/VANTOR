@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money } from '@vantor/domain-kit';
+import { DomainError, Money, clock } from '@vantor/domain-kit';
 import {
   REPORT_GROUPS,
   type AccountType,
@@ -262,7 +262,7 @@ export class AccountingReportsService {
   }
 
   async summary(actor: Actor): Promise<AccountingSummaryDto> {
-    const now = jakartaDate(new Date());
+    const now = jakartaDate(clock.now());
     const monthStart = `${now.slice(0, 8)}01`;
     const cashAccs = await this.prisma.cashAccount.findMany({ where: { companyId: actor.companyId }, select: { accountId: true } });
     const cash = await this.prisma.$queryRaw<{ v: string | null }[]>`

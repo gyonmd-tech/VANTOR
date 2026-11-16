@@ -13,6 +13,7 @@ import { purKeys, useRequest, useRequests } from '@/features/purchasing/api';
 import { PurStatus, statusOptions } from '@/features/purchasing/ui';
 import { api, ApiError } from '@/lib/api';
 import { formatDateTime, formatQty } from '@/lib/format';
+import { ListStrip } from '@/features/analytics/strip';
 
 /** Purchase requests (spec m3 C2): the warehouse asks, purchasing turns them into POs. */
 export default function RequestsPage() {
@@ -32,6 +33,7 @@ export default function RequestsPage() {
         description="Kepala gudang mengajukan barang yang perlu dibeli — bisa diisi otomatis dari daftar “perlu dipesan”. Purchasing menggabungkannya menjadi PO per supplier."
         actions={canCreate ? <Button onClick={() => setCreating(true)}>+ Permintaan</Button> : null}
       />
+      <ListStrip page="pr" />
       <div className="flex flex-wrap gap-2">
         <Dropdown label="Status" variant="filter" prefix="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={statusOptions('request')} />
         <WarehouseSelect value={warehouseId} onChange={(v) => { setWarehouseId(v); setPage(1); }} />

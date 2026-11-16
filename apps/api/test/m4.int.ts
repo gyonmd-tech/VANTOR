@@ -286,5 +286,5 @@ describe('laporan, replay & invarian', () => {
     expect(unbalanced).toEqual([]);
     const dup = await prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM accounting.journal_entries WHERE source_event_id IS NOT NULL GROUP BY source_event_id HAVING COUNT(*) > 1`;
     expect(dup).toEqual([]);
-  });
+  }, 180_000); // replays every outbox event of the (growing, shared) test database twice
 });

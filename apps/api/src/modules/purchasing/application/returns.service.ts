@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import { RETURN_REASONS, type Paginated, type PurchaseReturnStatus, type PurchasingListQuery, type ReturnDto, type ReturnInputDto, type ReturnReason, type ReturnSummaryDto } from '@vantor/contracts';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -64,7 +64,7 @@ export class ReturnsService {
           await tx.goodsReceiptLine.update({ where: { id: g.id }, data: { qtyReturned: Quantity.of(g.qtyReturned.toString()).plus(l.qty).toString() } });
         }
         const id = uuidv7();
-        const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PRT', branchId: wh.branchId, date: new Date() });
+        const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PRT', branchId: wh.branchId, date: clock.now() });
         await tx.purchaseReturn.create({
           data: { id, companyId: actor.companyId, docNo, supplierId, warehouseId: wh.id, status: 'PENDING_APPROVAL', reason: dto.reason, notes: dto.notes, value: value.round().toString(), createdBy: actor.userId, lines: { create: lines } },
         });
@@ -107,7 +107,7 @@ export class ReturnsService {
       const part = Quantity.of(l.qty.toString()).minus(free);
       if (part.isPositive()) await tx.purchaseReturnLine.update({ where: { id: l.id }, data: { qtyInvoicedPart: part.toString() } });
     }
-    await tx.purchaseReturn.update({ where: { id }, data: { status: 'POSTED', postedAt: new Date() } });
+    await tx.purchaseReturn.update({ where: { id }, data: { status: 'POSTED', postedAt: clock.now() } });
     await this.outbox.add(
       tx,
       makeEvent<PurchasingEventPayload>(actor, {

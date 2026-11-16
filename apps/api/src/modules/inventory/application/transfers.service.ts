@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import {
   P,
   type ApproveTransferDto,
@@ -70,7 +70,7 @@ export class TransfersService {
         await tx.stockTransferLine.update({ where: { id: l.id }, data: { qtyApproved: qty.toString() } });
       }
       if (!any) throw new DomainError('INV_APPROVE_NOTHING', 'Semua qty 0 — tolak permintaan ini saja');
-      return { status: 'APPROVED', approvedBy: actor.userId, approvedAt: new Date() };
+      return { status: 'APPROVED', approvedBy: actor.userId, approvedAt: clock.now() };
     });
   }
 
@@ -120,7 +120,7 @@ export class TransfersService {
           data: { qtyShipped: items[i]!.qtyBase, unitCost: costByProduct.get(l.productId) ?? '0', nearestExpiry: toDate(nearestExpiry(picks.get(l.productId) ?? [])) },
         });
       }
-      return { status: 'SHIPPED', shippedBy: actor.userId, shippedAt: new Date() };
+      return { status: 'SHIPPED', shippedBy: actor.userId, shippedAt: clock.now() };
     });
   }
 
@@ -185,7 +185,7 @@ export class TransfersService {
         });
         varianceAdjId = adj.id;
       }
-      return { status: outcome.status, receivedBy: actor.userId, receivedAt: new Date(), receiveNotes: dto.notes, varianceAdjId };
+      return { status: outcome.status, receivedBy: actor.userId, receivedAt: clock.now(), receiveNotes: dto.notes, varianceAdjId };
     });
   }
 
@@ -245,8 +245,8 @@ export class TransfersService {
       });
 
       const id = uuidv7();
-      const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'TRF', branchId: from.branchId, date: new Date() });
-      const now = new Date();
+      const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'TRF', branchId: from.branchId, date: clock.now() });
+      const now = clock.now();
       await tx.stockTransfer.create({
         data: {
           id,

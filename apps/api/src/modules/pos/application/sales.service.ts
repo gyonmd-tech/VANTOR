@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import { Prisma } from '../../../generated/prisma/client.js';
 import {
   PROVIDER_METHODS,
@@ -68,7 +68,7 @@ export class PosSalesService {
   async quickItems(db: Db, companyId: string, branchId: string): Promise<PosQuickItemsDto> {
     const top = await db.$queryRaw<{ product_id: string }[]>`
       SELECT l.product_id FROM pos.sale_lines l JOIN pos.sales s ON s.id = l.sale_id
-      WHERE s.company_id = ${companyId}::uuid AND s.branch_id = ${branchId}::uuid AND s.sale_date >= (CURRENT_DATE - 30) AND NOT l.is_bonus
+      WHERE s.company_id = ${companyId}::uuid AND s.branch_id = ${branchId}::uuid AND s.sale_date >= (${clock.today()}::date - 30) AND NOT l.is_bonus
       GROUP BY l.product_id ORDER BY SUM(l.qty * l.factor) DESC LIMIT 24`;
     const ids = top.map((r) => r.product_id);
     if (ids.length < 24) {
@@ -231,7 +231,7 @@ export class PosSalesService {
         customerId: c?.id ?? null,
         priceListId,
         saleDate: toDate(businessDate),
-        occurredAt: off?.at ?? (dto.occurredAt ? new Date(dto.occurredAt) : new Date()),
+        occurredAt: off?.at ?? (dto.occurredAt ? new Date(dto.occurredAt) : clock.now()),
         offline: !!off,
         packId: off?.packId ?? null,
         vatRate: tax.vatRate,

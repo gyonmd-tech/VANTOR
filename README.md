@@ -135,6 +135,38 @@ Riwayat 14 hari untuk laporan Kontrol kasir (void, batal keranjang, berat manual
 cd services/data && uv run seed-pos --days 14
 ```
 
+### Data setahun, Analitik & forecast (M8)
+
+Simulasi bisnis 12 bulan berjalan di database terpisah `vantor_demo` (database dev tidak disentuh). API demo di port 4100 dengan jam simulasi aktif:
+
+```bash
+node apps/api/scripts/demo-db.mjs create
+```
+
+```bash
+cd apps/api && node scripts/demo-db.mjs run npx prisma migrate deploy && node scripts/demo-db.mjs run npx tsx prisma/seed.ts
+```
+
+Jalankan `api-demo` (launch config), lalu simulasinya — sampai 12 bulan hingga kemarin (± 50 detik per hari simulasi, ± 5 jam untuk setahun; bisa dihentikan kapan saja dan dijalankan ulang, lanjut dari hari terakhir — sesi kasir yang tertinggal ditutup otomatis). Data demo saat ini: 19 Nov 2025 – 23 Jan 2026. `--profile small` = 30 hari, 1 toko:
+
+```bash
+cd services/data && uv run sim --api http://localhost:4100
+```
+
+Setelah simulasi, dbt membangun schema `analytics` otomatis. Manual / untuk database dev, lalu forecast & usulan min/max:
+
+```bash
+cd services/data && uv run analytics-dbt --db vantor_demo
+```
+
+Data yang ditulis sebelum perbaikan zona waktu (v0.9.0) tersimpan 7 jam lebih awal; untuk database seperti itu (run demo saat ini) tambahkan `--vars "{app_ts_fix_hours: 7}"`.
+
+```bash
+cd services/data && uv run forecast --db vantor_demo --api http://localhost:4100
+```
+
+Jam simulasi hanya berlaku untuk akun berizin `core.sim.clock` saat `SIMULATION_ENABLED=true` dan tidak pernah di produksi (ADR-030).
+
 ### Pemeriksaan
 
 | Perintah | Isi |

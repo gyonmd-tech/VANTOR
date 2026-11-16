@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, Quantity, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, uuidv7, clock } from '@vantor/domain-kit';
 import type {
   CloseOrderDto,
   FromRequestsDto,
@@ -70,7 +70,7 @@ export class OrdersService {
       const id = await this.createInTx(tx, actor, {
         supplierId: dto.supplierId,
         warehouseId: dto.warehouseId,
-        orderDate: new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10),
+        orderDate: clock.today(),
         expectedDate: null,
         notes: `Dari permintaan ${[...new Set(lines.map((l) => l.request.docNo))].join(', ')}`.slice(0, 500),
         lines: [...merged.values()].map((m) => {
@@ -124,7 +124,7 @@ export class OrdersService {
           ],
         },
       });
-      const now = new Date();
+      const now = clock.now();
       return r.status === 'AUTO_APPROVED' ? { status: 'APPROVED', submittedAt: now, approvedAt: now } : { status: 'PENDING_APPROVAL', submittedAt: now };
     });
   }
@@ -137,20 +137,20 @@ export class OrdersService {
     if (o.status !== 'PENDING_APPROVAL') return;
     await tx.purchaseOrder.update({
       where: { id },
-      data: approved ? { status: 'APPROVED', approvedAt: new Date(), version: { increment: 1 } } : { status: 'DRAFT', submittedAt: null, version: { increment: 1 } },
+      data: approved ? { status: 'APPROVED', approvedAt: clock.now(), version: { increment: 1 } } : { status: 'DRAFT', submittedAt: null, version: { increment: 1 } },
     });
     await this.audit.record(tx, actor, { action: approved ? 'APPROVE' : 'REJECT', entity: 'purchasing.order', entityId: id, after: { docNo: o.docNo } });
   }
 
   /** PUR-R06: close with a reason; the rest is cancelled. */
   close(actor: Actor, id: string, dto: CloseOrderDto): Promise<OrderDto> {
-    return this.act(actor, id, dto.version, 'close', async () => ({ status: 'CLOSED', closeReason: dto.reason, closedAt: new Date() }));
+    return this.act(actor, id, dto.version, 'close', async () => ({ status: 'CLOSED', closeReason: dto.reason, closedAt: clock.now() }));
   }
 
   cancel(actor: Actor, id: string, version: number): Promise<OrderDto> {
     return this.act(actor, id, version, 'cancel', async (tx, o) => {
       await this.releaseRequestQty(tx, o.lines);
-      return { status: 'CANCELLED', closedAt: new Date() };
+      return { status: 'CANCELLED', closedAt: clock.now() };
     });
   }
 
@@ -219,7 +219,7 @@ export class OrdersService {
   private async createInTx(tx: Tx, actor: Actor, dto: OrderInputDto, allowedPrLines?: string[]): Promise<string> {
     const { lines, totals, supplier, warehouse, vat } = await this.buildLines(tx, actor, dto, allowedPrLines);
     const id = uuidv7();
-    const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PO', branchId: warehouse.branchId, date: new Date() });
+    const docNo = await this.numbering.next(tx, { companyId: actor.companyId, docType: 'PO', branchId: warehouse.branchId, date: clock.now() });
     await tx.purchaseOrder.create({
       data: {
         id,

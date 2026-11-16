@@ -1,4 +1,4 @@
-import { DomainError, Money, Quantity } from '@vantor/domain-kit';
+import { DomainError, Money, Quantity, clock } from '@vantor/domain-kit';
 
 /**
  * Pure stock rules (spec m2-inventory, ADR-004, ADR-013). No I/O: every rule here is unit-tested.
@@ -132,6 +132,6 @@ export function pickDefaultLocation<T extends { code: string; type: string; isAc
 }
 
 /** Today's date in Asia/Jakarta (UTC+7, no DST) as YYYY-MM-DD — expiry and FEFO run on local days. */
-export function jakartaToday(now: Date = new Date()): string {
+export function jakartaToday(now: Date = clock.now()): string {
   return new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
 }

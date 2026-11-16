@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, uuidv7 } from '@vantor/domain-kit';
+import { DomainError, Money, uuidv7, clock } from '@vantor/domain-kit';
 import type {
   ArAgingRowDto,
   ArItemDto,
@@ -301,7 +301,7 @@ export class ReceivablesService {
         },
         actor.userId,
       );
-      await tx.customerReceipt.update({ where: { id }, data: { giroClearedAt: new Date() } });
+      await tx.customerReceipt.update({ where: { id }, data: { giroClearedAt: clock.now() } });
       await this.audit.record(tx, actor, { action: 'CLEAR_GIRO', entity: 'sales.receipt', entityId: id, after: { docNo: r.docNo, bank: bank.code } });
       return this.loadReceipt(tx, actor, id);
     });

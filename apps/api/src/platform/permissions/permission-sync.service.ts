@@ -22,14 +22,14 @@ export class PermissionSyncService implements OnApplicationBootstrap {
       for (const p of ALL_PERMISSIONS) {
         await tx.permission.upsert({
           where: { key: p.key },
-          create: p,
+          create: { key: p.key, description: p.description },
           update: { description: p.description },
         });
       }
       const admin = await tx.role.findUnique({ where: { code: SUPER_ROLE } });
       if (admin) {
         await tx.rolePermission.createMany({
-          data: ALL_PERMISSIONS.map((p) => ({ roleId: admin.id, permissionKey: p.key })),
+          data: ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => ({ roleId: admin.id, permissionKey: p.key })),
           skipDuplicates: true,
         });
       }

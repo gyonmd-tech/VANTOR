@@ -92,3 +92,15 @@ describe('uuidv7', () => {
     expect(a < b).toBe(true);
   });
 });
+
+describe('clock', () => {
+  it('defaults to the wall clock and can be replaced', async () => {
+    const { clock, setClockSource, jakartaDateOf } = await import('./clock');
+    expect(Math.abs(clock.now().getTime() - Date.now())).toBeLessThan(1000);
+    setClockSource(() => new Date('2026-03-19T20:00:00Z'));
+    // 20:00 UTC = 03:00 WIB the next day
+    expect(clock.today()).toBe('2026-03-20');
+    expect(jakartaDateOf(new Date('2026-03-19T16:59:59Z'))).toBe('2026-03-19');
+    setClockSource(() => new Date());
+  });
+});
