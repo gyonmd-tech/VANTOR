@@ -25,7 +25,7 @@ function ForecastChart({ p }: { p: ReorderProposalDto }) {
   const h = (v: number) => Math.round((v / max) * 160);
   return (
     <div className="flex flex-col gap-2">
-      <Legend items={[['Terjual (minggu)', '#16181A'], ['Forecast', '#2F5BD3'], ['Rentang 80%', '#E4ECFB']]} />
+      <Legend items={[['Terjual (minggu)', '#0F141B'], ['Forecast', '#2F5BD3'], ['Rentang 80%', '#E4ECFB']]} />
       <div role="img" aria-label={`${p.product.name} di ${p.warehouse.code}: ${data?.history.length ?? 0} minggu terjual dan ${data?.forecast.length ?? 0} minggu forecast`} className="flex h-[170px] items-end gap-1">
         {(data?.history ?? []).map((x) => (
           <div key={`h${x.week}`} className="flex-1 rounded-md bg-foreground" style={{ height: h(x.qty) }} title={`${x.week}: ${formatQty(String(x.qty))}`} />

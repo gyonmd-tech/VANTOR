@@ -5,7 +5,7 @@ import type { SalesAnalyticsDto } from '@vantor/contracts';
 import { AnalyticsPage, Card, Chip, Columns, grid2, HBars, Kpis, Legend, monthLabel, pct, rp, Table, useAnalytics, type Period } from '@/features/analytics/ui';
 
 const RAMADAN = new Set(['2026-02', '2026-03', '2027-02']);
-const SHADE = (n: number) => (n >= 150 ? '#16181A' : n >= 100 ? '#3F4A63' : n >= 60 ? '#7C8BB0' : '#C9D2E8');
+const SHADE = (n: number) => (n >= 150 ? '#0F141B' : n >= 100 ? '#3F4A63' : n >= 60 ? '#7C8BB0' : '#C9D2E8');
 
 export function SalesAnalytics() {
   const [period, setPeriod] = useState<Period>('12m');
@@ -22,12 +22,12 @@ export function SalesAnalytics() {
         ]}
       />
       <Card title="Omzet per bulan" subtitle="Grosir vs toko · pita kuning = Ramadan & menjelang Lebaran">
-        <Legend items={[['Grosir (faktur)', '#16181A'], ['Toko (struk)', '#2F5BD3'], ['Ramadan', '#F7F9D3']]} />
+        <Legend items={[['Grosir (faktur)', '#0F141B'], ['Toko (struk)', '#2F5BD3'], ['Ramadan', '#F7F9D3']]} />
         <Columns
           label={`Omzet bulanan grosir dan toko, ${d?.monthly.length ?? 0} bulan`}
           data={(d?.monthly ?? []).map((m) => ({ key: m.month, label: monthLabel(m.month), values: [m.grosir, m.toko] }))}
           series={[
-            { name: 'Grosir', color: '#16181A' },
+            { name: 'Grosir', color: '#0F141B' },
             { name: 'Toko', color: '#2F5BD3' },
           ]}
           highlight={(k) => RAMADAN.has(k)}
@@ -54,7 +54,7 @@ export function SalesAnalytics() {
               ...['X', 'Y', 'Z'].map((x) => {
                 const n = cell(a, x);
                 return (
-                  <div key={a + x} className="flex flex-col gap-0.5 rounded-[14px] p-3" style={{ background: SHADE(n), color: n >= 100 ? '#FFFFFF' : '#16181A' }}>
+                  <div key={a + x} className="flex flex-col gap-0.5 rounded-[14px] p-3" style={{ background: SHADE(n), color: n >= 100 ? '#FFFFFF' : '#0F141B' }}>
                     <span className="tabular text-[22px] font-light">{n}</span>
                     <span className="text-[11px]">SKU</span>
                   </div>

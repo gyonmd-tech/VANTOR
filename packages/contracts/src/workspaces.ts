@@ -15,7 +15,7 @@ export type WorkspaceDef = {
   description: string;
   color: string;
   /** Text on the card color (the lime card is light). */
-  ink: '#FFFFFF' | '#16181A';
+  ink: '#FFFFFF' | '#0F141B';
   icon: WorkspaceIcon;
   home: string;
   opens: string[];
@@ -35,8 +35,8 @@ export const WORKSPACES: WorkspaceDef[] = [
   { id: 'purchasing', name: 'Purchasing', short: 'Purchasing', description: 'Pesan barang ke supplier sampai tagihannya dibayar', color: '#C2410C', ink: '#FFFFFF', icon: 'cart', home: '/purchasing/orders', opens: [P.purchaseOrder.view], paths: ['/purchasing'] },
   { id: 'penjualan', name: 'Penjualan grosir', short: 'Penjualan', description: 'Pesanan pelanggan grosir, faktur, dan penagihan', color: '#2F5BD3', ink: '#FFFFFF', icon: 'doc', home: '/sales/orders', opens: [P.salesOrder.view], paths: ['/sales'] },
   { id: 'distribusi', name: 'Distribusi', short: 'Distribusi', description: 'Antar barang ke pelanggan: muat, kirim, setor COD', color: '#B42318', ink: '#FFFFFF', icon: 'truck', home: '/distribution/trips', opens: [P.trip.view], paths: ['/distribution'] },
-  { id: 'toko', name: 'Toko', short: 'Toko', description: 'Pantau toko: kasir, laci, dan uang toko', color: '#E6F15F', ink: '#16181A', icon: 'store', home: '/store/sessions', opens: [P.posReport.view], paths: ['/store'] },
-  { id: 'kasir', name: 'Kasir', short: 'Kasir', description: 'Layar jualan di terminal toko', color: '#16181A', ink: '#FFFFFF', icon: 'pos', home: '/pos', opens: [P.posSale.create], paths: ['/pos'] },
+  { id: 'toko', name: 'Toko', short: 'Toko', description: 'Pantau toko: kasir, laci, dan uang toko', color: '#C6EA1E', ink: '#0F141B', icon: 'store', home: '/store/sessions', opens: [P.posReport.view], paths: ['/store'] },
+  { id: 'kasir', name: 'Kasir', short: 'Kasir', description: 'Layar jualan di terminal toko', color: '#0F141B', ink: '#FFFFFF', icon: 'pos', home: '/pos', opens: [P.posSale.create], paths: ['/pos'] },
   { id: 'keuangan', name: 'Keuangan', short: 'Keuangan', description: 'Jurnal, kas & bank, dan tutup buku bulanan', color: '#6447B5', ink: '#FFFFFF', icon: 'book', home: '/accounting/payables', opens: [P.ap.view, P.accReport.view], paths: ['/accounting'] },
   { id: 'analitik', name: 'Analitik', short: 'Analitik', description: 'Tren penjualan, stok, piutang, dan kinerja', color: '#0F766E', ink: '#FFFFFF', icon: 'trend', home: '/analytics/sales', opens: [P.analytics.sales, P.analytics.stock, P.analytics.finance, P.analytics.store, P.analytics.delivery], paths: ['/analytics'] },
   { id: 'kantor', name: 'Kantor 3D', short: 'Kantor 3D', description: 'Lihat perusahaan bekerja: putar ulang hari atau pantau langsung', color: '#0E7490', ink: '#FFFFFF', icon: 'office', home: '/office', opens: [P.office.view], paths: ['/office'] },

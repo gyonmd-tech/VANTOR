@@ -6,7 +6,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ASK_MAX_CHARS, type AssistantErrorCode, type AssistantMessageDto, type AssistantSource, type AssistantTable } from '@vantor/contracts';
 import { IconChevronRight } from '@/components/icons';
-import { WorkspaceGlyph } from '@/features/workspace/workspace';
+import { AiMark } from '@/components/brand';
 import { ApiError } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { askStream, useAssistantQuota, useConversation, useFeedback } from './api';
@@ -140,9 +140,7 @@ function Bubble({ m }: { m: AssistantMessageDto }) {
   }
   return (
     <div className="flex gap-2.5" data-testid="assistant-answer">
-      <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white" style={{ background: '#4338CA' }} aria-hidden>
-        <WorkspaceGlyph icon="chat" size={15} />
-      </span>
+      <AiMark size={28} className="mt-0.5" />
       <div className="min-w-0 flex-1 space-y-2">
         <AnswerText text={m.text} />
         {m.tables.map((t, i) => (

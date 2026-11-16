@@ -20,7 +20,7 @@ const greeting = () => {
 
 /** Card surface (canvas artboard 20): bold color, light from the top-left, depth bottom-right, a fine edge. */
 function surface(w: WorkspaceDef) {
-  const light = w.ink === '#16181A';
+  const light = w.ink === '#0F141B';
   const sheen = light ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.24)';
   const shade = light ? 'rgba(22,24,26,0.10)' : 'rgba(0,0,0,0.26)';
   return {
@@ -32,7 +32,7 @@ function surface(w: WorkspaceDef) {
 }
 
 function WorkspaceCard({ w, att, last, onOpen }: { w: WorkspaceDef; att?: Attention; last: boolean; onOpen: () => void }) {
-  const light = w.ink === '#16181A';
+  const light = w.ink === '#0F141B';
   const panel = light ? 'rgba(22,24,26,0.08)' : 'rgba(0,0,0,0.22)';
   return (
     <Link
@@ -46,11 +46,11 @@ function WorkspaceCard({ w, att, last, onOpen }: { w: WorkspaceDef; att?: Attent
         <WorkspaceGlyph icon={w.icon} size={280} stroke={1.2} />
       </span>
       {last ? (
-        <span className="absolute top-3.5 right-3.5 z-[1] hidden rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap sm:inline" style={{ background: light ? '#16181A' : '#FFFFFF', color: light ? '#FFFFFF' : '#16181A' }}>
+        <span className="absolute top-3.5 right-3.5 z-[1] hidden rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap sm:inline" style={{ background: light ? '#0F141B' : '#FFFFFF', color: light ? '#FFFFFF' : '#0F141B' }}>
           Terakhir dipakai
         </span>
       ) : null}
-      {last ? <span aria-hidden className="absolute top-3 right-3 h-2.5 w-2.5 rounded-full sm:hidden" style={{ background: light ? '#16181A' : '#FFFFFF' }} /> : null}
+      {last ? <span aria-hidden className="absolute top-3 right-3 h-2.5 w-2.5 rounded-full sm:hidden" style={{ background: light ? '#0F141B' : '#FFFFFF' }} /> : null}
       <span className="relative flex flex-1 items-center justify-center" style={{ filter: `drop-shadow(0 10px 18px rgba(0,0,0,${light ? 0.18 : 0.28}))` }}>
         <span className="sm:hidden">
           <WorkspaceGlyph icon={w.icon} size={52} stroke={1.5} />

@@ -5,20 +5,24 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
+  IconBook,
   IconBox,
   IconCalc,
   IconCart,
   IconCheck,
   IconChevronDown,
+  IconCube,
   IconDashboard,
   IconPos,
   IconSearch,
   IconSettings,
   IconStore,
   IconTag,
+  IconTrend,
   IconTruck,
   IconUser,
 } from '@/components/icons';
+import { AiMark } from '@/components/brand';
 import { isLeafActive, isNodeActive, type IconName, type NavLeaf, type NavNode, type NavSection } from './nav';
 
 const ICONS: Record<IconName, (p: { size?: number }) => ReactNode> = {
@@ -28,6 +32,10 @@ const ICONS: Record<IconName, (p: { size?: number }) => ReactNode> = {
   box: IconBox,
   cart: IconCart,
   calc: IconCalc,
+  book: IconBook,
+  trend: IconTrend,
+  cube: IconCube,
+  ai: ({ size }) => <AiMark size={(size ?? 17) + 3} />,
   store: IconStore,
   truck: IconTruck,
   pos: IconPos,

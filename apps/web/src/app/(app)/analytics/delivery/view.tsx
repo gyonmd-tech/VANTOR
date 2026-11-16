@@ -24,7 +24,7 @@ export function DeliveryAnalytics() {
           height={170}
           format={(n) => pct(n + 80)}
           data={(d?.monthly ?? []).map((m) => ({ key: m.month, label: monthLabel(m.month), values: [Math.max(0, (m.onTimePct ?? 80) - 80)] }))}
-          series={[{ name: 'Tepat waktu', color: '#16181A' }]}
+          series={[{ name: 'Tepat waktu', color: '#0F141B' }]}
         />
       </Card>
       <div className={grid2}>

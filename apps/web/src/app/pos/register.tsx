@@ -29,7 +29,7 @@ import { formatQty, formatRupiah } from '@/lib/format';
 import { P } from '@vantor/contracts';
 import { useCan } from '@/features/auth/use-me';
 import { AskAiPanel } from '@/features/assistant/panel';
-import { WorkspaceGlyph } from '@/features/workspace/workspace';
+import { AiMark } from '@/components/brand';
 
 const uuid = () => crypto.randomUUID();
 const err = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -535,7 +535,7 @@ function Till({ device, ctx }: { device: PosDevice; ctx: PosContextDto }) {
             { label: 'Uang laci', icon: Icons.cash, onClick: () => setDialog('cash') },
             { label: 'Tutup sesi', icon: Icons.power, onClick: () => setDialog('close') },
             ...(ctx.terminal.deviceProfile.display.kind !== 'OFF' ? [{ label: 'Layar pelanggan', icon: Icons.display, onClick: () => (ctx.terminal.deviceProfile.display.kind === 'WINDOW' ? void window.open(`/pos/display?terminal=${device.terminalId}`, 'vantor-display', 'popup,width=1280,height=800') : setDialog('display')), iconOnly: true }] : []),
-            ...(canAsk ? [{ label: 'Tanya AI', icon: <WorkspaceGlyph icon="chat" size={18} />, onClick: () => setDialog('ask'), iconOnly: true }] : []),
+            ...(canAsk ? [{ label: 'Tanya AI', icon: <AiMark size={22} />, onClick: () => setDialog('ask'), iconOnly: true }] : []),
             { label: 'Keluar', icon: Icons.exit, onClick: () => router.push('/dashboard'), iconOnly: true },
           ]}
         />

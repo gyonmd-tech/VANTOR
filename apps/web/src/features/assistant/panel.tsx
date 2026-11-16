@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { P } from '@vantor/contracts';
 import { IconChevronRight, IconClose } from '@/components/icons';
 import { useCan } from '@/features/auth/use-me';
-import { WorkspaceGlyph } from '@/features/workspace/workspace';
+import { AiMark } from '@/components/brand';
 import { AssistantChat } from './chat';
 
 /** "Tanya AI" side panel (spec A1): a short conversation without leaving the current screen. */
@@ -29,9 +29,7 @@ export function AskAiPanel({ open, onClose }: { open: boolean; onClose: () => vo
       {open ? (
         <div className="flex h-full flex-col gap-3 p-4">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-white" style={{ background: '#4338CA' }} aria-hidden>
-              <WorkspaceGlyph icon="chat" size={18} />
-            </span>
+            <AiMark size={36} />
             <div className="min-w-0 flex-1">
               <h2 className="text-base font-medium">Tanya AI</h2>
               <Link href={conversationId ? `/assistant?c=${conversationId}` : '/assistant'} onClick={onClose} className="inline-flex items-center text-xs text-muted hover:underline">
@@ -62,7 +60,7 @@ export function AskAiButton({ variant = 'pill', className }: { variant?: 'pill' 
   const can = useCan(P.assistant.use);
   const [open, setOpen] = useState(false);
   if (!can) return null;
-  const glyph = <WorkspaceGlyph icon="chat" size={variant === 'icon' ? 18 : 15} />;
+  const glyph = <AiMark size={variant === 'icon' ? 22 : 18} variant={variant === 'icon' || variant === 'pill' ? 'dark' : 'light'} />;
   return (
     <>
       {variant === 'icon' ? (

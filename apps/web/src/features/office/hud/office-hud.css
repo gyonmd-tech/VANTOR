@@ -80,7 +80,7 @@
 }
 .vo-q button[aria-pressed='true'] {
   background: var(--gold);
-  color: #16181a;
+  color: #0f141b;
 }
 .vo-res {
   top: 12px;
@@ -339,7 +339,7 @@
   margin: 2px 0;
   font-size: 13px;
   color: var(--dim);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-inter), system-ui, sans-serif;
 }
 .vo-card .vo-now {
   color: var(--ink);
@@ -361,7 +361,7 @@
   padding: 6px 12px;
   cursor: pointer;
   background: var(--gold);
-  color: #16181a;
+  color: #0f141b;
   box-shadow: 0 3px 0 #9c7a12;
   text-decoration: none;
 }
@@ -418,7 +418,7 @@
   left: 50%;
   transform: translateX(-50%);
   background: #ffffff;
-  color: #16181a;
+  color: #0f141b;
   border: 2px solid #10131c;
   border-radius: 4px;
   padding: 3px 8px;

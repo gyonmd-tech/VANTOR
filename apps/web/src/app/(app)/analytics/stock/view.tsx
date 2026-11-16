@@ -5,7 +5,7 @@ import type { StockAnalyticsDto } from '@vantor/contracts';
 import { AnalyticsPage, Card, Chip, grid2, HBars, Kpis, Legend, rp, Table, useAnalytics, type Period } from '@/features/analytics/ui';
 import { ReorderProposals } from '@/features/analytics/proposals';
 
-const AGE_COLORS: Record<string, string> = { '0-30': '#16181A', '31-60': '#7C8BB0', '61-90': '#E6F15F', '>90': '#C2331F' };
+const AGE_COLORS: Record<string, string> = { '0-30': '#0F141B', '31-60': '#7C8BB0', '61-90': '#A3D30F', '>90': '#C2331F' };
 
 export function StockAnalytics() {
   const [period, setPeriod] = useState<Period>('12m');
