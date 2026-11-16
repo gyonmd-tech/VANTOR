@@ -13,3 +13,4 @@ Checklist per fitur: docs/foundation/08 §7.
 - [m7c-pos-devices](m7c-pos-devices.md) — token layar hanya-baca, retur tanpa struk ber-PIN, void permanen
 - [m8-data-platform](m8-data-platform.md) — M8 data platform, analitik, ruang kerja
 - [m9a-office-3d](m9a-office-3d.md) — hanya baca, SSE berizin & tersaring cabang, tanpa data pribadi
+- [m9b-assistant](m9b-assistant.md) — hanya baca sebagai penanya, key terenkripsi hanya-tulis, injeksi prompt, log Admin

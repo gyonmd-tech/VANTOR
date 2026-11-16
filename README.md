@@ -171,6 +171,16 @@ cd services/data && uv run forecast --db vantor_demo --api http://localhost:4100
 
 Jam simulasi hanya berlaku untuk akun berizin `core.sim.clock` saat `SIMULATION_ENABLED=true` dan tidak pernah di produksi (ADR-030).
 
+### Asisten AI (M9b)
+
+Isi `AI_SETTINGS_KEY` di `.env` (string acak panjang; dipakai untuk mengenkripsi API key — jika diganti, key yang tersimpan harus diisi ulang). Lalu masuk sebagai Admin → **Administrasi › Asisten AI**: pilih Claude (API key Anthropic) atau layanan kompatibel OpenAI — mis. Gemini tier gratis: base URL `https://generativelanguage.googleapis.com/v1beta/openai`, model dari daftar Google AI Studio, key dari AI Studio; model lokal: `http://localhost:11434/v1`. **Uji koneksi** harus menyebut "model bisa memakai alat", lalu **Aktifkan** dan **Simpan**. Karyawan bertanya di `/assistant` atau lewat tombol **Tanya AI**.
+
+Uji nyata dengan penyedia yang tersimpan (pertanyaan tercatat di log seperti biasa):
+
+```bash
+pnpm --filter @vantor/api build && node apps/api/scripts/assistant-trial.mjs trial.json
+```
+
 ### Pemeriksaan
 
 | Perintah | Isi |

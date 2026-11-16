@@ -76,7 +76,8 @@ function SettingsTab() {
   const { data, error, isLoading } = useAiSettings();
   if (error) return <Alert>{error.message}</Alert>;
   if (isLoading || !data) return <p className="text-sm text-muted">Memuat…</p>;
-  return <SettingsForm key={data.updatedAt ?? 'new'} initial={data} />;
+  // Not keyed by `updatedAt`: a save refetches the settings, and remounting would drop "Tersimpan.".
+  return <SettingsForm initial={data} />;
 }
 
 function SettingsForm({ initial }: { initial: AiSettingsDto }) {
@@ -107,6 +108,7 @@ function SettingsForm({ initial }: { initial: AiSettingsDto }) {
     setFormError(null);
     try {
       await save.mutateAsync(toInput(f));
+      setF((x) => ({ ...x, apiKey: '', clearKey: false })); // the key is stored; the field is write-only
       setSaved(true);
     } catch (err) {
       fail(err);

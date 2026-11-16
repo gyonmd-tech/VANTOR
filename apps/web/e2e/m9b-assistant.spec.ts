@@ -60,7 +60,7 @@ test('Asisten AI: tanya → langkah → jawaban + tabel + sumber; panel Tanya AI
   const form = Object.fromEntries(Object.entries(before as Record<string, unknown>).filter(([k]) => !['keySet', 'isLocal', 'updatedAt'].includes(k)));
   // A stored key is kept as is (it only goes to this local fake server).
   const headers = await csrf(page);
-  const put = await page.request.put('/api/v1/assistant/settings', { data: { ...form, enabled: true, provider: 'openai_compatible', baseUrl, model: 'model-tiruan', priceIn: '0', priceOut: '0', currency: 'USD' }, headers });
+  const put = await page.request.put('/api/v1/assistant/settings', { data: { ...form, enabled: true, provider: 'openai_compatible', baseUrl, model: 'model-tiruan', priceIn: '0', priceOut: '0', currency: 'USD', perUserDaily: 10_000, companyDailyQuestions: 1_000_000 }, headers });
   expect(put.status()).toBe(200);
 
   try {
@@ -135,6 +135,8 @@ test('Administrasi › Asisten AI: atur lewat form, uji koneksi, pemakaian, log;
     await page.getByRole('button', { name: /Model gratis \/ lokal/ }).click();
     await page.getByLabel('Model', { exact: true }).fill('model-tiruan');
     await page.getByLabel('Alamat server (base URL)').fill(baseUrl);
+    // Independent of how many questions the admin already asked today (the limit is restored below).
+    await page.getByLabel('Batas per orang').fill('10000');
     await page.getByRole('button', { name: 'Uji koneksi' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Tersambung ke model-tiruan' })).toBeVisible({ timeout: 20_000 });
     const enable = page.getByLabel('Aktifkan Asisten AI untuk karyawan');

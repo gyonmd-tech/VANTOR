@@ -234,4 +234,7 @@
 - [x] Desain M9b bagian 3 disetujui: branch `feat/m9b-assistant` dari main (v0.10.0) → v0.10.1, ADR-035, 7 tugas (contracts & data, adaptor, tool + loop + batas + log, API streaming, web chat + panel + tombol Kantor 3D, Admin, uji nyata + rilis); tes otomatis memakai penyedia tiruan; key diisi pemilik sendiri
 - 2026-11-16 (pemilik): **arah produk — modul kerja lintas industri** (HRD, data center/analyst, IT support/security, aftersales, digital marketing, admin sosmed, designer, auditor, manajer/PM; ROADMAP "Arah produk"). Dampak ke M9b: tool Asisten AI **didaftarkan per modul** (registri tool; tiap modul menambah tool-nya sendiri) dan istilah instruksi sistem tidak terkunci ke distribusi
 - [x] Spec `.10x/specs/2026-11-16-m9b-assistant-design.md`, ADR-035 (Asisten AI), rencana 7 tugas (`decisions/engineering-manager/m9b-assistant.md`); branch `feat/m9b-assistant`
-- [ ] Tinjauan spec oleh pemilik → implementasi
+- [x] Tinjauan spec oleh pemilik → implementasi
+- [x] Implementasi M9b (7 tugas) di `feat/m9b-assistant`: contracts & data, adaptor Claude/kompatibel OpenAI, registri alat + loop + batas + log, API SSE & Admin, web `/assistant` + panel Tanya AI + narator Kantor 3D, Administrasi › Asisten AI, uji nyata
+- [x] Uji nyata (pemilik mengisi key Google AI Studio): Gemini `gemini-3.5-flash-lite`, 21 pertanyaan — percobaan 1 menemukan bug `thought_signature` (16 gagal) dan bug alat `piutang_pelanggan` ("Rp 0"); setelah diperbaiki 21/21 benar; review `.10x/reviews/2026-11-16-m9b-review.md`; CHANGELOG 0.10.1
+- [ ] Persetujuan pemilik: merge `feat/m9b-assistant` → main, tag v0.10.1, push

@@ -12,3 +12,4 @@ Satu schema per modul (ADR-003). Migrasi maju saja; test tidak pernah reset DB.
 - [m7c-pos-devices](m7c-pos-devices.md) — void append-only, retur tanpa struk (CHECK), layar & laci
 - [m8-data-platform](m8-data-platform.md) — M8 data platform, analitik, ruang kerja
 - [m9a-office-3d](m9a-office-3d.md) — index kursor outbox, mart timeline
+- [m9b-assistant](m9b-assistant.md) — tabel ai_*, index kuota/log, retensi 90 hari
