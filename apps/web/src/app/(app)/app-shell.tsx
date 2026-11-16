@@ -223,7 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useMenuShortcut();
 
   useEffect(() => {
-    if (me.error instanceof ApiError && me.error.status === 401) router.replace('/login');
+    if (me.error instanceof ApiError && me.error.status === 401) router.replace(`/login?expired=1&next=${encodeURIComponent(window.location.pathname)}`);
   }, [me.error, router]);
 
   async function logout() {
