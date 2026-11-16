@@ -249,3 +249,11 @@
 - [x] Tinjauan spec oleh pemilik → implementasi
 - [x] Implementasi 7 tugas di `feat/v0102-ui`: token & font design system, ikon & logo AI, sidebar mengambang, komponen percakapan, panel & halaman Asisten AI, Kantor 3D layar penuh & HUD; review `.10x/reviews/2026-11-16-v0102-review.md`; CHANGELOG 0.10.2
 - [x] Persetujuan pemilik: merge `feat/v0102-ui` → main, tag v0.10.2, push (2026-11-16)
+
+## M10 — HRD-1 (brainstorm, 2026-11-17)
+- Dasar: arah produk modul lintas industri; HRD modul pertama; penyempurnaan modul lain menyusul satu per satu (Q **a**)
+- [x] Daftar lengkap HRD (A–P) → 4 rilis: HRD-1 (karyawan, organisasi, jadwal & kehadiran, cuti, pengajuan lembur, layanan mandiri, saklar modul), HRD-2 (upah lembur, penggajian, klaim & pinjaman), HRD-3 (rekrutmen — Q **c**, onboarding/offboarding, hubungan industrial), HRD-4 (kinerja, pelatihan, analitik)
+- [x] Q lembur **b** (pengajuan & persetujuan di HRD-1) · Q absensi **d** (HP lokasi+foto & mesin, per cabang) · Q akun **a** · Q modul **a** (Administrasi › Modul) · Q akses **c** (atasan lewat peran + cakupan) · Q cuti **b** (diatur bebas HR) · Q jadwal **a** (pola + shift bergilir + tukar shift) · Q mesin **a** (impor file + API ber-token) · Q kolom **a** (standar + tambahan)
+- [x] Desain bagian 1 (arsitektur & data), 2 (alur & layar), 3 (keamanan, demo, uji, rencana) disetujui
+- [x] Spec `.10x/specs/2026-11-17-m10-hrd-design.md`, ADR-037 (saklar modul), ADR-038 (modul HRD), rencana 10 tugas (`decisions/engineering-manager/m10-hrd.md`); branch `feat/m10-hrd`
+- [ ] Contoh visual layar utama di kanvas design system → persetujuan pemilik → implementasi
