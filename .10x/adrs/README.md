@@ -56,3 +56,4 @@ ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename l
 | [032](032-workspaces.md) | Ruang kerja — pengelompokan menu per pekerjaan, dipilih setelah masuk | Accepted |
 | [033](033-office-3d.md) | Kantor 3D — R3F di apps/web, tata letak sebagai data, satu pemutar event | Accepted |
 | [034](034-live-event-stream-sse.md) | Aliran event Live (SSE) dari outbox | Accepted |
+| [035](035-assistant.md) | Asisten AI — penyedia bebas, registri tool per modul, berjalan sebagai penanya | Accepted |
