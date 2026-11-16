@@ -229,3 +229,14 @@ export const IconThumbDown = ({ size, ...p }: P) => (
     <path d="M17 13V4h3v9zM17 13l-4 8a2 2 0 0 1-2-2v-4H5a2 2 0 0 1-2-2l2-7a2 2 0 0 1 2-2h10" />
   </svg>
 );
+export const IconPlay = ({ size, ...p }: P) => (
+  <svg {...base(size)} fill="currentColor" stroke="none" {...p}>
+    <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" />
+  </svg>
+);
+export const IconPause = ({ size, ...p }: P) => (
+  <svg {...base(size)} fill="currentColor" stroke="none" {...p}>
+    <rect x="6" y="4" width="4" height="16" rx="1" />
+    <rect x="14" y="4" width="4" height="16" rx="1" />
+  </svg>
+);

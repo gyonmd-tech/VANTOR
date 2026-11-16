@@ -139,6 +139,12 @@ body {
   }
 }
 
+/* Kantor 3D full screen (v0.10.2 U9): the app chrome steps aside. */
+:root[data-immersive] [data-shell-sidebar],
+:root[data-immersive] [data-shell-header] {
+  display: none;
+}
+
 /* Tanya AI panel entering (v0.10.2 U5). */
 @keyframes panel-in {
   from {

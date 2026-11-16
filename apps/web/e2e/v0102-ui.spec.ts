@@ -90,3 +90,29 @@ test('panel Tanya AI: latar terkunci, Esc menutup dan fokus kembali; /assistant 
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   if (shots) await page.screenshot({ path: `${shots}/v0102-assistant.png` });
 });
+
+test('Kantor 3D: layar penuh tanpa sidebar (tombol & F), bar kontrol, keluar lagi', async ({ page }) => {
+  test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await page.goto('/office');
+  await expect(page.getByTestId('office-scene').locator('canvas')).toBeVisible({ timeout: 60_000 });
+  // The page fits the screen (the narrator is no longer cut off below).
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('toolbar', { name: 'Kontrol putar' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Tanggal' })).toBeVisible();
+  await page.getByRole('button', { name: /^Layar penuh/ }).click();
+  await expect(page.getByRole('button', { name: /Keluar layar penuh/ })).toBeVisible();
+  await expect(page.locator('[data-shell-sidebar]')).toBeHidden();
+  await page.waitForTimeout(1500);
+  if (shots) await page.screenshot({ path: `${shots}/v0102-office-full.png` });
+  await page.getByRole('button', { name: /Keluar layar penuh/ }).click();
+  await expect(page.locator('[data-shell-sidebar]')).toBeVisible();
+  // F toggles it from the keyboard.
+  await page.locator('body').press('f');
+  await expect(page.locator('[data-shell-sidebar]')).toBeHidden();
+  await page.getByRole('button', { name: /Keluar layar penuh/ }).click();
+  await expect(page.locator('[data-shell-sidebar]')).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/v0102-office.png` });
+});

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { AiMark } from '@/components/brand';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { OFFICE_ROLES, OFFICE_ROOMS, OFFICE_ROUTINES, OFFICE_SIZE, officeRole, shortRupiah, wibHour, type Narration, type OfficeFloor, type OfficeRole, type OfficeRoleId, type OfficeSceneState } from '@vantor/contracts';
 import type { Positions } from '../scene/positions';
@@ -103,7 +104,8 @@ export function TopLeft({ time, day, tag, quality, onQuality }: { time: string; 
   );
 }
 
-export function Resources({ st }: { st: OfficeSceneState }) {
+/** KPI chips; `ready` false (day not loaded / Live not connected yet) shows "–" instead of a misleading 0. */
+export function Resources({ st, ready = true }: { st: OfficeSceneState; ready?: boolean }) {
   const k = st.kpi;
   const planned = Math.max(k?.tripsPlanned ?? 0, st.tripsDone + st.tripsOut);
   const items: [string, string, string, string, boolean][] = [
@@ -115,12 +117,12 @@ export function Resources({ st }: { st: OfficeSceneState }) {
     ['!', 'Stok kritis', String(st.critical), '#ff5d52', st.critical > 0],
   ];
   return (
-    <div className={`${s.hud} ${s.res}`} aria-label="Sumber daya">
+    <div className={s.res} aria-label="Sumber daya">
       {items.map(([icon, label, value, color, bad]) => (
-        <div key={label} className={`${s.panel} ${s.chip} ${bad ? s.bad : ''}`}>
+        <div key={label} className={`${s.chip} ${bad && ready ? s.bad : ''}`}>
           <i style={{ background: color }}>{icon}</i>
           <span>{label}</span>
-          <b>{value}</b>
+          <b>{ready ? value : '–'}</b>
         </div>
       ))}
     </div>
@@ -217,21 +219,20 @@ export function Narrator({ line, onAsk }: { line: Narration | null; onAsk?: () =
   const about = line?.role ? officeRole(line.role).label : null;
   return (
     <div className={`${s.hud} ${s.panel} ${s.dialog}`} aria-live="polite">
-      <Portrait role={null} />
+      <AiMark size={48} variant="dark" />
       <div>
-        <div className={s.whoRow}>
-          <span className={s.who}>Vantor AI · {about ? `tentang ${about}` : 'Narator'}</span>
-          {onAsk ? (
-            <button type="button" className={s.ask} onClick={onAsk}>
-              Tanya Vantor AI ›
-            </button>
-          ) : null}
-        </div>
+        <div className={s.who}>Vantor AI · {about ? `tentang ${about}` : 'Narator'}</div>
         <p>
           <span>{text.slice(0, shown)}</span>
           <span className={s.caret} aria-hidden />
         </p>
       </div>
+      {onAsk ? (
+        <button type="button" className={s.ask} onClick={onAsk}>
+          <AiMark size={20} />
+          Tanya Vantor AI
+        </button>
+      ) : null}
     </div>
   );
 }

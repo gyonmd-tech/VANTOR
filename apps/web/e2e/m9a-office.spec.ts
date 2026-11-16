@@ -56,7 +56,7 @@ test('Kantor 3D: replay satu hari berjalan dan karakter bereaksi', async ({ page
   await expect(page.getByTestId('office-scene').locator('canvas')).toBeVisible({ timeout: 60_000 });
   const dates = page.getByRole('combobox', { name: 'Tanggal' });
   await page.waitForTimeout(1500);
-  test.skip((await dates.locator('option').count()) === 0, 'no replay data (run dbt on this database)');
+  test.skip(await dates.isDisabled(), 'no replay data (run dbt on this database)');
   const clock = page.getByTestId('office-clock');
   await expect(clock).toHaveText(/^0[7-9][.:]\d\d/, { timeout: 15_000 });
   await page.getByRole('button', { name: '×3600' }).click();
