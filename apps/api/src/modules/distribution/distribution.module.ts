@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { DistributionAssistantTools } from './distribution.tools.js';
 import { DistributionController, DriverController } from './http/distribution.controller.js';
 import { DistributionScope } from './application/support.js';
 import { PickListsService } from './application/picklists.service.js';
@@ -12,7 +13,7 @@ import { DistributionFacade } from './public/distribution.facade.js';
 @Global()
 @Module({
   controllers: [DistributionController, DriverController],
-  providers: [DistributionScope, PickListsService, TripViewService, TripsService, DistributionReportsService, DistributionApprovalHandler, DistributionFacade],
+  providers: [DistributionScope, PickListsService, TripViewService, TripsService, DistributionReportsService, DistributionApprovalHandler, DistributionFacade, DistributionAssistantTools],
   exports: [DistributionFacade],
 })
 export class DistributionModule {}

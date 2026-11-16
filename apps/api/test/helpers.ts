@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { hash } from '@node-rs/argon2';
 import { uuidv7 } from '@vantor/domain-kit';
@@ -19,12 +19,14 @@ process.env.OUTBOX_WORKER = 'off'; // tests drive the worker explicitly
 process.env.LOG_LEVEL = 'error';
 process.env.NODE_ENV = 'test';
 process.env.SIMULATION_ENABLED = 'true'; // ADR-030: only accounts with core.sim.clock are affected
+process.env.AI_SETTINGS_KEY ??= 'test-only-ai-settings-key-0123456789'; // ADR-035
 
 export const ADMIN_PASSWORD = 'Test-Admin-Password-1';
 export const VIEWER = { username: 'kasir.test', password: 'Test-Kasir-Password-1' };
 
-export async function createTestApp() {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+export async function createTestApp(customize?: (b: TestingModuleBuilder) => TestingModuleBuilder) {
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  const moduleRef = await (customize ? customize(builder) : builder).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: process.env.TEST_LOG ? ['error'] : false });
   configureApp(app);
   await app.init();

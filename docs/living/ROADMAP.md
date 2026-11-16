@@ -20,8 +20,8 @@
 | M5 | Sales Grosir + AR | SO, limit kredit, faktur, pelunasan, retur, umur piutang | 3 mgg | ✅ v0.6.0 |
 | M6 | Distribusi | Pick list → STAGING, trip (DO + transfer + muatan balik), halaman sopir offline, bukti terima, COD, Kas Sopir & Tutup trip | 4–5 mgg (Q7 A) | ✅ v0.7.0 |
 | M7 | POS Kasir | M7a v0.8.0 kasir online (terminal, sesi laci, bon grosir, PIN, retur, voucher, setoran, pencairan, demo Docker) · M7b v0.8.1 offline penuh · M7c v0.8.2 perangkat & kontrol | ± 8 mgg (Q8 B) | ✅ M7a ✅ v0.8.0 · M7b ✅ v0.8.1 · M7c ✅ v0.8.2 |
-| M8 | Data Platform & Dashboard | Simulator 12 bulan, dbt marts, dashboard per peran, forecast reorder | 3 mgg | ⬜ |
-| M9 | AI Office 3D | Kantor 3D live/replay + asisten AI | 3–4 mgg | ⬜ |
+| M8 | Data Platform & Dashboard | Simulator (demo ± 2 bulan), dbt marts, Analitik 5 halaman, ruang kerja, forecast → usulan min/max | 5–6 mgg | ✅ v0.9.0 |
+| M9 | AI Office 3D | M9a v0.10.0 Kantor 3D pixel + 3D (Replay/Live, 10 peran, HUD game) · M9b v0.10.1 Asisten AI (ruang kerja untuk semua karyawan, model bebas diatur di Administrasi) | 3–4 mgg + 2 mgg | M9a ✅ v0.10.0 · M9b ✅ v0.10.1 |
 | | **Total** | | **± 28–31 mgg (± 7 bulan)** | |
 
 Status: ⬜ belum · 🟦 berjalan · ✅ selesai · ⛔ terblokir
@@ -46,6 +46,24 @@ gantt
     M8 Data & Dashboard :m8, after m7, 3
     M9 AI Office 3D     :m9, after m8, 4
 ```
+
+## Arah produk: modul kerja untuk banyak jenis usaha (pemilik, 2026-11-16)
+
+Vantor adalah **prototipe kumpulan modul kerja yang ditawarkan ke berbagai perusahaan**, bukan ERP untuk satu jenis usaha (distributor PT Sumber Makmur hanyalah studi kasus/demo). Modul berikutnya (urutan & lingkup diputuskan lewat brainstorm per modul):
+
+| Modul (rencana) | Gambaran awal |
+|---|---|
+| HRD | Data karyawan (direktori — parking lot M8), absensi, cuti, penggajian, rekrutmen |
+| Data center / Data analyst | Katalog data, kueri & dashboard bebas, ekspor, kualitas data |
+| IT support / Security | Tiket helpdesk, aset IT, akses & audit keamanan |
+| Aftersales | Garansi, servis, keluhan pelanggan, retur purna jual |
+| Digital marketing | Kampanye, prospek, kanal iklan, ROI |
+| Admin sosial media | Kalender konten, posting, interaksi & laporan |
+| Designer | Permintaan desain, aset merek, revisi & persetujuan |
+| Auditor | Program audit, sampel, temuan & tindak lanjut di atas jejak audit yang sudah ada |
+| Manajer / Project manager | Proyek, tugas, milestone, beban kerja, laporan kemajuan |
+
+Prinsip yang mengikat semua modul (dan M9b): modul bisa **dinyalakan/dimatikan per perusahaan**; ruang kerja, izin, menu, peran Kantor 3D, dan tool Asisten AI **didaftarkan per modul** (bukan dikodekan untuk distribusi); istilah & data contoh tidak mengunci satu industri.
 
 ## Titik aman (kalau waktu terbatas)
 
@@ -107,3 +125,4 @@ Detail task setiap milestone ditulis **saat milestone sebelumnya hampir selesai*
 | 2026-11-09 | M1 dipecah menjadi M1a (admin) & M1b (master data + Data Hub) | Ide pemilik: halaman Administrasi & impor/ekspor |
 | 2026-11-09 | M1a selesai (v0.1.0) | Semua kriteria terima lulus |
 | 2026-11-09 | M1b selesai (v0.2.0) | Data dummy master masuk lewat Data Hub |
+| 2026-11-16 | M8 v0.9.0 & M9a v0.10.0 dirilis; M9b Asisten AI dirancang; arah produk: modul kerja lintas industri (HRD, data, IT/security, aftersales, digital marketing, sosmed, designer, auditor, manajer/PM) | Penjelasan pemilik |

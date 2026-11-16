@@ -98,6 +98,7 @@ const NODE_WORKSPACE: Record<string, WorkspaceId> = {
   store: 'toko',
   analytics: 'analitik',
   office: 'kantor',
+  assistant: 'asisten',
   admin: 'admin',
 };
 
@@ -110,6 +111,7 @@ export const ADMIN_PAGES: NavLeaf[] = [
   { href: '/admin/settings', label: 'Pengaturan', perm: P.setting.view, caption: 'Konfigurasi' },
   { href: '/admin/numbering', label: 'Penomoran dokumen', perm: P.numbering.manage, caption: 'Konfigurasi' },
   { href: '/admin/approval-rules', label: 'Aturan approval', perm: P.approvalRule.manage, caption: 'Konfigurasi' },
+  { href: '/admin/assistant', label: 'Asisten AI', perm: P.assistant.settings, caption: 'Konfigurasi' },
   { href: '/admin/catalog', label: 'Kategori & merek', perm: P.product.view, caption: 'Master data' },
   { href: '/admin/partners', label: 'Mitra', perm: P.partner.view, caption: 'Master data' },
   { href: '/admin/prices', label: 'Daftar harga', perm: P.price.view, caption: 'Master data' },
@@ -162,6 +164,7 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
         ...(store.length ? [{ key: 'store', label: 'Toko', icon: 'store' as const, children: store }] : []),
         ...(analytics.length ? [{ key: 'analytics', label: 'Analitik', icon: 'dashboard' as const, children: analytics }] : []),
         ...(perms.has(P.office.view) ? [{ key: 'office', label: 'Kantor 3D', icon: 'dashboard' as const, href: '/office' }] : []),
+        ...(perms.has(P.assistant.use) ? [{ key: 'assistant', label: 'Asisten AI', icon: 'dashboard' as const, href: '/assistant' }] : []),
       ],
     },
     {

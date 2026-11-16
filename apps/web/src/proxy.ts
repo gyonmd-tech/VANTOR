@@ -15,7 +15,9 @@ export function proxy(request: NextRequest) {
     if (pathname !== '/') url.searchParams.set('next', pathname);
     return NextResponse.redirect(url);
   }
-  if (hasSession && pathname === '/login') {
+  // `expired`: the API rejected the cookie (session ended) — show the sign-in page anyway, or a stale
+  // cookie would bounce /login → /start → /login forever.
+  if (hasSession && pathname === '/login' && !request.nextUrl.searchParams.has('expired')) {
     return NextResponse.redirect(new URL('/start', request.url));
   }
   return NextResponse.next();

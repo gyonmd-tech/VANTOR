@@ -7,7 +7,7 @@ import { P } from './permissions';
  * `opens`: any one of these permissions makes the workspace available; `paths`: the URL prefixes
  * that belong to it (the active workspace follows the page you open).
  */
-export type WorkspaceIcon = 'box' | 'cart' | 'doc' | 'truck' | 'store' | 'pos' | 'book' | 'trend' | 'gear' | 'office';
+export type WorkspaceIcon = 'box' | 'cart' | 'doc' | 'truck' | 'store' | 'pos' | 'book' | 'trend' | 'gear' | 'office' | 'chat';
 export type WorkspaceDef = {
   id: WorkspaceId;
   name: string;
@@ -20,9 +20,14 @@ export type WorkspaceDef = {
   home: string;
   opens: string[];
   paths: string[];
+  /**
+   * Counted when choosing where to land after signing in (ADR-032 §4). A workspace everyone has
+   * (Asisten AI) is not — a cashier still lands on the register (M9b Q5).
+   */
+  landing?: false;
 };
 
-export const WORKSPACE_IDS = ['gudang', 'purchasing', 'penjualan', 'distribusi', 'toko', 'kasir', 'keuangan', 'analitik', 'kantor', 'admin'] as const;
+export const WORKSPACE_IDS = ['gudang', 'purchasing', 'penjualan', 'distribusi', 'toko', 'kasir', 'keuangan', 'analitik', 'kantor', 'asisten', 'admin'] as const;
 export type WorkspaceId = (typeof WORKSPACE_IDS)[number];
 
 export const WORKSPACES: WorkspaceDef[] = [
@@ -35,6 +40,7 @@ export const WORKSPACES: WorkspaceDef[] = [
   { id: 'keuangan', name: 'Keuangan', short: 'Keuangan', description: 'Jurnal, kas & bank, dan tutup buku bulanan', color: '#6447B5', ink: '#FFFFFF', icon: 'book', home: '/accounting/payables', opens: [P.ap.view, P.accReport.view], paths: ['/accounting'] },
   { id: 'analitik', name: 'Analitik', short: 'Analitik', description: 'Tren penjualan, stok, piutang, dan kinerja', color: '#0F766E', ink: '#FFFFFF', icon: 'trend', home: '/analytics/sales', opens: [P.analytics.sales, P.analytics.stock, P.analytics.finance, P.analytics.store, P.analytics.delivery], paths: ['/analytics'] },
   { id: 'kantor', name: 'Kantor 3D', short: 'Kantor 3D', description: 'Lihat perusahaan bekerja: putar ulang hari atau pantau langsung', color: '#0E7490', ink: '#FFFFFF', icon: 'office', home: '/office', opens: [P.office.view], paths: ['/office'] },
+  { id: 'asisten', name: 'Asisten AI', short: 'Asisten AI', description: 'Tanya data perusahaan: penjualan, stok, piutang, dokumen', color: '#4338CA', ink: '#FFFFFF', icon: 'chat', home: '/assistant', opens: [P.assistant.use], paths: ['/assistant'], landing: false },
   { id: 'admin', name: 'Administrasi', short: 'Admin', description: 'Pengguna, hak akses, dan pengaturan', color: '#BE185D', ink: '#FFFFFF', icon: 'gear', home: '/admin', opens: [P.system.view, P.user.view, P.setting.view, P.branch.view], paths: ['/admin'] },
 ];
 
@@ -61,8 +67,9 @@ export function workspaceOfPath(path: string): WorkspaceId | null {
  */
 export function landingAfterLogin(o: { next: string | null; permissions: Iterable<string>; lastWorkspace: string | null; openLast: boolean }): string {
   if (o.next && o.next.startsWith('/') && !o.next.startsWith('//') && o.next !== '/start') return o.next;
-  const ws = workspacesFor(o.permissions);
-  if (ws.length === 0) return '/account';
+  const all = workspacesFor(o.permissions);
+  const ws = all.filter((w) => w.landing !== false);
+  if (ws.length === 0) return all[0]?.home ?? '/account';
   if (ws.length === 1) return ws[0]!.home;
   const last = ws.find((w) => w.id === o.lastWorkspace);
   return o.openLast && last ? last.home : '/start';

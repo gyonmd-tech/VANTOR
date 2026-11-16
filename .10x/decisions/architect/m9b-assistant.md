@@ -1,0 +1,5 @@
+# Architect — M9b Asisten AI (2026-11-16)
+- ADR-035: modul `assistant` dengan `LlmProvider` (Anthropic SDK resmi + kompatibel OpenAI), pengaturan per perusahaan, key terenkripsi hanya-tulis, loop tool di server maks 5 putaran, SSE ke browser.
+- **Registri tool per modul** (arah produk lintas industri): tiap modul mengekspor `AssistantTool[]` dari `public/` (deskripsi netral, skema zod, izin, `run` lewat facade yang memeriksa izin & cabang); `assistant` hanya mengumpulkan. Batas modul (dependency-cruiser): `assistant` boleh mengimpor `*/public/assistant-tools` saja; modul lain tidak mengimpor `assistant`.
+- Instruksi sistem netral industri: nama perusahaan, modul aktif, tanggal, aturan jawaban (angka dari tool, sebut sumber, akui bila tidak tahu/di luar izin).
+- Mode gagal: penyedia mati/kuota habis → pesan jelas, tanpa jawaban karangan; tool error → `is_error` ke model + catatan di log; model meminta tool di luar daftar → ditolak; loop > 5 putaran → jawaban sebagian + saran mempersempit pertanyaan.

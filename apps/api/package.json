@@ -17,6 +17,7 @@
     "accounting:replay": "tsc -p tsconfig.build.json && node --enable-source-maps dist/cli/accounting-replay.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
     "@nestjs/common": "^12.4.0",
     "@nestjs/core": "^12.4.0",
     "@nestjs/platform-express": "^12.4.0",

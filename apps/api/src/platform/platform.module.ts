@@ -11,6 +11,7 @@ import { OutboxService } from './outbox/outbox.service.js';
 import { EventLogHandler } from './outbox/event-log.handler.js';
 import { PermissionSyncService } from './permissions/permission-sync.service.js';
 import { DataHubRegistry } from './datahub/importer.js';
+import { AssistantToolRegistry } from './assistant/tool-registry.js';
 
 /**
  * Shared kernel: cross-cutting services every module may use (DB, auth, audit, outbox, errors).
@@ -27,10 +28,11 @@ import { DataHubRegistry } from './datahub/importer.js';
     EventLogHandler,
     PermissionSyncService,
     DataHubRegistry,
+    AssistantToolRegistry,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     { provide: APP_PIPE, useFactory: createValidationPipe },
   ],
-  exports: [AppConfig, PrismaService, SessionService, AuditService, OutboxService, DataHubRegistry],
+  exports: [AppConfig, PrismaService, SessionService, AuditService, OutboxService, DataHubRegistry, AssistantToolRegistry],
 })
 export class PlatformModule {}

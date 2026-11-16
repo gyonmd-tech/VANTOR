@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { PurchasingAssistantTools } from './purchasing.tools.js';
 import { PurchasingFacade } from './public/purchasing.facade.js';
 import { PurchasingController } from './http/purchasing.controller.js';
 import { PurchasingScope } from './application/support.js';
@@ -14,7 +15,7 @@ import { PurchasingApprovalHandler } from './application/approval.handler.js';
 @Global()
 @Module({
   controllers: [PurchasingController],
-  providers: [PurchasingScope, RequestsService, OrdersService, ReceiptsService, ReturnsService, InvoicesService, PurchasingReportsService, PurchasingApprovalHandler, PurchasingFacade],
+  providers: [PurchasingScope, RequestsService, OrdersService, ReceiptsService, ReturnsService, InvoicesService, PurchasingReportsService, PurchasingApprovalHandler, PurchasingFacade, PurchasingAssistantTools],
   exports: [PurchasingFacade],
 })
 export class PurchasingModule {}

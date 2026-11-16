@@ -3,6 +3,7 @@ import { analyticsQuerySchema, forecastQuerySchema, P, trendQuerySchema, type An
 import { RequirePermission } from '../../platform/auth/actor.js';
 import type { PermissionDef } from '../../platform/permissions/permission-registry.js';
 import { AnalyticsService } from './analytics.service.js';
+import { AnalyticsAssistantTools } from './analytics.tools.js';
 
 export const ANALYTICS_PERMISSIONS: PermissionDef[] = [
   { key: P.analytics.sales, description: 'Analitik penjualan (grosir & toko, margin, ABC/XYZ)' },
@@ -60,5 +61,5 @@ class AnalyticsController {
   }
 }
 
-@Module({ controllers: [AnalyticsController], providers: [AnalyticsService] })
+@Module({ controllers: [AnalyticsController], providers: [AnalyticsService, AnalyticsAssistantTools] })
 export class AnalyticsModule {}

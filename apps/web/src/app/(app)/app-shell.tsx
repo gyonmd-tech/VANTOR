@@ -15,6 +15,7 @@ import { useUserCards } from '@/features/profile/api';
 import { useNavTree } from '@/features/shell/nav';
 import { useActiveWorkspace, WorkspaceGlyph } from '@/features/workspace/workspace';
 import { useNavPrefs } from '@/features/shell/prefs';
+import { AskAiButton } from '@/features/assistant/panel';
 import { NAV_SEARCH_ID, NavTree } from '@/features/shell/sidebar';
 import { api, ApiError } from '@/lib/api';
 
@@ -134,6 +135,7 @@ function DesktopSidebar({ onLogout }: { onLogout: () => void }) {
         <WorkspaceSwitch rail={rail} />
         <NavTree sections={sections} pathname={pathname} mode={rail ? 'rail' : 'wide'} openGroups={prefs.open} onToggle={toggleGroup} />
         <div className={clsx('mt-auto flex flex-col gap-2.5', rail && 'items-center')}>
+          {pathname.startsWith('/assistant') ? null : <AskAiButton variant={rail ? 'icon' : 'pill'} className={rail ? undefined : 'w-full justify-center'} />}
           <ApprovalCard pending={pending} rail={rail} />
           <UserCard rail={rail} onLogout={onLogout} />
         </div>
@@ -164,10 +166,13 @@ function MobileHeader({ onLogout }: { onLogout: () => void }) {
         </button>
         <Brand />
       </div>
-      <button type="button" onClick={onLogout} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium">
-        <IconLogout size={15} />
-        Keluar
-      </button>
+      <div className="flex items-center gap-2">
+        {pathname.startsWith('/assistant') ? null : <AskAiButton variant="icon" />}
+        <button type="button" onClick={onLogout} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium">
+          <IconLogout size={15} />
+          Keluar
+        </button>
+      </div>
       <dialog
         ref={ref}
         onClose={() => setOpen(false)}
@@ -218,7 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useMenuShortcut();
 
   useEffect(() => {
-    if (me.error instanceof ApiError && me.error.status === 401) router.replace('/login');
+    if (me.error instanceof ApiError && me.error.status === 401) router.replace(`/login?expired=1&next=${encodeURIComponent(window.location.pathname)}`);
   }, [me.error, router]);
 
   async function logout() {

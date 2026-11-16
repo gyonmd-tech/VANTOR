@@ -13,6 +13,7 @@ import { CashSummary, DistStatus, day, estimateInvoice, stopKindLabel } from '@/
 import { dismiss, enqueue, startQueue, useOnline, useQueue, type QueuedOp } from '@/features/driver/queue';
 import { api, ApiError } from '@/lib/api';
 import { formatQty, formatRupiah } from '@/lib/format';
+import { AskAiButton } from '@/features/assistant/panel';
 
 const CACHE = 'vantor.driver.trips';
 const readCache = (): TripDto[] | undefined => {
@@ -118,6 +119,7 @@ export function DriverApp() {
           <span className="block text-xs text-muted">Halaman sopir</span>
         </span>
         <Badge tone={online ? 'success' : 'warning'}>{online ? 'Online' : 'Tanpa sinyal'}</Badge>
+        <AskAiButton variant="link" />
         <button type="button" onClick={() => void logout()} className="text-[13px] text-primary hover:underline">Keluar</button>
       </header>
 

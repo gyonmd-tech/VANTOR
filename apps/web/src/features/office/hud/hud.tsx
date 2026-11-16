@@ -202,7 +202,7 @@ export function RoleCard({ id, st, canOpen, onClose }: { id: OfficeRoleId; st: O
 }
 
 /** Narrator dialogue: types the current line out like a game. */
-export function Narrator({ line }: { line: Narration | null }) {
+export function Narrator({ line, onAsk }: { line: Narration | null; onAsk?: () => void }) {
   const [shown, setShown] = useState(0);
   const text = line?.text ?? 'Selamat datang di kantor PT Sumber Makmur. Putar ulang sebuah hari atau pantau langsung.';
   useEffect(() => {
@@ -219,7 +219,14 @@ export function Narrator({ line }: { line: Narration | null }) {
     <div className={`${s.hud} ${s.panel} ${s.dialog}`} aria-live="polite">
       <Portrait role={null} />
       <div>
-        <div className={s.who}>Vantor AI · {about ? `tentang ${about}` : 'Narator'}</div>
+        <div className={s.whoRow}>
+          <span className={s.who}>Vantor AI · {about ? `tentang ${about}` : 'Narator'}</span>
+          {onAsk ? (
+            <button type="button" className={s.ask} onClick={onAsk}>
+              Tanya Vantor AI ›
+            </button>
+          ) : null}
+        </div>
         <p>
           <span>{text.slice(0, shown)}</span>
           <span className={s.caret} aria-hidden />

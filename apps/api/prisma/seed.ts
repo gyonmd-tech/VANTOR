@@ -209,7 +209,8 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     });
     roleIds[r.code] = role.id;
     // ADR-030: 'ALL' (ADMIN) excludes permissions marked admin: false (the simulator clock).
-    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : [...r.permissions, ...(M8_GRANTS[r.code] ?? []), ...(M9_GRANTS[r.code] ?? [])];
+    // M9b (ADR-035): every role may ask the assistant (its tools still follow each role's permissions).
+    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : [...r.permissions, ...(M8_GRANTS[r.code] ?? []), ...(M9_GRANTS[r.code] ?? []), 'assistant.chat.use'];
     await db.rolePermission.createMany({
       data: keys.map((k) => ({ roleId: role.id, permissionKey: k })),
       skipDuplicates: true,

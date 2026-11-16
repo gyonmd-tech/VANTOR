@@ -18,6 +18,8 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   /** ADR-030: honour the simulator's `x-sim-date` (never in production). */
   SIMULATION_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** ADR-035: encrypts the Asisten AI provider key at rest (any long random string). */
+  AI_SETTINGS_KEY: z.string().min(16).optional(),
 });
 
 /** Typed, validated configuration. Injected as a provider so tests can override it. */
@@ -30,6 +32,7 @@ export class AppConfig {
   readonly outboxWorker: boolean;
   readonly logLevel: string;
   readonly simulationEnabled: boolean;
+  readonly aiSettingsKey: string | null;
 
   constructor(env: NodeJS.ProcessEnv = process.env) {
     const e = schema.parse(env);
@@ -41,6 +44,7 @@ export class AppConfig {
     this.outboxWorker = e.OUTBOX_WORKER === 'on';
     this.logLevel = e.LOG_LEVEL;
     this.simulationEnabled = e.SIMULATION_ENABLED === 'true' && e.NODE_ENV !== 'production';
+    this.aiSettingsKey = e.AI_SETTINGS_KEY ?? null;
   }
 
   get isProduction(): boolean {

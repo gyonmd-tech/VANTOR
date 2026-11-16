@@ -20,6 +20,8 @@ export const P = {
   sim: { clock: 'core.sim.clock' },
   /** M8 Analitik (ADR-031): one permission per topic page. */
   analytics: { sales: 'analytics.sales.view', stock: 'analytics.stock.view', finance: 'analytics.finance.view', store: 'analytics.store.view', delivery: 'analytics.delivery.view' },
+  /** M9b Asisten AI (ADR-035): ask (every role), configure the provider, read the question log. */
+  assistant: { use: 'assistant.chat.use', settings: 'assistant.settings.manage', logs: 'assistant.log.view' },
   /** M9a Kantor 3D (ADR-033): watch the office (Replay & Live). Read-only. */
   office: { view: 'office.scene.view' },
   audit: { view: 'core.audit.view' },
@@ -130,6 +132,9 @@ export const PERMISSION_GROUPS: { module: string; label: string }[] = [
   { module: 'core.system', label: 'Analitik sistem' },
   { module: 'core.audit', label: 'Audit log' },
   { module: 'office.scene', label: 'Kantor 3D' },
+  { module: 'assistant.chat', label: 'Asisten AI: bertanya' },
+  { module: 'assistant.settings', label: 'Asisten AI: pengaturan' },
+  { module: 'assistant.log', label: 'Asisten AI: log pertanyaan' },
   { module: 'inventory.stock', label: 'Stok' },
   { module: 'inventory.transfer', label: 'Transfer stok' },
   { module: 'inventory.count', label: 'Stock opname' },

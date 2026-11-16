@@ -10,7 +10,7 @@ import { useMe } from '@/features/auth/use-me';
 import { roleLabel } from '@/features/dashboard/roles';
 import { useAttention, type Attention } from '@/features/workspace/attention';
 import { useMyWorkspaces, useSetWorkspacePref, useWorkspacePref, WorkspaceGlyph } from '@/features/workspace/workspace';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useApprovalCount } from '@/features/admin/api';
 
 const greeting = () => {
@@ -102,8 +102,12 @@ function WorkspaceCard({ w, att, last, onOpen }: { w: WorkspaceDef; att?: Attent
 export function Start() {
   const router = useRouter();
   const qc = useQueryClient();
-  const { data: me } = useMe();
+  const { data: me, error: meError } = useMe();
   const all = useMyWorkspaces();
+  // An expired session: back to the sign-in page (the app shell does the same), not an empty page.
+  useEffect(() => {
+    if (meError instanceof ApiError && meError.status === 401) router.replace('/login?expired=1&next=%2Fstart');
+  }, [meError, router]);
   const pref = useWorkspacePref(all.length > 1);
   const save = useSetWorkspacePref();
   const att = useAttention(all);

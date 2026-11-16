@@ -4,6 +4,21 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.10.1] — 2026-11-16 — M9b Asisten AI
+
+### Ditambahkan
+- **Asisten AI** (ruang kerja baru, menu `/assistant`, untuk semua karyawan): tanya data perusahaan dengan bahasa sehari-hari — penjualan, produk & pelanggan teratas, stok dan stok kritis, umur piutang, piutang per pelanggan, toko, pengiriman hari ini, status dokumen per nomor (SO, faktur, PO, penerimaan barang, trip). Jawaban berupa teks + tabel dari data sebenarnya + "Sumber · data per …" + tombol **Buka ›** ke halamannya, 👍/👎, riwayat percakapan, contoh pertanyaan sesuai izin, sisa kuota hari ini. Asisten hanya membaca dan memakai izin serta cabang si penanya.
+- **Tombol Tanya AI**: panel samping dari semua halaman aplikasi (juga header HP), layar kasir, halaman sopir, dan **Tanya Vantor AI ›** di narator Kantor 3D. Kasir dan sopir tetap langsung ke layar kerjanya setelah masuk.
+- **Administrasi › Asisten AI**: pilih layanan AI — Claude (Opus/Sonnet/Haiku 5.5) atau layanan kompatibel OpenAI apa pun (layanan gratis seperti Gemini, model lokal); API key disimpan terenkripsi dan tidak pernah ditampilkan lagi; **Uji koneksi** (termasuk apakah model bisa memakai alat); harga per 1 juta token untuk menghitung biaya dalam Rupiah; batas per orang per hari dan batas perusahaan (anggaran Rp untuk model berbayar, jumlah pertanyaan untuk model gratis); peringatan bila layanan berjalan di luar server. Tab **Pemakaian** (30 hari: pertanyaan, token, biaya, per orang, 👍/👎, perkiraan biaya bulanan di tiap model Claude) dan **Log pertanyaan** (saring orang/tanggal/👎, rincian langkah alat, hapus). Log disimpan 90 hari.
+
+### Diperbaiki
+- Sesi yang sudah kedaluwarsa tidak lagi membuat halaman pilih ruang kerja kosong — langsung ke halaman masuk.
+
+### Teknis
+- Modul API `assistant`: `POST /api/v1/assistant/ask` (Server-Sent Events), riwayat, umpan balik, kuota, dan endpoint Admin; registri alat per modul (modul baru cukup mendaftarkan alatnya); adaptor `@anthropic-ai/sdk` + adaptor kompatibel OpenAI; tabel `core.ai_settings`, `core.ai_conversations`, `core.ai_messages`; variabel `.env` baru `AI_SETTINGS_KEY` (kunci enkripsi API key).
+- Proxy `/api` web menunggu sampai 150 dtk (jawaban multi-langkah).
+- `apps/api/scripts/assistant-trial.mjs`: uji nyata dengan penyedia sungguhan.
+
 ## [0.10.0] — 2026-11-16 — M9a Kantor 3D
 
 ### Ditambahkan
