@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { InventoryAssistantTools } from './inventory.tools.js';
 import { InventoryController } from './http/inventory.controller.js';
 import { StockEngine } from './application/stock-engine.js';
 import { InventoryScope } from './application/support.js';
@@ -26,6 +27,7 @@ import { ProposalsService } from './application/proposals.service.js';
     TransfersService,
     CountsService,
     StockQueriesService,
+    InventoryAssistantTools,
     SummaryService,
     StocksImporter,
     ReorderImporter,

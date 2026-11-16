@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { SalesAssistantTools } from './sales.tools.js';
 import { SalesController } from './http/sales.controller.js';
 import { SalesScope } from './application/support.js';
 import { OrdersService } from './application/orders.service.js';
@@ -13,7 +14,7 @@ import { SalesFacade } from './public/sales.facade.js';
 @Global()
 @Module({
   controllers: [SalesController],
-  providers: [SalesScope, OrdersService, DeliveriesService, ReceivablesService, SalesReturnsService, SalesReportsService, SalesApprovalHandler, SalesFacade],
+  providers: [SalesScope, OrdersService, DeliveriesService, ReceivablesService, SalesReturnsService, SalesReportsService, SalesApprovalHandler, SalesFacade, SalesAssistantTools],
   exports: [SalesFacade],
 })
 export class SalesModule {}

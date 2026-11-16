@@ -21,6 +21,7 @@ import { DistributionModule } from './modules/distribution/distribution.module.j
 import { PosModule } from './modules/pos/pos.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { OfficeModule } from './modules/office/office.module.js';
+import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { HealthController } from './health.controller.js';
 
 const isDev = (process.env.NODE_ENV ?? 'development') === 'development';
@@ -59,6 +60,7 @@ const isDev = (process.env.NODE_ENV ?? 'development') === 'development';
     PosModule,
     AnalyticsModule,
     OfficeModule,
+    AssistantModule,
   ],
   controllers: [HealthController],
 })
