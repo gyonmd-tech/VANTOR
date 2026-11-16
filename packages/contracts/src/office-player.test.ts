@@ -49,6 +49,8 @@ describe('pemutar Kantor 3D (ADR-033 §4)', () => {
     expect(end.tripsDone).toBe(1);
     expect(end.queue).toBe(0);
     expect(end.status.fin).toBe('Setoran toko masuk');
+    expect(end.grToday).toBe(1);
+    expect(end.sessionsClosed).toBe(1);
   });
 
   it('gelembung dibatasi dan peran mendapat statusnya', () => {

@@ -1,9 +1,10 @@
 'use client';
 /* eslint-disable react-hooks/immutability -- three.js objects built once are moved every frame inside useFrame (R3F's imperative loop), never during render. */
 
-import { useMemo, useRef, type RefObject } from 'react';
+import { useMemo, type RefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { spot, type Positions } from './positions';
 import { OFFICE_ANCHORS, OFFICE_ROLES, OFFICE_ROUTINES, officeRole, wibHour, type OfficeAccessory, type OfficeRoleId, type OfficeSceneState } from '@vantor/contracts';
 
 /** A person built from boxes (ADR-033 §3), with limbs we can swing. */
@@ -157,7 +158,7 @@ const MEETING: Look[] = ['#0f766e', '#b45309', '#4338ca'].map((shirt) => ({ shir
  * Everyone in the office. Roles act on the player state (truck loading, queue, meeting…); the rest
  * follow the day's routines (OF-R06). Reads `stateRef` every frame — no React re-render per frame.
  */
-export function People({ stateRef, seats, onRolePositions }: { stateRef: RefObject<OfficeSceneState>; seats: [number, number][]; onRolePositions?: (p: Partial<Record<OfficeRoleId, THREE.Vector3 | null>>) => void }) {
+export function People({ stateRef, seats, positionsRef }: { stateRef: RefObject<OfficeSceneState>; seats: [number, number][]; positionsRef: RefObject<Positions> }) {
   const cast = useMemo(() => {
     const roles = Object.fromEntries(OFFICE_ROLES.map((r) => [r.id, buildPerson(r.outfit)])) as Record<OfficeRoleId, Rig>;
     const queue = CUSTOMERS.map(buildPerson);
@@ -179,7 +180,6 @@ export function People({ stateRef, seats, onRolePositions }: { stateRef: RefObje
   const staffSeats = useMemo(() => [0, 2, 4, 6, 7].map((i) => seats[i] ?? seats[0]!), [seats]);
   const adpSeat = seats[1] ?? officeRole('adp').home;
   const pray = useMemo(() => staffSeats.slice(0, 2).map((s, i) => [[s[0], s[1]], [s[0], 12.6], [43.5, 10.5], [43.6, 5.4], [47.6, 4.8], [[49.3, 50.7][i]!, OFFICE_ANCHORS.musholla.z]] as Pt[]), [staffSeats]);
-  const tmp = useRef(new THREE.Vector3());
 
   useFrame(({ clock }) => {
     const s = stateRef.current;
@@ -286,13 +286,10 @@ export function People({ stateRef, seats, onRolePositions }: { stateRef: RefObje
     walk(cast.reception, false, t);
     walk(cast.guest, false, t);
 
-    if (onRolePositions) {
-      const out: Partial<Record<OfficeRoleId, THREE.Vector3 | null>> = {};
-      for (const r of OFFICE_ROLES) {
-        const p = R[r.id];
-        out[r.id] = p.root.visible ? tmp.current.copy(p.root.position).clone() : null;
-      }
-      onRolePositions(out);
+    for (const r of OFFICE_ROLES) {
+      const sp = spot(positionsRef.current, r.id);
+      sp.on = R[r.id].root.visible;
+      sp.p.copy(R[r.id].root.position);
     }
   });
 

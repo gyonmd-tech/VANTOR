@@ -42,7 +42,19 @@ export type OfficePlayer = {
  * One player for both modes (OF-R04): Replay folds the day's events up to a scene clock that runs
  * `speed`× real time; Live applies each event of `/events/stream` as it arrives on the wall clock.
  */
-export function useOfficePlayer(o: { mode: PlayerMode; date: string | null; storeId: string | null; speed: Speed; playing: boolean }): OfficePlayer {
+export function useOfficePlayer(o: {
+  mode: PlayerMode;
+  date: string | null;
+  storeId: string | null;
+  speed: Speed;
+  playing: boolean;
+  /** Events just applied (the narrator listens); `reset` after a seek or a new day. */
+  onApplied?: (events: OfficeEvent[], reset: boolean) => void;
+}): OfficePlayer {
+  const applied = useRef(o.onApplied);
+  useEffect(() => {
+    applied.current = o.onApplied;
+  });
   const replay = useQuery({
     queryKey: ['office', 'replay', o.date, o.storeId],
     queryFn: () => api<OfficeReplayDto>('/office/replay', { query: { date: o.date!, ...(o.storeId ? { storeId: o.storeId } : {}) } }),
@@ -64,6 +76,7 @@ export function useOfficePlayer(o: { mode: PlayerMode; date: string | null; stor
     timeRef.current = range[0];
     cursor.current = 0;
     stateRef.current = initialSceneState(new Date(range[0]).toISOString());
+    applied.current?.([], true);
   }, [range, events]);
 
   // Replay clock: advance, apply due events incrementally, publish to the HUD at ~10 Hz.
@@ -78,8 +91,14 @@ export function useOfficePlayer(o: { mode: PlayerMode; date: string | null; stor
       if (o.playing) timeRef.current = Math.min(range[1], timeRef.current + dt * o.speed);
       const iso = new Date(timeRef.current).toISOString();
       let s = stateRef.current;
-      while (cursor.current < events.length && events[cursor.current]!.at <= iso) s = reduceOffice(s, events[cursor.current++]!);
+      const fresh: OfficeEvent[] = [];
+      while (cursor.current < events.length && events[cursor.current]!.at <= iso) {
+        const e = events[cursor.current++]!;
+        fresh.push(e);
+        s = reduceOffice(s, e);
+      }
       stateRef.current = { ...s, at: iso };
+      if (fresh.length) applied.current?.(fresh, false);
       if (now - lastUi > UI_MS) {
         lastUi = now;
         setUi({ state: stateRef.current, time: timeRef.current });
@@ -99,7 +118,10 @@ export function useOfficePlayer(o: { mode: PlayerMode; date: string | null; stor
     es.onerror = () => setConnected(false);
     es.addEventListener('office', (m) => {
       const parsed = officeEventSchema.safeParse(JSON.parse((m as MessageEvent<string>).data));
-      if (parsed.success) stateRef.current = reduceOffice(stateRef.current, { ...parsed.data, at: parsed.data.at });
+      if (parsed.success) {
+        stateRef.current = reduceOffice(stateRef.current, parsed.data);
+        applied.current?.([parsed.data], false);
+      }
     });
     const t = setInterval(() => {
       timeRef.current = Date.now();
@@ -120,6 +142,7 @@ export function useOfficePlayer(o: { mode: PlayerMode; date: string | null; stor
     stateRef.current = sceneAt(events, new Date(range[0]).toISOString(), iso);
     cursor.current = events.findIndex((e) => e.at > iso);
     if (cursor.current < 0) cursor.current = events.length;
+    applied.current?.([], true);
     setUi({ state: stateRef.current, time: timeRef.current });
   };
   const nextEventAt = useMemo(() => {

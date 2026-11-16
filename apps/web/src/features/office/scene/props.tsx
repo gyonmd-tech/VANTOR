@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { OFFICE_ANCHORS, type OfficeSceneState } from '@vantor/contracts';
 import { truckX } from './people';
+import { spot, type Positions } from './positions';
 
 const box = (g: THREE.Object3D, w: number, h: number, d: number, c: string, x: number, y: number, z: number, glow = false) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c, emissive: glow ? c : '#000000', emissiveIntensity: glow ? 0.7 : 0 }));
@@ -16,7 +17,7 @@ const box = (g: THREE.Object3D, w: number, h: number, d: number, c: string, x: n
 };
 
 /** The company truck (faces the gate): loads at the dock, leaves on TRIP_DEPARTED, returns on TRIP_RETURNED. */
-export function Truck({ stateRef }: { stateRef: RefObject<OfficeSceneState> }) {
+export function Truck({ stateRef, positionsRef }: { stateRef: RefObject<OfficeSceneState>; positionsRef: RefObject<Positions> }) {
   const g = useMemo(() => {
     const t = new THREE.Group();
     box(t, 8.2, 0.4, 2.6, '#2a2f3a', 1, 0.8, 0);
@@ -33,6 +34,9 @@ export function Truck({ stateRef }: { stateRef: RefObject<OfficeSceneState> }) {
     const x = s ? truckX(s) : OFFICE_ANCHORS.dock.x;
     g.visible = x !== null && x > -12;
     if (x !== null) g.position.set(x, 0, OFFICE_ANCHORS.dock.z);
+    const sp = spot(positionsRef.current, 'truck');
+    sp.on = g.visible;
+    sp.p.copy(g.position);
   });
   return <primitive object={g} />;
 }

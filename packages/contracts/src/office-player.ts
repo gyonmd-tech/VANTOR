@@ -23,6 +23,9 @@ export type OfficeSceneState = {
   tripsOut: number;
   tripsDone: number;
   ordersToday: number;
+  /** Supplier deliveries received and store sessions closed today (day missions). */
+  grToday: number;
+  sessionsClosed: number;
   kpi: OfficeKpi | null;
   /** Newest last; the scene shows those younger than a few seconds of real time. */
   bubbles: OfficeBubble[];
@@ -42,6 +45,8 @@ export function initialSceneState(at: string): OfficeSceneState {
     tripsOut: 0,
     tripsDone: 0,
     ordersToday: 0,
+    grToday: 0,
+    sessionsClosed: 0,
     kpi: null,
     bubbles: [],
     status: {},
@@ -79,6 +84,7 @@ export function reduceOffice(s: OfficeSceneState, e: OfficeEvent): OfficeSceneSt
       break;
     case 'GR_POSTED':
       n.racks.B = clamp(s.racks.B + 2, 0, 6);
+      n.grToday = s.grToday + 1;
       say('gud', 'Barang supplier masuk');
       break;
     case 'TRIP_DEPARTED':
@@ -109,6 +115,7 @@ export function reduceOffice(s: OfficeSceneState, e: OfficeEvent): OfficeSceneSt
       break;
     case 'SESSION_CLOSED':
       n.queue = 0;
+      n.sessionsClosed = s.sessionsClosed + 1;
       say('kas', 'Sesi kasir ditutup');
       say('fin', 'Setoran toko masuk');
       break;

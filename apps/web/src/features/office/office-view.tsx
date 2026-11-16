@@ -2,27 +2,26 @@
 
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { useMemo, useState } from 'react';
-import { P, type OfficeRoom } from '@vantor/contracts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NarratorQueue, officeRole, P, type Narration, type OfficeEvent, type OfficeRoleId, type OfficeRoom } from '@vantor/contracts';
 import { useHydrated, useMe } from '@/features/auth/use-me';
 import type { OfficeQuality } from './scene/office-canvas';
+import type { Positions } from './scene/positions';
 import { SPEEDS, useOfficePlayer, useReplayDays, type PlayerMode, type Speed } from './player/use-office-player';
-
-const clockFmt = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' });
-const dayFmt = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+import { hudStyles as s, Minimap, NameTags, Narrator, Quests, Resources, RoleCard, Roster, TopLeft } from './hud/hud';
 
 // three.js + R3F load on this page only (ADR-033 §1).
 const OfficeCanvas = dynamic(() => import('./scene/office-canvas').then((m) => m.OfficeCanvas), {
   ssr: false,
-  loading: () => <div className="grid h-full place-items-center font-mono text-sm text-white/70">Memuat kantor…</div>,
+  loading: () => <div className="grid h-full place-items-center text-sm text-white/70">Memuat kantor…</div>,
 });
 
-const QUALITIES: [OfficeQuality, string][] = [
-  ['hd', 'HD'],
-  ['halus', 'Halus'],
-  ['retro', 'Retro'],
-];
+const clockFmt = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' });
+const dayFmt = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const longDayFmt = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 const STORAGE = 'vantor.office.quality';
+/** How long a speech bubble stays, in real time. */
+const BUBBLE_MS = 3500;
 
 function webglOk(): boolean {
   try {
@@ -52,18 +51,58 @@ function storedQuality(): OfficeQuality {
   return window.innerWidth < 900 ? 'halus' : 'hd';
 }
 
-/** Kantor 3D (M9a): the office built from the shared layout; HUD, people and replay come next. */
+/** Kantor 3D (M9a, ADR-033): the office, its people, and the game HUD over Replay or Live. */
 export function OfficeView() {
   const { data: me } = useMe();
   const hydrated = useHydrated();
+  const perms = new Set(me?.permissions ?? []);
+  const allowed = perms.has(P.office.view);
+
   const [chosen, setChosen] = useState<OfficeQuality | null>(null);
   const [hover, setHover] = useState<OfficeRoom | null>(null);
   const [picked, setPicked] = useState<OfficeRoom | null>(null);
+  const [focus, setFocus] = useState<OfficeRoleId | null>(null);
+  const [mode, setMode] = useState<PlayerMode>('replay');
+  const [pickedDate, setDate] = useState<string | null>(null);
+  const [pickedStore, setStore] = useState<string | null>(null);
+  const [speed, setSpeed] = useState<Speed>(900);
+  const [playing, setPlaying] = useState(true);
+  const [line, setLine] = useState<Narration | null>(null);
+
   // Browser-only facts, read once the page is hydrated (the server render shows the frame only).
   const env = useMemo(() => (hydrated ? { gl: webglOk(), reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches, quality: storedQuality() } : null), [hydrated]);
   const quality = chosen ?? env?.quality ?? 'hd';
-  const gl = env?.gl ?? null;
   const reduced = env?.reduced ?? false;
+
+  const days = useReplayDays(allowed && mode === 'replay');
+  const date = pickedDate ?? latestFullDay(days.data?.days ?? []);
+  const storeId = pickedStore ?? days.data?.stores[0]?.id ?? null;
+
+  // Narrator: template lines (Q4 C) paced so a fast replay stays readable.
+  const queue = useRef(new NarratorQueue(3500, 6));
+  const onApplied = useCallback((events: OfficeEvent[], reset: boolean) => {
+    if (reset) queue.current.clear();
+    for (const e of events) queue.current.offer(e);
+  }, []);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const n = queue.current.take(performance.now());
+      if (n) setLine(n);
+    }, 250);
+    return () => clearInterval(t);
+  }, []);
+
+  const player = useOfficePlayer({ mode, date, storeId, speed, playing, onApplied });
+  const positionsRef = useRef<Positions>({});
+  const focusRef = useRef<OfficeRoleId | null>(null);
+  const tagEls = useRef<Record<string, HTMLElement | null>>({});
+  useEffect(() => {
+    focusRef.current = focus;
+  }, [focus]);
+
+  if (me && !allowed) {
+    return <p className="rounded-2xl bg-surface p-6 text-sm text-muted">Kantor 3D hanya untuk Direktur, manajer, dan Admin.</p>;
+  }
   const choose = (q: OfficeQuality) => {
     setChosen(q);
     try {
@@ -72,48 +111,28 @@ export function OfficeView() {
       /* ignore */
     }
   };
-  const perms = new Set(me?.permissions ?? []);
-  const allowed = perms.has(P.office.view);
-  const [mode, setMode] = useState<PlayerMode>('replay');
-  const [pickedDate, setDate] = useState<string | null>(null);
-  const [pickedStore, setStore] = useState<string | null>(null);
-  const [speed, setSpeed] = useState<Speed>(900);
-  const [playing, setPlaying] = useState(true);
-  const days = useReplayDays(allowed && mode === 'replay');
-  // Default: the latest full day (a run stopped mid-day leaves a short last day), the first store.
-  const date = pickedDate ?? latestFullDay(days.data?.days ?? []);
-  const storeId = pickedStore ?? days.data?.stores[0]?.id ?? null;
-  const player = useOfficePlayer({ mode, date, storeId, speed, playing });
-  if (me && !allowed) {
-    return <p className="rounded-2xl bg-surface p-6 text-sm text-muted">Kantor 3D hanya untuk Direktur, manajer, dan Admin.</p>;
-  }
   const onRoom = (r: OfficeRoom | null, click: boolean) => {
     setHover(r);
-    if (click) setPicked(r);
+    if (click) {
+      setPicked(r);
+      if (r) setFocus(null);
+    }
+  };
+  const pickRole = (id: OfficeRoleId | null) => {
+    setFocus(id);
+    setPicked(null);
   };
   const link = picked?.link;
-  const canOpen = !!link && perms.has(link.permission);
+  const st = player.state;
+  const dayTag = days.data?.days.find((d) => d.date === date)?.tag ?? null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-3 px-1">
+    <div className="flex min-w-0 flex-col gap-3">
+      <header className="flex flex-wrap items-end gap-3 px-1">
         <div className="min-w-0 flex-[1_1_320px]">
           <p className="text-[13px] text-muted">Kantor 3D</p>
           <h1 className="text-[28px] leading-tight font-normal tracking-tight">PT Sumber Makmur</h1>
-          <p className="mt-1 text-[13px] text-muted">Seret untuk memutar, scroll untuk zoom. Klik ruangan untuk membuka modulnya.</p>
-        </div>
-        <div role="group" aria-label="Ketajaman gambar" className="flex gap-1 rounded-full bg-surface p-1">
-          {QUALITIES.map(([q, label]) => (
-            <button
-              key={q}
-              type="button"
-              aria-pressed={quality === q}
-              onClick={() => choose(q)}
-              className={`h-8 rounded-full px-3.5 text-[13px] font-medium ${quality === q ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}
-            >
-              {label}
-            </button>
-          ))}
+          <p className="mt-1 text-[13px] text-muted">Seret untuk memutar, scroll untuk zoom. Klik ruangan atau papan nama untuk membuka modulnya.</p>
         </div>
       </header>
 
@@ -146,9 +165,9 @@ export function OfficeView() {
             <label className="flex items-center gap-1.5">
               <span className="text-muted">Toko</span>
               <select aria-label="Toko" value={storeId ?? ''} onChange={(e) => setStore(e.target.value)} className="h-9 rounded-lg bg-surface-2 px-2">
-                {(days.data?.stores ?? []).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.code}
+                {(days.data?.stores ?? []).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.code}
                   </option>
                 ))}
               </select>
@@ -164,16 +183,7 @@ export function OfficeView() {
               ))}
             </div>
             {player.range ? (
-              <input
-                type="range"
-                aria-label="Jam"
-                min={player.range[0]}
-                max={player.range[1]}
-                step={60_000}
-                value={player.time}
-                onChange={(e) => player.seek(Number(e.target.value))}
-                className="min-w-[140px] flex-1 accent-foreground"
-              />
+              <input type="range" aria-label="Jam" min={player.range[0]} max={player.range[1]} step={60_000} value={player.time} onChange={(e) => player.seek(Number(e.target.value))} className="min-w-[140px] flex-1 accent-foreground" />
             ) : null}
             <button type="button" disabled={!player.nextEventAt} onClick={() => player.nextEventAt && player.seek(player.nextEventAt - 60_000)} className="h-9 rounded-lg bg-surface-2 px-3 disabled:opacity-40">
               Kejadian berikutnya ›
@@ -190,38 +200,54 @@ export function OfficeView() {
         </span>
       </div>
 
-      <section aria-label="Kantor 3D" className="relative overflow-hidden rounded-[20px] bg-[#141a28] shadow-[0_30px_60px_-30px_rgba(8,10,18,0.8)]">
-        <div className="relative aspect-[4/3] w-full touch-none md:aspect-[16/9]" data-testid="office-scene">
-          {gl === false ? (
-            <div className="grid h-full place-items-center p-6 text-center text-sm text-white/80">Browser ini tidak mendukung WebGL — tampilan 3D tidak bisa dibuka.</div>
-          ) : gl ? (
-            <OfficeCanvas quality={quality} levels={player.state.racks} hover={hover?.id ?? null} onRoom={onRoom} reduced={reduced} stateRef={player.stateRef} />
+      <section aria-label="Kantor 3D" className={s.game}>
+        <div className={s.view} data-testid="office-scene">
+          {env?.gl === false ? (
+            <div className="grid h-full place-items-center p-6 text-center text-sm text-white/80">Browser ini tidak mendukung WebGL — tampilan 3D tidak tersedia, angka & narator tetap berjalan.</div>
+          ) : env?.gl ? (
+            <OfficeCanvas quality={quality} levels={st.racks} hover={hover?.id ?? null} onRoom={onRoom} reduced={reduced} stateRef={player.stateRef} positionsRef={positionsRef} focusRef={focusRef} tagEls={tagEls} />
           ) : null}
+          {env?.gl ? <NameTags tagEls={tagEls} state={st} focus={focus} onFocus={pickRole} bubbleMs={BUBBLE_MS * (mode === 'replay' ? speed : 1)} /> : null}
         </div>
-        {hover && !picked ? (
-          <div data-testid="office-hover" className="pointer-events-none absolute top-3 left-3 rounded-md bg-[rgba(13,16,25,0.88)] px-3 py-1.5 text-[13px] font-medium text-white">{hover.name}</div>
+
+        <TopLeft time={clockFmt.format(player.time)} day={player.time ? longDayFmt.format(player.time) : ''} tag={mode === 'replay' ? dayTag : 'Live'} quality={quality} onQuality={choose} />
+        <Resources st={st} />
+        {hover && !picked && !focus ? (
+          <div data-testid="office-hover" className="pointer-events-none absolute top-[76px] left-1/2 z-[4] -translate-x-1/2 rounded-md bg-[rgba(13,16,25,0.88)] px-3 py-1.5 text-[13px] text-white">
+            {hover.name}
+          </div>
         ) : null}
+        {focus ? <RoleCard id={focus} st={st} canOpen={perms.has(officeRole(focus).link.permission)} onClose={() => setFocus(null)} /> : null}
         {picked ? (
-          <div role="dialog" aria-label={picked.name} className="absolute bottom-3 left-1/2 flex w-[min(380px,calc(100%-24px))] -translate-x-1/2 flex-col gap-2 rounded-xl bg-[rgba(13,16,25,0.92)] p-3.5 text-white">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-[16px] font-medium">{picked.name}</h2>
-              <button type="button" onClick={() => setPicked(null)} className="text-[13px] text-white/70 hover:text-white" aria-label="Tutup">
+          <div role="dialog" aria-label={picked.name} className={`${s.hud} ${s.panel} ${s.card}`} style={{ ['--c' as string]: '#f2c230' }}>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <h3>{picked.name}</h3>
+            </div>
+            <div className={s.acts}>
+              {link ? (
+                perms.has(link.permission) ? (
+                  <Link href={link.path} className={s.btn}>
+                    Buka {link.label} ›
+                  </Link>
+                ) : (
+                  <span>{link.label} — di luar hak akses Anda</span>
+                )
+              ) : (
+                <span>Ruangan ini tidak punya halaman modul.</span>
+              )}
+              <button type="button" className={`${s.btn} ${s.ghost}`} onClick={() => setPicked(null)}>
                 Tutup
               </button>
             </div>
-            {link ? (
-              canOpen ? (
-                <Link href={link.path} className="self-start rounded-md bg-[#f2c230] px-3 py-1.5 text-[13px] font-semibold text-[#16181a]">
-                  Buka {link.label} ›
-                </Link>
-              ) : (
-                <p className="text-[13px] text-white/70">{link.label} — di luar hak akses Anda.</p>
-              )
-            ) : (
-              <p className="text-[13px] text-white/70">Ruangan ini tidak punya halaman modul.</p>
-            )}
           </div>
         ) : null}
+
+        <div className={s.low}>
+          <Roster st={st} focus={focus} onFocus={pickRole} />
+          <Quests st={st} />
+          <Narrator line={line} />
+          <Minimap positionsRef={positionsRef} focus={focus} />
+        </div>
       </section>
     </div>
   );

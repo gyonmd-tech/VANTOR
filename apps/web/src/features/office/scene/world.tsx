@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { OFFICE_RACKS, OFFICE_ROOMS, OFFICE_WALLS, type OfficeRoleId, type OfficeRoom, type OfficeSceneState } from '@vantor/contracts';
+import { OFFICE_RACKS, OFFICE_ROOMS, OFFICE_WALLS, type OfficeRoom, type OfficeSceneState } from '@vantor/contracts';
 import { furniture, type Box } from './furniture';
 import { pixelTexture } from './textures';
 import { People } from './people';
+import type { Positions } from './positions';
 import { DeskSignals, KpiScreen, Truck } from './props';
 
 const WALL_COLOR = { wall: '#e7e2d8', partition: '#d9d3c7' } as const;
@@ -214,14 +215,14 @@ export function World({
   onRoom,
   reduced,
   stateRef,
-  onRolePositions,
+  positionsRef,
 }: {
   levels: Record<'A' | 'B' | 'C', number>;
   hover: string | null;
   onRoom: (r: OfficeRoom | null, click: boolean) => void;
   reduced: boolean;
   stateRef: RefObject<OfficeSceneState>;
-  onRolePositions?: (p: Partial<Record<OfficeRoleId, THREE.Vector3 | null>>) => void;
+  positionsRef: RefObject<Positions>;
 }) {
   const f = useMemo(() => furniture(), []);
   return (
@@ -232,10 +233,10 @@ export function World({
       <Goods boxes={f.goods} />
       <Racks levels={levels} />
       <ServerLeds reduced={reduced} />
-      <Truck stateRef={stateRef} />
+      <Truck stateRef={stateRef} positionsRef={positionsRef} />
       <DeskSignals stateRef={stateRef} reduced={reduced} />
       <KpiScreen stateRef={stateRef} />
-      <People stateRef={stateRef} seats={f.seats} onRolePositions={onRolePositions} />
+      <People stateRef={stateRef} seats={f.seats} positionsRef={positionsRef} />
     </>
   );
 }

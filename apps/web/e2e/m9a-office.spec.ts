@@ -70,4 +70,16 @@ test('Kantor 3D: replay satu hari berjalan dan karakter bereaksi', async ({ page
   await page.getByRole('slider', { name: 'Jam' }).fill(String(Date.parse(`${day}T17:30:00+07:00`)));
   await page.waitForTimeout(1200);
   if (shots) await page.screenshot({ path: `${shots}/m9a-office-replay-1730.png` });
+
+  // HUD: name tags, narrator, missions; the Tim list follows a role and opens its card.
+  await expect(page.getByRole('button', { name: /^Kasir: / })).toBeVisible();
+  await expect(page.getByText(/Vantor AI · /)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Misi hari ini' })).toBeVisible();
+  await page.getByLabel('Tim').getByRole('button', { name: /^Direktur/ }).click();
+  const card = page.getByRole('dialog', { name: 'Direktur' });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('link', { name: /Buka Analitik › Penjualan/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Putar' }).click();
+  await page.waitForTimeout(2500);
+  if (shots) await page.screenshot({ path: `${shots}/m9a-office-hud.png` });
 });
