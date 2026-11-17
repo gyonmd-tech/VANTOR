@@ -51,7 +51,7 @@ test('HRD & Absensi: ruang kerja pratinjau, dasbor dari data contoh, semua rute 
     ['/hrd/rekap', /^Rekap \w+ \d{4}$/],
     ['/hrd/cuti', 'Cuti & lembur'],
     ['/hrd/pengaturan', 'Pengaturan HRD'],
-    ['/hrd/log-akses', 'Log akses data'],
+    ['/hrd/log-akses', 'Siapa membuka data sensitif'],
     ['/absensi/jadwal', 'Jadwal saya'],
     ['/absensi/riwayat', 'Riwayat absen'],
     ['/absensi/ajukan', 'Ajukan'],

@@ -1,3 +1,4 @@
+import type { ApprovalRule } from '@vantor/contracts';
 import type {
   AccessLogDto,
   AttendanceDayDto,
@@ -87,6 +88,14 @@ export type PeriodState = {
   confirmedAbsent: string[];
 };
 
+export type HrSettings = {
+  attendance: { graceMinutes: number; faceMin: number; requirePhoto: boolean; allowOutside: boolean; offlineMaxHours: number; photoRetentionDays: number; earliestMinutes: number };
+  overtime: { maxPerDay: number; maxPerWeek: number; minCounted: number; requireRequest: boolean };
+  approval: ApprovalRule;
+};
+export type HrSettingsPatch = { attendance?: Partial<HrSettings['attendance']>; overtime?: Partial<HrSettings['overtime']>; approval?: Partial<ApprovalRule> };
+export type AccessResolution = { id: string; action: 'WAJAR' | 'CABUT' | 'TANYA'; at: string };
+
 export interface HrdData {
   lookups(): Promise<HrLookups>;
   employees(): Promise<EmployeeRow[]>;
@@ -132,6 +141,17 @@ export interface HrdData {
   machinePins(): Promise<MachinePinDto[]>;
   mapPin(pin: string, employeeId: string | null): Promise<MachinePinDto>;
   accessLog(): Promise<AccessLogDto[]>;
+  accessResolutions(): Promise<AccessResolution[]>;
+  resolveAccess(id: string, action: AccessResolution['action']): Promise<AccessResolution[]>;
+  settings(): Promise<HrSettings>;
+  saveSettings(patch: HrSettingsPatch): Promise<HrSettings>;
+  updateLeaveType(id: string, patch: Partial<LeaveTypeDto>): Promise<LeaveTypeDto>;
+  updateBranch(id: string, patch: Partial<Pick<HrBranchDto, 'radiusM' | 'methods'>>): Promise<HrBranchDto>;
+  addHoliday(h: HolidayDto): Promise<HolidayDto[]>;
+  removeHoliday(date: string): Promise<HolidayDto[]>;
+  updateShift(id: string, patch: Partial<Pick<ShiftDto, 'name' | 'start' | 'end' | 'breakMinutes'>>): Promise<ShiftDto>;
+  createCustomField(f: Omit<CustomFieldDto, 'id' | 'archived' | 'key'>): Promise<CustomFieldDto>;
+  archiveCustomField(id: string, archived: boolean): Promise<CustomFieldDto>;
 }
 
 export type TapContext = { position: { lat: number; lng: number } | null; faceScore: number | null; online: boolean; outsideReason?: string };

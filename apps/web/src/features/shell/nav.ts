@@ -96,6 +96,7 @@ export const HRD_PAGES: NavLeaf[] = [
   { href: '/hrd/cuti', label: 'Cuti & lembur', perm: P.hr.decide, caption: 'Waktu kerja' },
   { href: '/hrd/pengaturan', label: 'Pengaturan HRD', perm: P.hr.settings, caption: 'Pengaturan' },
   { href: '/hrd/log-akses', label: 'Log akses data', perm: P.hr.audit, caption: 'Pengaturan' },
+  { href: '/hrd/mulai', label: 'Panduan mulai', perm: P.hr.settings, caption: 'Pengaturan' },
 ];
 
 /** M10 Absensi (ADR-039): an employee's own attendance & requests; Tim saya for supervisors. */

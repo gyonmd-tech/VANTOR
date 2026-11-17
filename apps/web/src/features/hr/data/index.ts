@@ -1,9 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CorrectionRequestInput, EmployeeDraftInput, HrRole, DecisionInput, LeaveRequestInput, OvertimeRequestInput, SwapRequestInput } from '@vantor/contracts';
+import type { CorrectionRequestInput, CustomFieldDto, EmployeeDraftInput, HolidayDto, HrBranchDto, HrRole, LeaveTypeDto, ShiftDto, DecisionInput, LeaveRequestInput, OvertimeRequestInput, SwapRequestInput } from '@vantor/contracts';
 import { mockAbsensi, mockHrd } from './mock';
-import type { AbsensiData, HrdData, HrRequestFilter, TapContext } from './types';
+import type { AbsensiData, AccessResolution, HrdData, HrRequestFilter, HrSettingsPatch, TapContext } from './types';
 
 export * from './types';
 
@@ -28,6 +28,8 @@ const K = {
   devices: ['hr', 'devices'] as const,
   pins: ['hr', 'pins'] as const,
   accessLog: ['hr', 'access-log'] as const,
+  resolutions: ['hr', 'access-resolutions'] as const,
+  settings: ['hr', 'settings'] as const,
   me: ['hr', 'me'] as const,
   mySchedule: (from: string, to: string) => ['hr', 'me', 'schedule', from, to] as const,
   myDays: (from: string, to: string) => ['hr', 'me', 'days', from, to] as const,
@@ -64,6 +66,8 @@ export const useMonthRecap = (month: string) => useQuery({ queryKey: K.recap(mon
 export const usePeriod = (month: string) => useQuery({ queryKey: K.period(month), queryFn: () => hrd.period(month), enabled: !!month });
 export const useViewerRole = () => useQuery({ queryKey: K.viewer, queryFn: () => hrd.viewerRole() });
 export const useFindByNik = (nik: string) => useQuery({ queryKey: K.nik(nik), queryFn: () => hrd.findByNik(nik), enabled: /^\d{16}$/.test(nik) });
+export const useAccessResolutions = () => useQuery({ queryKey: K.resolutions, queryFn: () => hrd.accessResolutions() });
+export const useHrSettings = () => useQuery({ queryKey: K.settings, queryFn: () => hrd.settings() });
 export const useMyEmployee = () => useQuery({ queryKey: K.me, queryFn: () => absensi.me() });
 export const useMySchedule = (from: string, to: string) => useQuery({ queryKey: K.mySchedule(from, to), queryFn: () => absensi.mySchedule(from, to) });
 export const useMyDays = (from: string, to: string) => useQuery({ queryKey: K.myDays(from, to), queryFn: () => absensi.myDays(from, to) });
@@ -87,6 +91,20 @@ export const useClosePeriod = () => useHrMutation((month: string) => hrd.closePe
 export const useAdjustLeave = () => useHrMutation(({ employeeId, leaveTypeId, amount, note }: { employeeId: string; leaveTypeId: string; amount: number; note: string }) => hrd.adjustLeave(employeeId, leaveTypeId, amount, note));
 export const useRecordLeave = () => useHrMutation(({ employeeId, input }: { employeeId: string; input: LeaveRequestInput }) => hrd.recordLeave(employeeId, input));
 export const useRemind = () => useHrMutation((id: string) => hrd.remind(id));
+/** Settings edits also change lookups (leave types, branches, shifts, holidays, fields), so refresh everything. */
+function useHrSettingMutation<A, R>(fn: (a: A) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: K.all }) });
+}
+export const useResolveAccess = () => useHrMutation(({ id, action }: { id: string; action: AccessResolution['action'] }) => hrd.resolveAccess(id, action));
+export const useSaveSettings = () => useHrSettingMutation((patch: HrSettingsPatch) => hrd.saveSettings(patch));
+export const useUpdateLeaveType = () => useHrSettingMutation(({ id, patch }: { id: string; patch: Partial<LeaveTypeDto> }) => hrd.updateLeaveType(id, patch));
+export const useUpdateBranch = () => useHrSettingMutation(({ id, patch }: { id: string; patch: Partial<Pick<HrBranchDto, 'radiusM' | 'methods'>> }) => hrd.updateBranch(id, patch));
+export const useAddHoliday = () => useHrSettingMutation((h: HolidayDto) => hrd.addHoliday(h));
+export const useRemoveHoliday = () => useHrSettingMutation((date: string) => hrd.removeHoliday(date));
+export const useUpdateShift = () => useHrSettingMutation(({ id, patch }: { id: string; patch: Partial<Pick<ShiftDto, 'name' | 'start' | 'end' | 'breakMinutes'>> }) => hrd.updateShift(id, patch));
+export const useCreateCustomField = () => useHrSettingMutation((f: Omit<CustomFieldDto, 'id' | 'archived' | 'key'>) => hrd.createCustomField(f));
+export const useArchiveCustomField = () => useHrSettingMutation(({ id, archived }: { id: string; archived: boolean }) => hrd.archiveCustomField(id, archived));
 export const useSetViewerRole = () => useHrMutation((role: HrRole) => hrd.setViewerRole(role));
 export const useDecide = () => useHrMutation(({ id, as, input }: { id: string; as: 'ATASAN' | 'HR' | 'REKAN'; input: DecisionInput }) => hrd.decide(id, as, input));
 export const useMapPin = () => useHrMutation(({ pin, employeeId }: { pin: string; employeeId: string | null }) => hrd.mapPin(pin, employeeId));

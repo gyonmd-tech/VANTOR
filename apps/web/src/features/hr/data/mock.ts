@@ -2,6 +2,7 @@ import {
   addDays,
   approvalSteps,
   computeAttendanceDay,
+  DEFAULT_APPROVAL_RULE,
   shiftWindow,
   correctionRequestSchema,
   decisionSchema,
@@ -25,7 +26,7 @@ import {
   type HrRequestDto,
 } from '@vantor/contracts';
 import { buildFixtures, MOCK_ME_NAME, type HrFixtures } from '../mock/fixtures';
-import type { AbsensiData, AgendaItem, AttendancePoint, EmployeeRow, MonthRow, PeriodState, ScheduleDraft, HrdData, LeaveBalanceView, HrRequestFilter, HrRequestRow, TapResult } from './types';
+import type { AbsensiData, AccessResolution, AgendaItem, AttendancePoint, EmployeeRow, HrSettings, MonthRow, PeriodState, ScheduleDraft, HrdData, LeaveBalanceView, HrRequestFilter, HrRequestRow, TapResult } from './types';
 
 /**
  * Sample-data implementation of both data layers (ADR-039). State lives in memory for the tab:
@@ -46,6 +47,12 @@ class HrMockStore {
   faceTries = 0;
   draft: ScheduleDraft = { changes: [], publishedAt: null };
   periods = new Map<string, PeriodState>();
+  settings: HrSettings = {
+    attendance: { graceMinutes: 5, faceMin: 80, requirePhoto: true, allowOutside: true, offlineMaxHours: 24, photoRetentionDays: 90, earliestMinutes: 60 },
+    overtime: { maxPerDay: 4, maxPerWeek: 18, minCounted: 30, requireRequest: true },
+    approval: { ...DEFAULT_APPROVAL_RULE },
+  };
+  resolutions: AccessResolution[] = [];
 
   periodOf(month: string): PeriodState {
     let p = this.periods.get(month);
@@ -136,7 +143,7 @@ class HrMockStore {
     const shift = this.shiftOf(employeeId, date);
     const evs = this.eventsFor(employeeId, date);
     const holiday = this.f.holidays.some((h) => h.date === date);
-    const r = computeAttendanceDay({ shift, events: evs, leave: this.leaveOn(employeeId, date), holiday, now: date === this.today ? nowMinute() : date > this.today ? -1 : undefined, graceMinutes: 5 });
+    const r = computeAttendanceDay({ shift, events: evs, leave: this.leaveOn(employeeId, date), holiday, now: date === this.today ? nowMinute() : date > this.today ? -1 : undefined, graceMinutes: this.settings.attendance.graceMinutes });
     const at = (m: number | null) => (m === null ? null : `${addDays(date, Math.floor(m / 1440))}T${fmtHm(m).replace('.', ':')}:00+07:00`);
     return { employeeId, date, shiftId: shift?.id ?? null, status: r.status, inAt: at(r.inMinute), outAt: at(r.outMinute), lateMinutes: r.lateMinutes, earlyMinutes: r.earlyMinutes, workedMinutes: r.workedMinutes, overtimeMinutes: r.overtimeMinutes };
   }
@@ -236,7 +243,7 @@ class HrMockStore {
 
   newRequest(employeeId: string, kind: HrRequestDto['kind'], body: Partial<HrRequestDto>, days?: number): HrRequestDto {
     const e = this.emp(employeeId);
-    const roles = approvalSteps(kind, { days });
+    const roles = approvalSteps(kind, { days, rule: this.settings.approval });
     const hr = this.f.departments.find((d) => d.id === 'dp-hr')!.headEmployeeId;
     const steps = roles.map((role) => ({ role, approverId: role === 'ATASAN' ? e.supervisorId : role === 'HR' ? hr : (body.swap?.withEmployeeId ?? null), decision: null, at: null, note: null }));
     const q: HrRequestDto = { id: `rq-n${this.seq++}`, kind, employeeId, createdAt: new Date().toISOString(), status: steps.length ? 'MENUNGGU' : 'DISETUJUI', steps, reason: body.reason ?? null, ...body };
@@ -485,6 +492,72 @@ export const mockHrd: HrdData = {
     return structuredClone(p);
   },
   accessLog: () => later(hrStore().f.accessLog),
+  accessResolutions: () => later(hrStore().resolutions),
+  resolveAccess: async (id, action) => {
+    const s = hrStore();
+    s.resolutions = [...s.resolutions.filter((r) => r.id !== id), { id, action, at: new Date().toISOString() }];
+    return structuredClone(s.resolutions);
+  },
+  settings: () => later(hrStore().settings),
+  saveSettings: async (patch) => {
+    const s = hrStore();
+    const a = { ...s.settings.attendance, ...patch.attendance };
+    const o = { ...s.settings.overtime, ...patch.overtime };
+    if (a.graceMinutes < 0 || a.graceMinutes > 60) throw new Error('Toleransi telat 0–60 menit.');
+    if (a.faceMin < 50 || a.faceMin > 99) throw new Error('Skor wajah minimal 50–99%.');
+    if (o.maxPerDay < 1 || o.maxPerDay > 12 || o.maxPerWeek < o.maxPerDay) throw new Error('Batas lembur tidak masuk akal.');
+    s.settings = { attendance: a, overtime: o, approval: { ...s.settings.approval, ...patch.approval } };
+    return structuredClone(s.settings);
+  },
+  updateLeaveType: async (id, patch) => {
+    const t = hrStore().f.leaveTypes.find((x) => x.id === id);
+    if (!t) throw new Error('Jenis cuti tidak ditemukan');
+    if (patch.quotaDays !== undefined && patch.quotaDays !== null && (patch.quotaDays < 0 || patch.quotaDays > 365)) throw new Error('Jatah tidak valid');
+    Object.assign(t, patch);
+    return structuredClone(t);
+  },
+  updateBranch: async (id, patch) => {
+    const b = hrStore().f.branches.find((x) => x.id === id);
+    if (!b) throw new Error('Cabang tidak ditemukan');
+    if (patch.radiusM !== undefined && (patch.radiusM < 20 || patch.radiusM > 1000)) throw new Error('Radius 20–1000 m.');
+    if (patch.methods && !patch.methods.length) throw new Error('Pilih minimal satu cara absen.');
+    Object.assign(b, patch);
+    return structuredClone(b);
+  },
+  addHoliday: async (h) => {
+    const s = hrStore();
+    if (!h.name.trim()) throw new Error('Isi nama libur');
+    if (s.f.holidays.some((x) => x.date === h.date)) throw new Error('Tanggal itu sudah ada di kalender.');
+    s.f.holidays = [...s.f.holidays, { ...h, name: h.name.trim() }].sort((a, b) => a.date.localeCompare(b.date));
+    return structuredClone(s.f.holidays);
+  },
+  removeHoliday: async (date) => {
+    const s = hrStore();
+    s.f.holidays = s.f.holidays.filter((h) => h.date !== date);
+    return structuredClone(s.f.holidays);
+  },
+  updateShift: async (id, patch) => {
+    const sh = hrStore().f.shifts.find((x) => x.id === id);
+    if (!sh) throw new Error('Shift tidak ditemukan');
+    for (const k of ['start', 'end'] as const) if (patch[k] !== undefined && !/^\d{2}:\d{2}$/.test(patch[k]!)) throw new Error('Jam tidak valid');
+    Object.assign(sh, patch);
+    return structuredClone(sh);
+  },
+  createCustomField: async (f) => {
+    const s = hrStore();
+    if (f.label.trim().length < 2) throw new Error('Isi nama kolom');
+    const key = f.label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    if (s.f.customFields.some((x) => x.key === key)) throw new Error('Kolom dengan nama itu sudah ada.');
+    const c = { ...f, key, label: f.label.trim(), id: `cf-n${Date.now()}`, archived: false };
+    s.f.customFields.push(c);
+    return structuredClone(c);
+  },
+  archiveCustomField: async (id, archived) => {
+    const c = hrStore().f.customFields.find((x) => x.id === id);
+    if (!c) throw new Error('Kolom tidak ditemukan');
+    c.archived = archived;
+    return structuredClone(c);
+  },
 };
 
 const me = () => hrStore().byName(MOCK_ME_NAME);
