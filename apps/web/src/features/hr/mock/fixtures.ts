@@ -257,8 +257,8 @@ export function buildFixtures(today: string): HrFixtures {
   Object.assign(lina, { joinDate: addDays(today, -95), employmentType: 'PKWTT', contract: null, probationEnd: addDays(today, 31) });
   const rizky = byName('Rizky Ramadhan');
   Object.assign(rizky, { joinDate: addDays(today, -120), employmentType: 'PKWTT', contract: null, probationEnd: addDays(today, 15) });
-  byName('Budi Hartono').contract = { no: 1, start: addDays(today, -341), end: addDays(today, 24) };
-  byName('Agus Prasetyo').contract = { no: 2, start: addDays(today, -348), end: addDays(today, 17) };
+  Object.assign(byName('Budi Hartono'), { employmentType: 'PKWT', contract: { no: 1, start: addDays(today, -341), end: addDays(today, 24) } });
+  Object.assign(byName('Agus Prasetyo'), { employmentType: 'PKWT', contract: { no: 2, start: addDays(today, -348), end: addDays(today, 17) } });
   byName('Siti Lestari').employmentType = 'PKWT';
   byName('Siti Lestari').contract = { no: 1, start: addDays(today, -337), end: addDays(today, 28) };
   // Andini rejoins later (KaryawanBaru mockup) — not an active employee here.

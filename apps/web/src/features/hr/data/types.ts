@@ -65,6 +65,10 @@ export type HrRequestRow = HrRequestDto & {
 
 export type HrRequestFilter = { status?: HrRequestDto['status']; waitingRole?: 'REKAN' | 'ATASAN' | 'HR'; employeeId?: string; approverId?: string };
 
+export type AttendancePoint = { date: string; scheduled: number; onTime: number; late: number; absent: number; leave: number };
+export type AgendaItem = { date: string; kind: 'ULTAH' | 'KONTRAK' | 'PERCOBAAN' | 'LIBUR' | 'PERIODE' | 'DOKUMEN'; title: string; detail: string; employeeId: string | null; urgent: boolean };
+export type ScheduleDraft = { changes: { employeeId: string; date: string; from: string | null; to: string | null }[]; publishedAt: string | null };
+
 export interface HrdData {
   lookups(): Promise<HrLookups>;
   employees(): Promise<EmployeeRow[]>;
@@ -80,6 +84,13 @@ export interface HrdData {
   setViewerRole(role: HrRole): Promise<HrRole>;
   ledger(employeeId: string, leaveTypeId?: string): Promise<LeaveBalanceView>;
   schedule(from: string, to: string, employeeIds?: string[]): Promise<ScheduleEntryDto[]>;
+  /** Unpublished schedule edits (employees see only the published schedule). */
+  scheduleDraft(): Promise<ScheduleDraft>;
+  setShift(employeeId: string, date: string, shiftId: string | null): Promise<ScheduleDraft>;
+  copyWeek(fromMonday: string, toMonday: string, employeeIds: string[]): Promise<ScheduleDraft>;
+  publishSchedule(): Promise<ScheduleDraft>;
+  attendanceSeries(from: string, to: string): Promise<AttendancePoint[]>;
+  agenda(days: number): Promise<AgendaItem[]>;
   days(date: string, employeeIds?: string[]): Promise<AttendanceDayDto[]>;
   daysRange(from: string, to: string, employeeId: string): Promise<AttendanceDayDto[]>;
   events(date: string): Promise<AttendanceEventDto[]>;

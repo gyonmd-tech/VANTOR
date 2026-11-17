@@ -19,7 +19,7 @@ const PAGE = 25;
 
 const typeTone = (e: EmployeeRow, today: string): [Tone, string] => {
   if (e.probationEnd && e.probationEnd >= today) return ['info', 'Masa percobaan'];
-  if (e.employmentType === 'PKWT') return ['warning', e.contract ? `PKWT ke-${e.contract.no}` : 'PKWT'];
+  if (e.employmentType === 'PKWT' || e.contract) return ['warning', e.contract ? `PKWT ke-${e.contract.no}` : 'PKWT'];
   if (e.employmentType === 'PKWTT') return ['success', 'Tetap'];
   if (e.employmentType === 'MAGANG') return ['accent', 'Magang'];
   return ['neutral', EMPLOYMENT_TYPES[e.employmentType]];
@@ -69,6 +69,8 @@ export function KaryawanView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all, view, q, dept, branch, sort, today]);
 
+  // With the side panel open the table drops branch, leave and account columns (branch moves under the job).
+  const compact = !!openId;
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const shown = rows.slice((Math.min(page, pages) - 1) * PAGE, Math.min(page, pages) * PAGE);
   const openIdx = openId ? rows.findIndex((r) => r.id === openId) : -1;
@@ -118,7 +120,7 @@ export function KaryawanView() {
           </Link>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-[1.15fr_1fr_1fr_1.05fr_1.6fr]">
+        <div className={clsx('grid gap-2.5 sm:grid-cols-2', compact ? '2xl:grid-cols-3' : 'xl:grid-cols-[1.15fr_1fr_1fr_1.05fr_1.6fr]')}>
           <KpiTile
             tone="ink"
             label="Karyawan aktif"
@@ -146,7 +148,7 @@ export function KaryawanView() {
             }
           />
           <KpiTile tone="green" label="Kehadiran bulan ini" value={`${avgAtt.toFixed(1).replace('.', ',')}%`} aside={<Ring pct={avgAtt} size={40} color="#1A8147" label="" />} footer="rata-rata hari terjadwal yang dihadiri" />
-          <section aria-label="Perlu tindakan" className="flex flex-col gap-2 rounded-card bg-surface px-3 py-2.5 sm:col-span-2 2xl:col-span-1">
+          <section aria-label="Perlu tindakan" className={clsx('flex flex-col gap-2 rounded-card bg-surface px-3 py-2.5 sm:col-span-2', compact ? '2xl:col-span-2' : 'xl:col-span-1')}>
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold">
                 Perlu tindakan <span className="font-normal text-muted">· {actions.reduce((a, x) => a + x.n, 0)}</span>
@@ -219,7 +221,7 @@ export function KaryawanView() {
           ) : null}
 
           <div className="min-h-0 flex-1 overflow-auto">
-            <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[13px]">
+            <table className={clsx('w-full border-separate border-spacing-0 text-[13px]', compact ? 'min-w-[600px]' : 'min-w-[860px]')}>
               <thead className="sticky top-0 z-[1] text-left text-[11px] font-semibold text-muted">
                 <tr className="bg-surface-2">
                   <th className="w-10 bg-surface-2 py-2 pl-3.5">
@@ -227,24 +229,24 @@ export function KaryawanView() {
                   </th>
                   <Th onClick={() => toggleSort('name')} sorted={sort.key === 'name' ? sort.dir : 0}>KARYAWAN</Th>
                   <th className="bg-surface-2 px-2.5 py-2">JABATAN · DEPARTEMEN</th>
-                  <th className="bg-surface-2 px-2.5 py-2">CABANG</th>
+                  {compact ? null : <th className="bg-surface-2 px-2.5 py-2">CABANG</th>}
                   <th className="bg-surface-2 px-2.5 py-2">STATUS</th>
                   <Th onClick={() => toggleSort('contract')} sorted={sort.key === 'contract' ? sort.dir : 0}>KONTRAK S.D.</Th>
                   <Th onClick={() => toggleSort('attendance')} sorted={sort.key === 'attendance' ? sort.dir : 0} right>HADIR</Th>
-                  <th className="bg-surface-2 px-2.5 py-2 text-right">CUTI</th>
-                  <th className="bg-surface-2 py-2 pr-3.5 pl-2.5 text-center">AKUN</th>
+                  {compact ? null : <th className="bg-surface-2 px-2.5 py-2 text-right">CUTI</th>}
+                  {compact ? null : <th className="bg-surface-2 py-2 pr-3.5 pl-2.5 text-center">AKUN</th>}
                 </tr>
               </thead>
               <tbody>
                 {list.isLoading ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-muted">
+                    <td colSpan={compact ? 6 : 9} className="py-12 text-center text-muted">
                       Memuat karyawan…
                     </td>
                   </tr>
                 ) : shown.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-muted">
+                    <td colSpan={compact ? 6 : 9} className="py-12 text-center text-muted">
                       Tidak ada karyawan yang cocok.
                     </td>
                   </tr>
@@ -276,10 +278,10 @@ export function KaryawanView() {
                         <td className="border-t border-surface-2 px-2.5 py-2">
                           <span className="block max-w-[200px] truncate">{e.positionName}</span>
                           <span className="block text-[11px] text-muted">
-                            {e.departmentName} · {e.level}
+                            {e.departmentName} · {compact ? e.branchCode : e.level}
                           </span>
                         </td>
-                        <td className="border-t border-surface-2 px-2.5 py-2 font-mono text-xs">{e.branchCode}</td>
+                        {compact ? null : <td className="border-t border-surface-2 px-2.5 py-2 font-mono text-xs">{e.branchCode}</td>}
                         <td className="border-t border-surface-2 px-2.5 py-2">
                           <Badge tone={tone} dot={false}>
                             {label}
@@ -287,8 +289,8 @@ export function KaryawanView() {
                         </td>
                         <td className={clsx('border-t border-surface-2 px-2.5 py-2 text-xs', near && 'font-semibold text-danger')}>{e.contract ? fmtDate(e.contract.end, { short: true, today }) : e.probationEnd && e.probationEnd >= today ? `coba s.d. ${fmtDate(e.probationEnd, { short: true, today })}` : '—'}</td>
                         <td className="tabular border-t border-surface-2 px-2.5 py-2 text-right">{e.attendancePct === null ? '—' : `${e.attendancePct}%`}</td>
-                        <td className="tabular border-t border-surface-2 px-2.5 py-2 text-right">{e.annualLeft ?? '—'}</td>
-                        <td className="border-t border-surface-2 py-2 pr-3.5 pl-2.5 text-center">{e.hasAccount ? <span aria-label="Punya akun">✓</span> : <span className="text-muted" aria-label="Belum punya akun">—</span>}</td>
+                        {compact ? null : <td className="tabular border-t border-surface-2 px-2.5 py-2 text-right">{e.annualLeft ?? '—'}</td>}
+                        {compact ? null : <td className="border-t border-surface-2 py-2 pr-3.5 pl-2.5 text-center">{e.hasAccount ? <span aria-label="Punya akun">✓</span> : <span className="text-muted" aria-label="Belum punya akun">—</span>}</td>}
                       </tr>
                     );
                   })

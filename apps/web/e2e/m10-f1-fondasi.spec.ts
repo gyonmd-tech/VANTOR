@@ -26,10 +26,10 @@ test('HRD & Absensi: ruang kerja pratinjau, dasbor dari data contoh, semua rute 
   await login(page);
 
   await page.goto('/hrd');
-  await expect(page.getByRole('heading', { name: 'Dasbor HRD' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Bu Rini/ })).toBeVisible();
   await expect(page.getByTestId('hr-preview-banner')).toBeVisible();
   await expect(page.getByTestId('kpi-active')).toContainText('128');
-  await expect(page.getByTestId('hrd-summary')).toContainText(/orang sudah masuk, \d+ belum absen, dan \d+ pengajuan menunggu/);
+  await expect(page.getByTestId('hrd-summary')).toContainText(/orang sudah masuk, \d+ belum absen, dan ada \d+ pengajuan yang menunggu/);
   const sidebar = page.locator('[data-shell-sidebar]');
   await expect(sidebar.getByTestId('workspace-switch')).toContainText('HRD');
   if (shots) await page.screenshot({ path: `${shots}/m10-f1-hrd.png` });

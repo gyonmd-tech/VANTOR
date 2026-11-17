@@ -24,7 +24,7 @@ import {
   type HrRequestDto,
 } from '@vantor/contracts';
 import { buildFixtures, MOCK_ME_NAME, type HrFixtures } from '../mock/fixtures';
-import type { AbsensiData, EmployeeRow, HrdData, LeaveBalanceView, HrRequestFilter, HrRequestRow, TapResult } from './types';
+import type { AbsensiData, AgendaItem, AttendancePoint, EmployeeRow, ScheduleDraft, HrdData, LeaveBalanceView, HrRequestFilter, HrRequestRow, TapResult } from './types';
 
 /**
  * Sample-data implementation of both data layers (ADR-039). State lives in memory for the tab:
@@ -43,6 +43,7 @@ class HrMockStore {
   readonly f: HrFixtures;
   viewerRole: HrRole = 'MANAJER_HRD';
   faceTries = 0;
+  draft: ScheduleDraft = { changes: [], publishedAt: null };
   private seq = 1;
 
   constructor(today: string) {
@@ -287,6 +288,69 @@ export const mockHrd: HrdData = {
     const out: AttendanceDayDto[] = [];
     for (let d = from; d <= to; d = addDays(d, 1)) out.push(s.day(employeeId, d));
     return later(out);
+  },
+  scheduleDraft: () => later(hrStore().draft),
+  setShift: async (employeeId, date, shiftId) => {
+    const s = hrStore();
+    let row = s.f.schedule.find((x) => x.employeeId === employeeId && x.date === date);
+    if (!row) s.f.schedule.push((row = { employeeId, date, shiftId: null }));
+    const prev = s.draft.changes.find((c) => c.employeeId === employeeId && c.date === date);
+    if (prev) {
+      prev.to = shiftId;
+      if (prev.from === prev.to) s.draft.changes = s.draft.changes.filter((c) => c !== prev);
+    } else if (row.shiftId !== shiftId) s.draft.changes.push({ employeeId, date, from: row.shiftId, to: shiftId });
+    row.shiftId = shiftId;
+    return structuredClone(s.draft);
+  },
+  copyWeek: async (fromMonday, toMonday, ids) => {
+    for (const id of ids)
+      for (let i = 0; i < 7; i++) {
+        const src = hrStore().f.schedule.find((x) => x.employeeId === id && x.date === addDays(fromMonday, i));
+        await mockHrd.setShift(id, addDays(toMonday, i), src?.shiftId ?? null);
+      }
+    return structuredClone(hrStore().draft);
+  },
+  publishSchedule: async () => {
+    const s = hrStore();
+    s.draft = { changes: [], publishedAt: new Date().toISOString() };
+    return structuredClone(s.draft);
+  },
+  attendanceSeries: (from, to) => {
+    const s = hrStore();
+    const out: AttendancePoint[] = [];
+    for (let d = from; d <= to && d <= s.today; d = addDays(d, 1)) {
+      const p: AttendancePoint = { date: d, scheduled: 0, onTime: 0, late: 0, absent: 0, leave: 0 };
+      for (const e of s.f.employees) {
+        const day = s.day(e.id, d);
+        if (day.status === 'LIBUR' || day.status === 'BELUM_MULAI') continue;
+        if (['CUTI', 'SAKIT', 'IZIN'].includes(day.status)) {
+          p.leave++;
+          continue;
+        }
+        p.scheduled++;
+        if (day.status === 'ALPA' || day.status === 'BELUM_ABSEN') p.absent++;
+        else if (day.lateMinutes > 0) p.late++;
+        else p.onTime++;
+      }
+      out.push(p);
+    }
+    return later(out);
+  },
+  agenda: (days) => {
+    const s = hrStore();
+    const until = addDays(s.today, days);
+    const items: AgendaItem[] = [];
+    for (const e of s.f.employees) {
+      const bd = `${s.today.slice(0, 4)}${e.birthDate.slice(4)}`;
+      if (bd >= s.today && bd <= until) items.push({ date: bd, kind: 'ULTAH', title: `Ulang tahun ${e.name}`, detail: `${s.f.positions.find((p) => p.id === e.positionId)!.name} · ${s.f.branches.find((b) => b.id === e.branchId)!.code}`, employeeId: e.id, urgent: false });
+      if (e.contract && e.contract.end >= s.today && e.contract.end <= until) items.push({ date: e.contract.end, kind: 'KONTRAK', title: `Kontrak ${e.name} habis`, detail: `PKWT ke-${e.contract.no} · belum diputuskan`, employeeId: e.id, urgent: true });
+      if (e.probationEnd && e.probationEnd >= s.today && e.probationEnd <= until) items.push({ date: e.probationEnd, kind: 'PERCOBAAN', title: `Masa percobaan ${e.name} selesai`, detail: 'minta penilaian atasan', employeeId: e.id, urgent: false });
+    }
+    for (const h of s.f.holidays) if (h.date >= s.today && h.date <= until) items.push({ date: h.date, kind: 'LIBUR', title: h.name, detail: h.kind === 'CUTI_BERSAMA' ? 'cuti bersama — memotong cuti tahunan' : 'libur nasional', employeeId: null, urgent: false });
+    const nextMonth = addDays(`${s.today.slice(0, 7)}-01`, 32).slice(0, 7);
+    items.push({ date: `${nextMonth}-01`, kind: 'PERIODE', title: `Tutup periode ${s.today.slice(5, 7)}/${s.today.slice(0, 4)}`, detail: 'selesaikan masalah di rekap dulu', employeeId: null, urgent: false });
+    if (!s.f.holidays.some((h) => h.date.startsWith(String(Number(s.today.slice(0, 4)) + 2)))) items.push({ date: `${s.today.slice(0, 4)}-12-31`, kind: 'LIBUR', title: `Kalender libur ${Number(s.today.slice(0, 4)) + 1} perlu dicek`, detail: 'sebelum jadwal Januari', employeeId: null, urgent: true });
+    return later(items.filter((i) => i.date <= until).sort((a, b) => a.date.localeCompare(b.date)));
   },
   events: (date) => later(hrStore().f.events.filter((e) => e.at.startsWith(date))),
   requests: (f) => later(hrStore().requests(f)),
