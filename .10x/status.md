@@ -256,4 +256,6 @@
 - [x] Q lembur **b** (pengajuan & persetujuan di HRD-1) · Q absensi **d** (HP lokasi+foto & mesin, per cabang) · Q akun **a** · Q modul **a** (Administrasi › Modul) · Q akses **c** (atasan lewat peran + cakupan) · Q cuti **b** (diatur bebas HR) · Q jadwal **a** (pola + shift bergilir + tukar shift) · Q mesin **a** (impor file + API ber-token) · Q kolom **a** (standar + tambahan)
 - [x] Desain bagian 1 (arsitektur & data), 2 (alur & layar), 3 (keamanan, demo, uji, rencana) disetujui
 - [x] Spec `.10x/specs/2026-11-17-m10-hrd-design.md`, ADR-037 (saklar modul), ADR-038 (modul HRD), rencana 10 tugas (`decisions/engineering-manager/m10-hrd.md`); branch `feat/m10-hrd`
-- [ ] Contoh visual layar utama di kanvas design system → persetujuan pemilik → implementasi
+- [x] Contoh visual di kanvas "Vantor M10 — HRD-1" (26 artboard: desktop HRD, HP karyawan & atasan, keadaan khusus, pedoman bahasa) — direvisi bersama pemilik
+- [x] Rencana ulang (ADR-039): dua modul — **Absensi** (karyawan mengajukan, atasan Tim saya) & **HRD** (HR mengelola, menerima/menolak cuti & lembur); **frontend dulu** dengan lapisan data contoh (F1–F9), backend menyusul (B1–B8)
+- [ ] F1 Fondasi (contracts, logika murni, lapisan data mock, ruang kerja & menu, komponen bersama)

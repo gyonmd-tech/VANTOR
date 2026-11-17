@@ -60,3 +60,4 @@ ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename l
 | [036](036-design-system-tokens-and-shell.md) | Token dari design system Vantor, shell mengambang, satu komponen percakapan | Accepted |
 | [037](037-company-modules.md) | Modul bisa dinyalakan/dimatikan per perusahaan — izin efektif = izin peran ∩ modul aktif | Accepted |
 | [038](038-hr-module.md) | Modul HRD — karyawan terpisah dari akun, kehadiran dari event mentah, saldo cuti buku besar | Accepted |
+| [039](039-hrd-absensi-frontend-first.md) | Dua modul HRD & Absensi; frontend dulu dengan lapisan data contoh | Accepted |
