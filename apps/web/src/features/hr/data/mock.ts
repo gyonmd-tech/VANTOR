@@ -26,7 +26,7 @@ import {
   type HrRequestDto,
 } from '@vantor/contracts';
 import { buildFixtures, MOCK_ME_NAME, type HrFixtures } from '../mock/fixtures';
-import type { AbsensiData, AccessResolution, AgendaItem, AttendancePoint, EmployeeRow, HrSettings, MonthRow, PeriodState, ScheduleDraft, HrdData, LeaveBalanceView, HrRequestFilter, HrRequestRow, TapResult } from './types';
+import type { AbsensiData, AccessResolution, AgendaItem, HrNotification, AttendancePoint, EmployeeRow, HrSettings, MonthRow, PeriodState, ScheduleDraft, HrdData, LeaveBalanceView, HrRequestFilter, HrRequestRow, TapResult } from './types';
 
 /**
  * Sample-data implementation of both data layers (ADR-039). State lives in memory for the tab:
@@ -229,10 +229,18 @@ class HrMockStore {
 
   /** What an approved request changes (ledger, taps, schedule). */
   private apply(q: HrRequestDto) {
-    if (q.leave) for (const l of this.f.ledger) if (l.requestId === q.id && l.kind === 'PENDING') Object.assign(l, { kind: 'USE', date: q.leave.from, note: l.note.replace(' (menunggu)', '') });
+    if (q.leave) for (const l of this.f.ledger) if (l.requestId === q.id && l.kind === 'PENDING') Object.assign(l, { kind: 'USE', date: this.today, note: l.note.replace(' (menunggu)', '') });
     if (q.correction) {
       const c = q.correction;
       this.f.events.push({ id: `ev-k${this.seq++}`, employeeId: q.employeeId, at: `${c.date}T${c.time}:00+07:00`, kind: c.kind, source: 'KOREKSI', deviceId: null, distanceM: null, faceScore: null, queued: false, outsideReason: null });
+    }
+    if (q.data) {
+      const e = this.emp(q.employeeId);
+      const v = q.data.to;
+      if (q.data.field === 'Nomor HP') e.phone = v;
+      else if (q.data.field === 'Email') e.email = v;
+      else if (q.data.field === 'Alamat') e.sensitive = { ...e.sensitive, address: v };
+      else if (q.data.field === 'Rekening gaji') e.sensitive = { ...e.sensitive, bankAccount: v.replace(/\D/g, '') || v };
     }
     if (q.swap) {
       const mine = this.f.schedule.find((s) => s.employeeId === q.employeeId && s.date === q.swap!.date);
@@ -479,7 +487,7 @@ export const mockHrd: HrdData = {
     const lt = s.f.leaveTypes.find((t) => t.id === input.leaveTypeId)!;
     const q: HrRequestDto = { id: `rq-hr${Date.now()}`, kind: 'CUTI', employeeId, createdAt: new Date().toISOString(), status: 'DISETUJUI', reason: input.reason ?? null, steps: [{ role: 'HR', approverId: s.f.departments.find((d) => d.id === 'dp-hr')!.headEmployeeId, decision: 'SETUJU', at: new Date().toISOString(), note: 'dicatat HR' }], leave: { leaveTypeId: lt.id, from: input.from, to: input.to, days: workDays, halfDay: input.halfDay ?? false, attachment: null } };
     s.f.requests.push(q);
-    if (lt.deductsAnnual) s.f.ledger.push({ id: `lg-r${Date.now()}`, employeeId, leaveTypeId: 'lt-tahunan', date: input.from, amount: -workDays, kind: 'USE', note: `${lt.name} ${input.from} – ${input.to} (dicatat HR)`, by: 'Rini K. · HR', requestId: q.id });
+    if (lt.deductsAnnual) s.f.ledger.push({ id: `lg-r${Date.now()}`, employeeId, leaveTypeId: 'lt-tahunan', date: input.from < s.today ? input.from : s.today, amount: -workDays, kind: 'USE', note: `${lt.name} ${input.from} – ${input.to} (dicatat HR)`, by: 'Rini K. · HR', requestId: q.id });
     return s.reqRow(q);
   },
   remind: async () => undefined,
@@ -563,7 +571,11 @@ export const mockHrd: HrdData = {
 const me = () => hrStore().byName(MOCK_ME_NAME);
 
 export const mockAbsensi: AbsensiData = {
-  me: () => later(hrStore().row(me(), 'KARYAWAN')),
+  me: () => {
+    // The employee always sees their own address; NIK & account stay masked on the phone.
+    const r = hrStore().row(me(), 'KARYAWAN');
+    return later({ ...r, sensitive: { ...r.sensitive, address: me().sensitive.address } });
+  },
   mySchedule: (from, to) => later(hrStore().f.schedule.filter((x) => x.employeeId === me().id && x.date >= from && x.date <= to)),
   myDays: (from, to) => mockHrd.daysRange(from, to, me().id),
   myToday: () => {
@@ -621,6 +633,36 @@ export const mockAbsensi: AbsensiData = {
     const s = hrStore();
     const input = correctionRequestSchema.parse(raw);
     return s.reqRow(s.newRequest(me().id, 'KOREKSI', { correction: input }));
+  },
+  submitDataChange: async (field, from, to) => {
+    const s = hrStore();
+    if (to.trim().length < 3) throw new Error('Isi data barunya dulu.');
+    if (to.trim() === from.trim()) throw new Error('Datanya masih sama.');
+    return s.reqRow(s.newRequest(me().id, 'DATA', { data: { field, from, to: to.trim() } }));
+  },
+  myNotifications: async () => {
+    const s = hrStore();
+    const m = me();
+    const out: HrNotification[] = [];
+    const LABEL: Record<string, string> = { CUTI: 'Cuti', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Perubahan data' };
+    for (const r of s.requests({ employeeId: m.id })) {
+      const decided = r.steps.filter((x) => x.decision && x.at);
+      const last = decided[decided.length - 1];
+      if (r.status === 'DISETUJUI') out.push({ id: `n-${r.id}`, at: last?.at ?? r.createdAt, title: `${LABEL[r.kind]} disetujui 🎉`, body: r.leave ? `${r.leave.days} hari · sisa cuti kamu ${s.balance(m.id).balance} hari.` : 'Sudah berlaku.', tone: 'ok', href: '/absensi/ajukan' });
+      else if (r.status === 'DITOLAK') out.push({ id: `n-${r.id}`, at: last?.at ?? r.createdAt, title: `${LABEL[r.kind]} belum bisa disetujui`, body: last?.note ? `“${last.note}” — mau pilih tanggal lain?` : 'Hubungi atasanmu untuk detailnya.', tone: 'bad', href: '/absensi/ajukan' });
+      else if (r.waitingFor) {
+        const who = r.waitingFor.approverId ? s.emp(r.waitingFor.approverId).name.split(' ')[0] : 'HR';
+        out.push({ id: `n-${r.id}`, at: last?.at ?? r.createdAt, title: last ? `${r.waitingFor.role === 'HR' ? 'Atasan sudah setuju' : 'Rekan sudah setuju'} — ${LABEL[r.kind].toLowerCase()}` : `${LABEL[r.kind]} terkirim`, body: `Menunggu ${r.waitingFor.role === 'HR' ? 'HR' : who}. Biasanya dijawab dalam 1 hari.`, tone: 'info', href: '/absensi/ajukan' });
+      }
+    }
+    if (m.contract && m.contract.end >= s.today) out.push({ id: 'n-kontrak', at: `${s.today}T08:00:00+07:00`, title: `Kontrak kamu berakhir ${m.contract.end.slice(8)}/${m.contract.end.slice(5, 7)}`, body: 'HR akan menghubungi kamu minggu ini untuk membicarakan kelanjutannya.', tone: 'warn', href: null });
+    return out.sort((a, b) => b.at.localeCompare(a.at));
+  },
+  colleagueDecide: async (requestId, decision) => {
+    const s = hrStore();
+    const q = s.f.requests.find((r) => r.id === requestId);
+    if (!q) throw new Error('Pengajuan tidak ditemukan');
+    return s.decide(requestId, 'REKAN', decision === 'TOLAK' ? { decision, note: 'Rekan tidak bisa' } : { decision });
   },
   syncQueued: async () => {
     const s = hrStore();

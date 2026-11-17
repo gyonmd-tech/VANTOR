@@ -36,6 +36,7 @@ const K = {
   myToday: ['hr', 'me', 'today'] as const,
   myRequests: ['hr', 'me', 'requests'] as const,
   team: ['hr', 'team'] as const,
+  notifications: ['hr', 'me', 'notifications'] as const,
   viewer: ['hr', 'viewer'] as const,
   draft: ['hr', 'schedule-draft'] as const,
   series: (from: string, to: string) => ['hr', 'series', from, to] as const,
@@ -73,6 +74,7 @@ export const useMySchedule = (from: string, to: string) => useQuery({ queryKey: 
 export const useMyDays = (from: string, to: string) => useQuery({ queryKey: K.myDays(from, to), queryFn: () => absensi.myDays(from, to) });
 export const useMyToday = () => useQuery({ queryKey: K.myToday, queryFn: () => absensi.myToday(), refetchInterval: 60_000 });
 export const useMyRequests = () => useQuery({ queryKey: K.myRequests, queryFn: () => absensi.myRequests() });
+export const useMyNotifications = () => useQuery({ queryKey: K.notifications, queryFn: () => absensi.myNotifications() });
 export const useMyTeam = () => useQuery({ queryKey: K.team, queryFn: () => absensi.team() });
 
 function useHrMutation<A, R>(fn: (a: A) => Promise<R>) {
@@ -109,6 +111,8 @@ export const useSetViewerRole = () => useHrMutation((role: HrRole) => hrd.setVie
 export const useDecide = () => useHrMutation(({ id, as, input }: { id: string; as: 'ATASAN' | 'HR' | 'REKAN'; input: DecisionInput }) => hrd.decide(id, as, input));
 export const useMapPin = () => useHrMutation(({ pin, employeeId }: { pin: string; employeeId: string | null }) => hrd.mapPin(pin, employeeId));
 export const useTap = () => useHrMutation(({ kind, ctx }: { kind: 'IN' | 'OUT'; ctx: TapContext }) => absensi.tap(kind, ctx));
+export const useSubmitDataChange = () => useHrMutation(({ field, from, to }: { field: string; from: string; to: string }) => absensi.submitDataChange(field, from, to));
+export const useColleagueDecide = () => useHrMutation(({ id, decision }: { id: string; decision: 'SETUJU' | 'TOLAK' }) => absensi.colleagueDecide(id, decision));
 export const useSyncQueued = () => useHrMutation(() => absensi.syncQueued());
 export const useResetToday = () => useHrMutation(() => absensi.resetToday());
 export const useSubmitLeave = () => useHrMutation((i: LeaveRequestInput) => absensi.submitLeave(i));

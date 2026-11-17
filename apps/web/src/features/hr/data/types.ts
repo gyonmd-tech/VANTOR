@@ -93,6 +93,7 @@ export type HrSettings = {
   overtime: { maxPerDay: number; maxPerWeek: number; minCounted: number; requireRequest: boolean };
   approval: ApprovalRule;
 };
+export type HrNotification = { id: string; at: string; title: string; body: string; tone: 'ok' | 'bad' | 'info' | 'warn'; href: string | null };
 export type HrSettingsPatch = { attendance?: Partial<HrSettings['attendance']>; overtime?: Partial<HrSettings['overtime']>; approval?: Partial<ApprovalRule> };
 export type AccessResolution = { id: string; action: 'WAJAR' | 'CABUT' | 'TANYA'; at: string };
 
@@ -175,6 +176,12 @@ export interface AbsensiData {
   team(): Promise<{ members: EmployeeRow[]; today: AttendanceDayDto[]; waiting: HrRequestRow[] }>;
   /** Taps saved on the phone without signal; sends them now (preview: always succeeds). */
   syncQueued(): Promise<number>;
+  /** Change of own personal data; applies after HR approves (HR-R03). */
+  submitDataChange(field: string, from: string, to: string): Promise<HrRequestRow>;
+  /** In-app notifications for me (decisions on my requests, reminders) — newest first. */
+  myNotifications(): Promise<HrNotification[]>;
+  /** Preview only: act as the colleague in a shift swap (the REKAN step). */
+  colleagueDecide(requestId: string, decision: 'SETUJU' | 'TOLAK'): Promise<HrRequestRow>;
   /** Preview only: forget today's taps so the clock-in flow can be tried again. */
   resetToday(): Promise<void>;
 }

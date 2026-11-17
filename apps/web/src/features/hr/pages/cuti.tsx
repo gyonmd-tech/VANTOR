@@ -17,12 +17,14 @@ const shiftMonth = (m: string, n: number) => {
   return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
 };
 
+type Mode = 'cuti' | 'lembur' | 'data';
+
 export function CutiLemburView() {
-  const [mode, setMode] = useState<'cuti' | 'lembur'>('cuti');
-  return mode === 'cuti' ? <CutiTab mode={mode} setMode={setMode} /> : <LemburTab mode={mode} setMode={setMode} />;
+  const [mode, setMode] = useState<Mode>('cuti');
+  return mode === 'cuti' ? <CutiTab mode={mode} setMode={setMode} /> : mode === 'lembur' ? <LemburTab mode={mode} setMode={setMode} /> : <DataTab mode={mode} setMode={setMode} />;
 }
 
-function Header({ mode, setMode, children }: { mode: 'cuti' | 'lembur'; setMode: (m: 'cuti' | 'lembur') => void; children?: React.ReactNode }) {
+function Header({ mode, setMode, children }: { mode: Mode; setMode: (m: Mode) => void; children?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="mr-2">
@@ -36,6 +38,7 @@ function Header({ mode, setMode, children }: { mode: 'cuti' | 'lembur'; setMode:
         options={[
           { key: 'cuti', label: 'Cuti & izin' },
           { key: 'lembur', label: 'Lembur' },
+          { key: 'data', label: 'Ubah data' },
         ]}
       />
       <span className="flex-1" />
@@ -45,7 +48,7 @@ function Header({ mode, setMode, children }: { mode: 'cuti' | 'lembur'; setMode:
   );
 }
 
-function CutiTab({ mode, setMode }: { mode: 'cuti' | 'lembur'; setMode: (m: 'cuti' | 'lembur') => void }) {
+function CutiTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) {
   const lookups = useHrLookups();
   const L = lookups.data;
   const today = L?.today ?? '';
@@ -387,12 +390,12 @@ function CutiTab({ mode, setMode }: { mode: 'cuti' | 'lembur'; setMode: (m: 'cut
           </div>
         </section>
       </div>
-      {selectedId && emp.get(selectedId) ? <LedgerPanel e={emp.get(selectedId)!} today={today} requests={leaves.filter((r) => r.employeeId === selectedId)} onClose={() => setSelected(null)} /> : null}
+      {selectedId && emp.get(selectedId) ? <LedgerPanel e={emp.get(selectedId)!} today={today} requests={leaves.filter((r) => r.employeeId === selectedId)} auto={!selected} onClose={() => setSelected(null)} /> : null}
     </div>
   );
 }
 
-function LedgerPanel({ e, today, requests, onClose }: { e: EmployeeRow; today: string; requests: HrRequestRow[]; onClose: () => void }) {
+function LedgerPanel({ e, today, requests, auto, onClose }: { e: EmployeeRow; today: string; requests: HrRequestRow[]; auto: boolean; onClose: () => void }) {
   const ledger = useLeaveLedger(e.id);
   const adjust = useAdjustLeave();
   const lookups = useHrLookups();
@@ -410,7 +413,7 @@ function LedgerPanel({ e, today, requests, onClose }: { e: EmployeeRow; today: s
     return out;
   }, []);
   return (
-    <aside aria-label="Buku saldo cuti" className="fixed inset-y-3 right-3 z-40 flex w-[min(340px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-panel border border-border bg-surface shadow-[0_1px_2px_rgb(15_20_27/0.06),0_4px_12px_rgb(15_20_27/0.06)] 2xl:static 2xl:z-auto 2xl:w-[340px] 2xl:shrink-0">
+    <aside aria-label="Buku saldo cuti" className={clsx(auto && 'max-2xl:hidden', 'fixed inset-y-3 right-3 z-40 flex w-[min(340px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-panel border border-border bg-surface shadow-[0_1px_2px_rgb(15_20_27/0.06),0_4px_12px_rgb(15_20_27/0.06)] 2xl:static 2xl:z-auto 2xl:w-[340px] 2xl:shrink-0')}>
       <div className="flex flex-col gap-3 bg-hr-soft px-[18px] py-4">
         <div className="flex items-center gap-2.5">
           <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-surface font-semibold" style={{ background: avatarColor(e.name) }}>
@@ -546,7 +549,7 @@ function LedgerPanel({ e, today, requests, onClose }: { e: EmployeeRow; today: s
   );
 }
 
-function LemburTab({ mode, setMode }: { mode: 'cuti' | 'lembur'; setMode: (m: 'cuti' | 'lembur') => void }) {
+function LemburTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) {
   const lookups = useHrLookups();
   const today = lookups.data?.today ?? '';
   const reqs = useHrRequests({});
@@ -645,6 +648,82 @@ function LemburTab({ mode, setMode }: { mode: 'cuti' | 'lembur'; setMode: (m: 'c
           <p className="mt-1 text-[11px] text-muted">Jam lembur dihitung dari absen pulang, bukan dari pengajuan. Upahnya dihitung di Penggajian (HRD-2).</p>
         </section>
       </div>
+    </div>
+  );
+}
+
+// ── Perubahan data diri dari karyawan (HR-R03): berlaku setelah HR setuju ─────────────────────
+function DataTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) {
+  const lookups = useHrLookups();
+  const today = lookups.data?.today ?? '';
+  const reqs = useHrRequests({});
+  const decide = useDecide();
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const list = (reqs.data ?? []).filter((r) => r.kind === 'DATA' && r.data).sort((a, b) => Number(b.status === 'MENUNGGU') - Number(a.status === 'MENUNGGU') || b.createdAt.localeCompare(a.createdAt));
+  return (
+    <div className="flex flex-col gap-3">
+      <Header mode={mode} setMode={setMode} />
+      <section aria-label="Perubahan data diri" className="overflow-x-auto rounded-tile bg-surface">
+        <p className="px-4 pt-3.5 pb-1 text-sm font-semibold">Perubahan data diri</p>
+        <p className="px-4 pb-2 text-xs text-muted">Diajukan karyawan dari HP. Data baru berlaku setelah disetujui di sini.</p>
+        <table className="w-full min-w-[640px] border-separate border-spacing-0 text-[12.5px]">
+          <thead>
+            <tr className="bg-surface-2 text-left text-[11px] font-semibold text-muted">
+              <th className="px-4 py-2">KARYAWAN</th>
+              <th className="px-2 py-2">DATA</th>
+              <th className="px-2 py-2">LAMA → BARU</th>
+              <th className="px-2 py-2">STATUS</th>
+              <th className="px-4 py-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((r) => (
+              <tr key={r.id} data-testid="data-request">
+                <td className="border-t border-surface-2 px-4 py-2">
+                  <span className="block font-semibold">{r.employeeName}</span>
+                  <span className="block text-[11px] text-muted">
+                    {r.employeeJob} · {fmtDate(r.createdAt.slice(0, 10), { short: true, today })}
+                  </span>
+                </td>
+                <td className="border-t border-surface-2 px-2 py-2 font-medium">{r.data!.field}</td>
+                <td className="border-t border-surface-2 px-2 py-2 text-xs">
+                  <span className="text-muted line-through">{r.data!.from}</span> → <b className="font-semibold">{r.data!.to}</b>
+                </td>
+                <td className="border-t border-surface-2 px-2 py-2">
+                  <RequestStatusPill status={r.status} />
+                </td>
+                <td className="border-t border-surface-2 px-4 py-2 text-right">
+                  {r.status !== 'MENUNGGU' ? null : rejecting === r.id ? (
+                    <span className="flex items-center justify-end gap-1.5">
+                      <Input aria-label="Alasan menolak" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Alasan" className="h-7 w-40 text-xs" />
+                      <button type="button" disabled={!note.trim()} onClick={() => decide.mutate({ id: r.id, as: 'HR', input: { decision: 'TOLAK', note } }, { onSuccess: () => (setRejecting(null), setNote('')) })} className="h-7 rounded-full bg-danger px-2.5 text-xs font-semibold text-white disabled:opacity-40">
+                        Tolak
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="flex justify-end gap-1.5">
+                      <button type="button" onClick={() => setRejecting(r.id)} className="h-7 rounded-full bg-background px-2.5 text-xs font-semibold">
+                        Tolak
+                      </button>
+                      <button type="button" onClick={() => decide.mutate({ id: r.id, as: 'HR', input: { decision: 'SETUJU' } })} className="h-7 rounded-full bg-primary px-2.5 text-xs font-semibold text-primary-foreground">
+                        Setujui
+                      </button>
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {list.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="py-8 text-center text-muted">
+                  Belum ada pengajuan perubahan data.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </section>
     </div>
   );
 }
