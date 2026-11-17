@@ -196,7 +196,7 @@ export function Segmented<K extends string>({ value, onChange, options, label }:
 }
 
 export type Step = { title: string; hint?: string; state: 'done' | 'now' | 'todo' | 'blocked' };
-export function Stepper({ steps, orientation = 'vertical' }: { steps: Step[]; orientation?: 'vertical' | 'horizontal' }) {
+export function Stepper({ steps, orientation = 'vertical', onSelect }: { steps: Step[]; orientation?: 'vertical' | 'horizontal'; onSelect?: (index: number) => void }) {
   const dot = (s: Step, i: number) => (
     <span
       className={clsx(
@@ -234,10 +234,17 @@ export function Stepper({ steps, orientation = 'vertical' }: { steps: Step[]; or
             {dot(s, i)}
             {i < steps.length - 1 ? <span aria-hidden className={clsx('my-1 min-h-5 w-0.5 flex-1', s.state === 'done' ? 'bg-accent' : 'bg-surface-2')} /> : null}
           </span>
-          <span className={clsx('pb-3.5 pt-0.5', s.state === 'todo' && 'text-muted')}>
-            <span className="block text-[13px] font-semibold">{s.title}</span>
-            {s.hint ? <span className="block text-[11px] text-muted">{s.hint}</span> : null}
-          </span>
+          {onSelect ? (
+            <button type="button" onClick={() => onSelect(i)} className={clsx('pb-3.5 pt-0.5 text-left hover:underline', s.state === 'todo' && 'text-muted')}>
+              <span className="block text-[13px] font-semibold">{s.title}</span>
+              {s.hint ? <span className="block text-[11px] text-muted">{s.hint}</span> : null}
+            </button>
+          ) : (
+            <span className={clsx('pb-3.5 pt-0.5', s.state === 'todo' && 'text-muted')}>
+              <span className="block text-[13px] font-semibold">{s.title}</span>
+              {s.hint ? <span className="block text-[11px] text-muted">{s.hint}</span> : null}
+            </span>
+          )}
         </li>
       ))}
     </ol>

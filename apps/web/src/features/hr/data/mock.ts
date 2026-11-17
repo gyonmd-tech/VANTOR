@@ -4,6 +4,7 @@ import {
   computeAttendanceDay,
   correctionRequestSchema,
   decisionSchema,
+  employeeDraftSchema,
   distanceMeters,
   fmtHm,
   hm,
@@ -218,6 +219,62 @@ export const mockHrd: HrdData = {
   employee: (id) => {
     const s = hrStore();
     return later(s.row(s.emp(id), s.viewerRole));
+  },
+  createEmployee: async (raw) => {
+    const s = hrStore();
+    const d = employeeDraftSchema.parse(raw);
+    if (s.f.employees.some((e) => e.active && e.sensitive.nik === d.nik)) throw new Error('NIK KTP ini sudah dipakai karyawan aktif.');
+    const n = s.f.employees.length + 1 + 14;
+    const branch = s.f.branches.find((b) => b.id === d.branchId)!;
+    const end = d.employmentType === 'PKWT' ? (d.contractEnd ?? addDays(d.joinDate, 364)) : null;
+    const e: HrEmployeeDto = {
+      id: `em-n${Date.now()}`,
+      code: `EMP-${String(n).padStart(4, '0')}`,
+      name: d.name,
+      gender: d.gender,
+      birthDate: d.birthDate,
+      phone: d.phone,
+      email: d.email || null,
+      branchId: d.branchId,
+      departmentId: d.departmentId,
+      positionId: d.positionId,
+      supervisorId: d.supervisorId,
+      employmentType: d.employmentType,
+      joinDate: d.joinDate,
+      contract: end ? { no: 1, start: d.joinDate, end } : null,
+      probationEnd: d.employmentType === 'PKWTT' ? addDays(d.joinDate, 89) : null,
+      active: true,
+      userId: null,
+      methods: d.methods,
+      machinePin: d.machinePin ?? null,
+      workPatternId: branch.code.startsWith('TK') ? 'toko' : 'kantor',
+      sensitive: { nik: d.nik, npwp: null, bankName: '—', bankAccount: '', address: '', ptkp: 'TK/0' },
+      custom: raw.custom ?? {},
+    };
+    s.f.employees.push(e);
+    return s.row(e, s.viewerRole);
+  },
+  findByNik: async (nik) => {
+    const s = hrStore();
+    if (nik === '3275016508990003') return { id: 'em-old', name: 'Andini P.', positionName: 'Pramuniaga', branchCode: 'TK-CBT', active: false, leftOn: '2024-03-31' };
+    const e = s.f.employees.find((x) => x.sensitive.nik === nik);
+    if (!e) return null;
+    return { id: e.id, name: e.name, positionName: s.f.positions.find((p) => p.id === e.positionId)!.name, branchCode: s.f.branches.find((b) => b.id === e.branchId)!.code, active: e.active, leftOn: null };
+  },
+  reveal: async (employeeId, kind, reason) => {
+    const s = hrStore();
+    const e = s.emp(employeeId);
+    const access = sensitiveAccess(s.viewerRole, kind === 'REKENING' ? 'REKENING' : 'NIK');
+    if (access === 'MASKED') throw new Error('Peran kamu tidak bisa membuka data ini.');
+    if (access === 'REASON' && reason.trim().length < 3) throw new Error('Tulis alasan membuka data ini.');
+    const names: Record<HrRole, string> = { MANAJER_HRD: 'Rini Kartika', STAF_HRD: 'Staf HRD', KEUANGAN: 'Staf Keuangan', ATASAN: 'Atasan', ADMIN: 'Admin', KARYAWAN: 'Karyawan' };
+    s.f.accessLog.unshift({ id: `al-n${Date.now()}`, at: new Date().toISOString(), actorName: names[s.viewerRole], actorRole: s.viewerRole, kind: kind === 'REKENING' ? 'REKENING' : 'NIK', subject: e.name, reason: reason.trim() || null, from: 'Peramban ini', unusual: null });
+    return kind === 'NIK' ? e.sensitive.nik : kind === 'REKENING' ? `${e.sensitive.bankName} ${e.sensitive.bankAccount}` : e.sensitive.address;
+  },
+  viewerRole: async () => hrStore().viewerRole,
+  setViewerRole: async (role) => {
+    hrStore().viewerRole = role;
+    return role;
   },
   ledger: (employeeId, leaveTypeId) => later(hrStore().balance(employeeId, leaveTypeId)),
   schedule: (from, to, ids) => later(hrStore().f.schedule.filter((x) => x.date >= from && x.date <= to && (!ids || ids.includes(x.employeeId)))),

@@ -3,6 +3,7 @@ import type {
   AttendanceDayDto,
   AttendanceEventDto,
   CorrectionRequestInput,
+  EmployeeDraftInput,
   CustomFieldDto,
   DecisionInput,
   DepartmentDto,
@@ -68,6 +69,15 @@ export interface HrdData {
   lookups(): Promise<HrLookups>;
   employees(): Promise<EmployeeRow[]>;
   employee(id: string): Promise<EmployeeRow>;
+  /** Saves a new employee (HR-only). Returns the row; NIK duplicates are refused. */
+  createEmployee(draft: EmployeeDraftInput & { custom?: Record<string, string | number | boolean | null> }): Promise<EmployeeRow>;
+  /** Former employees with this KTP number (re-hire detection on the new-employee form). */
+  findByNik(nik: string): Promise<{ id: string; name: string; positionName: string; branchCode: string; active: boolean; leftOn: string | null } | null>;
+  /** Preview only: whose eyes the HR pages use (masking differs per role, HR-R01). */
+  /** Opens one masked value in full; allowed per role (HR-R01) and always written to the access log. */
+  reveal(employeeId: string, kind: 'NIK' | 'REKENING' | 'ALAMAT', reason: string): Promise<string>;
+  viewerRole(): Promise<HrRole>;
+  setViewerRole(role: HrRole): Promise<HrRole>;
   ledger(employeeId: string, leaveTypeId?: string): Promise<LeaveBalanceView>;
   schedule(from: string, to: string, employeeIds?: string[]): Promise<ScheduleEntryDto[]>;
   days(date: string, employeeIds?: string[]): Promise<AttendanceDayDto[]>;

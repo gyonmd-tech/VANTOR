@@ -1,8 +1,13 @@
 import type { Metadata } from 'next';
-import { ComingSoon } from '@/features/hr/ui';
+import { Suspense } from 'react';
+import { KaryawanView } from '@/features/hr/pages/karyawan/list';
 
 export const metadata: Metadata = { title: 'Karyawan' };
 
 export default function Page() {
-  return <ComingSoon title="Karyawan" task="F2" items={['Tabel karyawan dengan tampilan tersimpan, filter, dan aksi massal', 'Panel data karyawan di kanan', 'Karyawan baru: 7 langkah dengan draf otomatis', 'Kolom tambahan dan penyamaran data sensitif']} />;
+  return (
+    <Suspense fallback={<p className="text-sm text-muted">Memuat…</p>}>
+      <KaryawanView />
+    </Suspense>
+  );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CorrectionRequestInput, DecisionInput, LeaveRequestInput, OvertimeRequestInput, SwapRequestInput } from '@vantor/contracts';
+import type { CorrectionRequestInput, EmployeeDraftInput, HrRole, DecisionInput, LeaveRequestInput, OvertimeRequestInput, SwapRequestInput } from '@vantor/contracts';
 import { mockAbsensi, mockHrd } from './mock';
 import type { AbsensiData, HrdData, HrRequestFilter, TapContext } from './types';
 
@@ -34,6 +34,8 @@ const K = {
   myToday: ['hr', 'me', 'today'] as const,
   myRequests: ['hr', 'me', 'requests'] as const,
   team: ['hr', 'team'] as const,
+  viewer: ['hr', 'viewer'] as const,
+  nik: (nik: string) => ['hr', 'nik', nik] as const,
 };
 
 // Lookups never change during a session; everything else refreshes after any HR mutation.
@@ -50,6 +52,8 @@ export const useDevices = () => useQuery({ queryKey: K.devices, queryFn: () => h
 export const useMachinePins = () => useQuery({ queryKey: K.pins, queryFn: () => hrd.machinePins() });
 export const useAccessLog = () => useQuery({ queryKey: K.accessLog, queryFn: () => hrd.accessLog() });
 
+export const useViewerRole = () => useQuery({ queryKey: K.viewer, queryFn: () => hrd.viewerRole() });
+export const useFindByNik = (nik: string) => useQuery({ queryKey: K.nik(nik), queryFn: () => hrd.findByNik(nik), enabled: /^\d{16}$/.test(nik) });
 export const useMyEmployee = () => useQuery({ queryKey: K.me, queryFn: () => absensi.me() });
 export const useMySchedule = (from: string, to: string) => useQuery({ queryKey: K.mySchedule(from, to), queryFn: () => absensi.mySchedule(from, to) });
 export const useMyDays = (from: string, to: string) => useQuery({ queryKey: K.myDays(from, to), queryFn: () => absensi.myDays(from, to) });
@@ -61,6 +65,9 @@ function useHrMutation<A, R>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: K.all, predicate: (q) => q.queryKey[1] !== 'lookups' }) });
 }
+export const useCreateEmployee = () => useHrMutation((d: EmployeeDraftInput & { custom?: Record<string, string | number | boolean | null> }) => hrd.createEmployee(d));
+export const useReveal = () => useHrMutation(({ employeeId, kind, reason }: { employeeId: string; kind: 'NIK' | 'REKENING' | 'ALAMAT'; reason: string }) => hrd.reveal(employeeId, kind, reason));
+export const useSetViewerRole = () => useHrMutation((role: HrRole) => hrd.setViewerRole(role));
 export const useDecide = () => useHrMutation(({ id, as, input }: { id: string; as: 'ATASAN' | 'HR' | 'REKAN'; input: DecisionInput }) => hrd.decide(id, as, input));
 export const useMapPin = () => useHrMutation(({ pin, employeeId }: { pin: string; employeeId: string | null }) => hrd.mapPin(pin, employeeId));
 export const useTap = () => useHrMutation(({ kind, ctx }: { kind: 'IN' | 'OUT'; ctx: TapContext }) => absensi.tap(kind, ctx));
