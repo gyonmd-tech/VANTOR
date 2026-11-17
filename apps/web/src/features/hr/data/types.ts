@@ -173,6 +173,10 @@ export interface AbsensiData {
   submitCorrection(input: CorrectionRequestInput): Promise<HrRequestRow>;
   /** Supervisor view (Tim saya): people in my scope and what waits for me. */
   team(): Promise<{ members: EmployeeRow[]; today: AttendanceDayDto[]; waiting: HrRequestRow[] }>;
+  /** Taps saved on the phone without signal; sends them now (preview: always succeeds). */
+  syncQueued(): Promise<number>;
+  /** Preview only: forget today's taps so the clock-in flow can be tried again. */
+  resetToday(): Promise<void>;
 }
 
 /** Who the preview acts as (frontend phase only; the API decides this from the session later). */

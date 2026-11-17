@@ -59,7 +59,9 @@ test('HRD & Absensi: ruang kerja pratinjau, dasbor dari data contoh, semua rute 
     ['/absensi/tim', 'Tim saya'],
   ] as const) {
     await page.goto(path);
-    await expect(page.getByRole('heading', typeof title === 'string' ? { name: title, exact: true } : { name: title })).toBeVisible();
+    // Absensi pages are phone screens: their title is the screen's name, not a page heading.
+    const target = path === '/absensi/jadwal' || path === '/absensi/riwayat' ? page.getByRole('region', { name: title as string, exact: true }) : page.getByRole('heading', typeof title === 'string' ? { name: title, exact: true } : { name: title });
+    await expect(target).toBeVisible();
   }
 
   // Phone width: the dashboard tiles stack and nothing overflows sideways.

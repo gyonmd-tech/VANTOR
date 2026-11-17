@@ -320,6 +320,9 @@ export function buildFixtures(today: string): HrFixtures {
     const row = schedule.find((s) => s.employeeId === dewi.id && s.date === addDays(monday, i));
     if (row) row.shiftId = sh;
   });
+  // The preview always lets Dewi try clocking in today, whatever weekday it is.
+  const dewiToday = schedule.find((s) => s.employeeId === dewi.id && s.date === today);
+  if (dewiToday && !dewiToday.shiftId && !isHoliday.has(today)) dewiToday.shiftId = 'sh-p';
 
   // Leave types, ledger, requests -----------------------------------------------------------
   const ledger: LeaveLedgerEntryDto[] = [];
@@ -430,6 +433,15 @@ export function buildFixtures(today: string): HrFixtures {
   };
   mark('Lina Marlina', { faceScore: 0.61, source: 'HP' });
   mark('Budi Hartono', { source: 'HP', distanceM: 4200, outsideReason: 'Tugas kirim' });
+  // Dewi forgot to clock out a few days ago (Riwayat absen mockup: "Lupa absen pulang" → koreksi).
+  for (let back = 3; back <= 9; back++) {
+    const d = addDays(today, -back);
+    const outEv = events.find((x) => x.employeeId === dewi.id && x.kind === 'OUT' && x.at.startsWith(d));
+    if (outEv && events.some((x) => x.employeeId === dewi.id && x.kind === 'IN' && x.at.startsWith(d))) {
+      events.splice(events.indexOf(outEv), 1);
+      break;
+    }
+  }
 
   // Devices, pins, custom fields, access log ---------------------------------------------
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();

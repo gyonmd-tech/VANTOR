@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { ComingSoon } from '@/features/hr/ui';
+import { RiwayatView } from '@/features/hr/pages/absensi/riwayat';
 
 export const metadata: Metadata = { title: 'Riwayat absen' };
 
 export default function Page() {
-  return <ComingSoon title="Riwayat absen" task="F7" items={['Ringkasan bulan ini', 'Koreksi lupa absen']} />;
+  return <RiwayatView />;
 }

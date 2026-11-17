@@ -109,6 +109,8 @@ export const useSetViewerRole = () => useHrMutation((role: HrRole) => hrd.setVie
 export const useDecide = () => useHrMutation(({ id, as, input }: { id: string; as: 'ATASAN' | 'HR' | 'REKAN'; input: DecisionInput }) => hrd.decide(id, as, input));
 export const useMapPin = () => useHrMutation(({ pin, employeeId }: { pin: string; employeeId: string | null }) => hrd.mapPin(pin, employeeId));
 export const useTap = () => useHrMutation(({ kind, ctx }: { kind: 'IN' | 'OUT'; ctx: TapContext }) => absensi.tap(kind, ctx));
+export const useSyncQueued = () => useHrMutation(() => absensi.syncQueued());
+export const useResetToday = () => useHrMutation(() => absensi.resetToday());
 export const useSubmitLeave = () => useHrMutation((i: LeaveRequestInput) => absensi.submitLeave(i));
 export const useSubmitOvertime = () => useHrMutation((i: OvertimeRequestInput) => absensi.submitOvertime(i));
 export const useSubmitSwap = () => useHrMutation((i: SwapRequestInput) => absensi.submitSwap(i));

@@ -622,6 +622,18 @@ export const mockAbsensi: AbsensiData = {
     const input = correctionRequestSchema.parse(raw);
     return s.reqRow(s.newRequest(me().id, 'KOREKSI', { correction: input }));
   },
+  syncQueued: async () => {
+    const s = hrStore();
+    const mine = s.f.events.filter((e) => e.employeeId === me().id && e.queued);
+    for (const e of mine) e.queued = false;
+    return mine.length;
+  },
+  resetToday: async () => {
+    const s = hrStore();
+    const id = me().id;
+    s.f.events = s.f.events.filter((e) => !(e.employeeId === id && e.at.startsWith(s.today)));
+    s.faceTries = 0;
+  },
   team: () => {
     const s = hrStore();
     const lead = s.emp(me().supervisorId!);
