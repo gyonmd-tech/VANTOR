@@ -16,7 +16,7 @@ async function login(page: Page) {
 
 test('HRD & Absensi: ruang kerja pratinjau, dasbor dari data contoh, semua rute ada', async ({ page }) => {
   test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
-  test.setTimeout(240_000);
+  test.setTimeout(600_000); // visits every route: first compile of each on the dev server is slow
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
