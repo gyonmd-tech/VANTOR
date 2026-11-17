@@ -2,6 +2,7 @@ import {
   addDays,
   approvalSteps,
   computeAttendanceDay,
+  shiftWindow,
   correctionRequestSchema,
   decisionSchema,
   employeeDraftSchema,
@@ -24,7 +25,7 @@ import {
   type HrRequestDto,
 } from '@vantor/contracts';
 import { buildFixtures, MOCK_ME_NAME, type HrFixtures } from '../mock/fixtures';
-import type { AbsensiData, AgendaItem, AttendancePoint, EmployeeRow, ScheduleDraft, HrdData, LeaveBalanceView, HrRequestFilter, HrRequestRow, TapResult } from './types';
+import type { AbsensiData, AgendaItem, AttendancePoint, EmployeeRow, MonthRow, PeriodState, ScheduleDraft, HrdData, LeaveBalanceView, HrRequestFilter, HrRequestRow, TapResult } from './types';
 
 /**
  * Sample-data implementation of both data layers (ADR-039). State lives in memory for the tab:
@@ -44,6 +45,22 @@ class HrMockStore {
   viewerRole: HrRole = 'MANAJER_HRD';
   faceTries = 0;
   draft: ScheduleDraft = { changes: [], publishedAt: null };
+  periods = new Map<string, PeriodState>();
+
+  periodOf(month: string): PeriodState {
+    let p = this.periods.get(month);
+    if (!p) {
+      const ids = [...new Set(this.f.employees.map((e) => e.supervisorId).filter(Boolean) as string[])];
+      const leads = ids.map((id, i) => {
+        const e = this.emp(id);
+        const unit = this.f.departments.find((d) => d.id === e.departmentId)!.name;
+        return { id, name: e.name, team: `${unit} · ${this.f.branches.find((b) => b.id === e.branchId)!.code}`, checked: i % 2 === 0 };
+      });
+      p = { month, closed: false, closedAt: null, leads, confirmedAbsent: [] };
+      this.periods.set(month, p);
+    }
+    return p;
+  }
   private seq = 1;
 
   constructor(today: string) {
@@ -61,22 +78,50 @@ class HrMockStore {
   byName(name: string) {
     return this.f.employees.find((e) => e.name === name)!;
   }
+  // Indexes (rebuilt when rows are added; rows themselves are read live, so in-place edits show).
+  private schedIdx: { n: number; map: Map<string, { shiftId: string | null }> } = { n: -1, map: new Map() };
+  private evIdx: { n: number; map: Map<string, AttendanceEventDto[]> } = { n: -1, map: new Map() };
+  private schedRow(employeeId: string, date: string) {
+    if (this.schedIdx.n !== this.f.schedule.length) this.schedIdx = { n: this.f.schedule.length, map: new Map(this.f.schedule.map((r) => [`${r.employeeId}|${r.date}`, r])) };
+    return this.schedIdx.map.get(`${employeeId}|${date}`);
+  }
+  private eventsOf(employeeId: string): AttendanceEventDto[] {
+    if (this.evIdx.n !== this.f.events.length) {
+      const map = new Map<string, AttendanceEventDto[]>();
+      for (const ev of this.f.events) {
+        const l = map.get(ev.employeeId);
+        if (l) l.push(ev);
+        else map.set(ev.employeeId, [ev]);
+      }
+      this.evIdx = { n: this.f.events.length, map };
+    }
+    return this.evIdx.map.get(employeeId) ?? [];
+  }
   shiftOf(employeeId: string, date: string) {
-    const id = this.f.schedule.find((s) => s.employeeId === employeeId && s.date === date)?.shiftId ?? null;
+    const id = this.schedRow(employeeId, date)?.shiftId ?? null;
     return id ? (this.f.shifts.find((s) => s.id === id) ?? null) : null;
   }
 
-  /** Taps belonging to a schedule date (a night shift's morning tap belongs to the day before). */
+  /**
+   * Taps belonging to a schedule date. A clock-out in the early morning belongs to the day before
+   * when that day's shift ended late (night shift until 09.00, an evening shift with overtime past
+   * midnight until 06.00) — "carry-over" taps.
+   */
+  private carryCutoff(employeeId: string, date: string): number {
+    const sh = this.shiftOf(employeeId, date);
+    if (!sh || shiftWindow(sh).end < 21 * 60) return 0;
+    return sh.code === 'N' ? 9 * 60 : 6 * 60;
+  }
   eventsFor(employeeId: string, date: string): { kind: 'IN' | 'OUT'; minute: number; ev: AttendanceEventDto }[] {
-    const prev = addDays(date, -1);
-    const nightToday = this.shiftOf(employeeId, date)?.code === 'N';
+    const next = addDays(date, 1);
+    const cutPrev = this.carryCutoff(employeeId, addDays(date, -1));
+    const cutToday = this.carryCutoff(employeeId, date);
     const out: { kind: 'IN' | 'OUT'; minute: number; ev: AttendanceEventDto }[] = [];
-    for (const ev of this.f.events) {
-      if (ev.employeeId !== employeeId) continue;
+    for (const ev of this.eventsOf(employeeId)) {
       const d = ev.at.slice(0, 10);
       const m = hm(ev.at.slice(11, 16));
-      if (d === date && !(m < 9 * 60 && ev.kind === 'OUT' && this.shiftOf(employeeId, prev)?.code === 'N')) out.push({ kind: ev.kind, minute: m, ev });
-      else if (d === addDays(date, 1) && nightToday && m < 9 * 60) out.push({ kind: ev.kind, minute: m + 1440, ev });
+      if (d === date && !(ev.kind === 'OUT' && m < cutPrev)) out.push({ kind: ev.kind, minute: m, ev });
+      else if (d === next && ev.kind === 'OUT' && m < cutToday) out.push({ kind: ev.kind, minute: m + 1440, ev });
     }
     return out;
   }
@@ -335,6 +380,63 @@ export const mockHrd: HrdData = {
       out.push(p);
     }
     return later(out);
+  },
+  monthRecap: (month) => {
+    const s = hrStore();
+    const first = `${month}-01`;
+    const last = addDays(addDays(first, 32).slice(0, 7) + '-01', -1);
+    const rows: MonthRow[] = s.f.employees
+      .filter((e) => e.active)
+      .map((e) => {
+        const days: AttendanceDayDto[] = [];
+        for (let d = first; d <= last; d = addDays(d, 1)) days.push(s.day(e.id, d));
+        const past = days.filter((d) => d.date <= s.today);
+        const pos = s.f.positions.find((p) => p.id === e.positionId)!;
+        return {
+          employeeId: e.id,
+          name: e.name,
+          job: pos.name,
+          branchId: e.branchId,
+          branchCode: s.f.branches.find((b) => b.id === e.branchId)!.code,
+          days,
+          totals: {
+            present: past.filter((d) => ['HADIR', 'TERLAMBAT', 'PULANG_CEPAT', 'LUPA_PULANG', 'BERLANGSUNG'].includes(d.status)).length,
+            lateCount: past.filter((d) => d.lateMinutes > 0).length,
+            lateMinutes: past.reduce((a, d) => a + d.lateMinutes, 0),
+            absent: past.filter((d) => d.status === 'ALPA').length,
+            leave: past.filter((d) => ['CUTI', 'SAKIT', 'IZIN'].includes(d.status)).length,
+            overtimeMinutes: past.reduce((a, d) => a + (d.overtimeMinutes >= 30 ? d.overtimeMinutes : 0), 0),
+            forgot: past.filter((d) => d.status === 'LUPA_PULANG').length,
+          },
+        };
+      });
+    return later(rows, 120);
+  },
+  fixDay: async (employeeId, date, kind, time, reason) => {
+    const s = hrStore();
+    if (!/^\d{2}:\d{2}$/.test(time)) throw new Error('Jam tidak valid');
+    if (reason.trim().length < 3) throw new Error('Tulis alasan koreksi');
+    const shift = s.shiftOf(employeeId, date);
+    const next = shift?.code === 'N' && kind === 'OUT' && hm(time) < 12 * 60 ? addDays(date, 1) : date;
+    s.f.events.push({ id: `ev-hr${Date.now()}`, employeeId, at: `${next}T${time}:00+07:00`, kind, source: 'KOREKSI', deviceId: null, distanceM: null, faceScore: null, queued: false, outsideReason: reason.trim() });
+  },
+  period: (month) => later(hrStore().periodOf(month)),
+  setLeadChecked: async (month, leadId, checked) => {
+    const p = hrStore().periodOf(month);
+    const l = p.leads.find((x) => x.id === leadId);
+    if (l) l.checked = checked;
+    return structuredClone(p);
+  },
+  confirmAbsent: async (month, keys) => {
+    const p = hrStore().periodOf(month);
+    p.confirmedAbsent = [...new Set([...p.confirmedAbsent, ...keys])];
+    return structuredClone(p);
+  },
+  closePeriod: async (month) => {
+    const p = hrStore().periodOf(month);
+    p.closed = true;
+    p.closedAt = new Date().toISOString();
+    return structuredClone(p);
   },
   agenda: (days) => {
     const s = hrStore();

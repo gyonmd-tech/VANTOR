@@ -38,6 +38,8 @@ const K = {
   draft: ['hr', 'schedule-draft'] as const,
   series: (from: string, to: string) => ['hr', 'series', from, to] as const,
   agenda: (days: number) => ['hr', 'agenda', days] as const,
+  recap: (month: string) => ['hr', 'recap', month] as const,
+  period: (month: string) => ['hr', 'period', month] as const,
   nik: (nik: string) => ['hr', 'nik', nik] as const,
 };
 
@@ -58,6 +60,8 @@ export const useAccessLog = () => useQuery({ queryKey: K.accessLog, queryFn: () 
 export const useScheduleDraft = () => useQuery({ queryKey: K.draft, queryFn: () => hrd.scheduleDraft() });
 export const useAttendanceSeries = (from: string, to: string) => useQuery({ queryKey: K.series(from, to), queryFn: () => hrd.attendanceSeries(from, to), enabled: !!from });
 export const useAgenda = (days = 30) => useQuery({ queryKey: K.agenda(days), queryFn: () => hrd.agenda(days) });
+export const useMonthRecap = (month: string) => useQuery({ queryKey: K.recap(month), queryFn: () => hrd.monthRecap(month), enabled: !!month });
+export const usePeriod = (month: string) => useQuery({ queryKey: K.period(month), queryFn: () => hrd.period(month), enabled: !!month });
 export const useViewerRole = () => useQuery({ queryKey: K.viewer, queryFn: () => hrd.viewerRole() });
 export const useFindByNik = (nik: string) => useQuery({ queryKey: K.nik(nik), queryFn: () => hrd.findByNik(nik), enabled: /^\d{16}$/.test(nik) });
 export const useMyEmployee = () => useQuery({ queryKey: K.me, queryFn: () => absensi.me() });
@@ -76,6 +80,10 @@ export const useReveal = () => useHrMutation(({ employeeId, kind, reason }: { em
 export const useSetShift = () => useHrMutation(({ employeeId, date, shiftId }: { employeeId: string; date: string; shiftId: string | null }) => hrd.setShift(employeeId, date, shiftId));
 export const useCopyWeek = () => useHrMutation(({ from, to, ids }: { from: string; to: string; ids: string[] }) => hrd.copyWeek(from, to, ids));
 export const usePublishSchedule = () => useHrMutation(() => hrd.publishSchedule());
+export const useFixDay = () => useHrMutation(({ employeeId, date, kind, time, reason }: { employeeId: string; date: string; kind: 'IN' | 'OUT'; time: string; reason: string }) => hrd.fixDay(employeeId, date, kind, time, reason));
+export const useSetLeadChecked = () => useHrMutation(({ month, leadId, checked }: { month: string; leadId: string; checked: boolean }) => hrd.setLeadChecked(month, leadId, checked));
+export const useConfirmAbsent = () => useHrMutation(({ month, keys }: { month: string; keys: string[] }) => hrd.confirmAbsent(month, keys));
+export const useClosePeriod = () => useHrMutation((month: string) => hrd.closePeriod(month));
 export const useSetViewerRole = () => useHrMutation((role: HrRole) => hrd.setViewerRole(role));
 export const useDecide = () => useHrMutation(({ id, as, input }: { id: string; as: 'ATASAN' | 'HR' | 'REKAN'; input: DecisionInput }) => hrd.decide(id, as, input));
 export const useMapPin = () => useHrMutation(({ pin, employeeId }: { pin: string; employeeId: string | null }) => hrd.mapPin(pin, employeeId));

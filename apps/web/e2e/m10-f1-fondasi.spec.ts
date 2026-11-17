@@ -48,7 +48,7 @@ test('HRD & Absensi: ruang kerja pratinjau, dasbor dari data contoh, semua rute 
     ['/hrd/organisasi', 'Organisasi'],
     ['/hrd/jadwal', 'Jadwal shift'],
     ['/hrd/kehadiran', 'Kehadiran'],
-    ['/hrd/rekap', 'Rekap & tutup periode'],
+    ['/hrd/rekap', /^Rekap \w+ \d{4}$/],
     ['/hrd/cuti', 'Cuti & lembur'],
     ['/hrd/pengaturan', 'Pengaturan HRD'],
     ['/hrd/log-akses', 'Log akses data'],
@@ -59,7 +59,7 @@ test('HRD & Absensi: ruang kerja pratinjau, dasbor dari data contoh, semua rute 
     ['/absensi/tim', 'Tim saya'],
   ] as const) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', typeof title === 'string' ? { name: title, exact: true } : { name: title })).toBeVisible();
   }
 
   // Phone width: the dashboard tiles stack and nothing overflows sideways.

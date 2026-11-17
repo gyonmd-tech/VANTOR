@@ -377,6 +377,16 @@ export function buildFixtures(today: string): HrFixtures {
     requests.push({ id: `rq-ok-${i}`, kind: 'CUTI', employeeId: e.id, createdAt: reqAt(10 + i), status: 'DISETUJUI', reason: null, steps: [{ role: 'ATASAN', approverId: e.supervisorId, decision: 'SETUJU', at: reqAt(9 + i), note: null }], leave: { leaveTypeId: lt, from: f, to: t, days: 3, halfDay: false, attachment: null } });
   });
 
+  // Some approved leave in the past two months, so the recap and calendar are not empty.
+  const plain = employees.filter((e) => !NAMED.some((n) => n.name === e.name) && e.employmentType !== 'MAGANG');
+  for (let i = 0; i < 18; i++) {
+    const e = plain[Math.floor(r() * plain.length)]!;
+    const start = addDays(today, -Math.floor(4 + r() * 56));
+    const len = 1 + Math.floor(r() * 3);
+    const sick = r() < 0.3;
+    requests.push({ id: `rq-past-${i}`, kind: 'CUTI', employeeId: e.id, createdAt: reqAt(Math.max(0, Math.round((Date.parse(today) - Date.parse(start)) / 86_400_000) + 3)), status: 'DISETUJUI', reason: sick ? 'Demam' : null, steps: [{ role: 'ATASAN', approverId: e.supervisorId, decision: 'SETUJU', at: null, note: null }], leave: { leaveTypeId: sick ? 'lt-sakit' : 'lt-tahunan', from: start, to: addDays(start, len - 1), days: len, halfDay: false, attachment: sick ? 'surat-dokter.jpg' : null } });
+  }
+
   // Attendance events (past days + today until "now") --------------------------------------
   const events: AttendanceEventDto[] = [];
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -406,8 +416,9 @@ export function buildFixtures(today: string): HrFixtures {
       const source = e.methods.includes('MESIN') && (e.methods.length === 1 || r() < 0.5) ? 'MESIN' : 'HP';
       const dev = source === 'MESIN' ? (e.branchId === 'br-bks' ? 'dv-bks' : e.branchId === 'br-cbt' ? 'dv-cbt' : 'dv-ckr') : null;
       events.push({ id: `ev-${eid++}`, employeeId: e.id, at: stamp(d, inMin), kind: 'IN', source, deviceId: dev, distanceM: source === 'HP' ? Math.floor(5 + r() * 60) : null, faceScore: source === 'HP' ? 0.9 + r() * 0.09 : null, queued: false, outsideReason: null });
-      const forgot = r() < 0.01 && !isToday;
-      const outMin = end + Math.floor(r() * 12);
+      const forgot = r() < 0.002 && !isToday;
+      // Mostly on time; now and then someone stays 1–3 h longer (overtime the recap counts).
+      const outMin = end + (r() < 0.05 ? 60 + Math.floor(r() * 120) : Math.floor(r() * 12));
       if (!forgot && (!isToday || outMin <= nowMin)) events.push({ id: `ev-${eid++}`, employeeId: e.id, at: stamp(d, outMin), kind: 'OUT', source, deviceId: dev, distanceM: source === 'HP' ? Math.floor(5 + r() * 60) : null, faceScore: source === 'HP' ? 0.9 + r() * 0.09 : null, queued: false, outsideReason: null });
     }
   }

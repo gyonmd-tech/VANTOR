@@ -69,6 +69,24 @@ export type AttendancePoint = { date: string; scheduled: number; onTime: number;
 export type AgendaItem = { date: string; kind: 'ULTAH' | 'KONTRAK' | 'PERCOBAAN' | 'LIBUR' | 'PERIODE' | 'DOKUMEN'; title: string; detail: string; employeeId: string | null; urgent: boolean };
 export type ScheduleDraft = { changes: { employeeId: string; date: string; from: string | null; to: string | null }[]; publishedAt: string | null };
 
+export type MonthRow = {
+  employeeId: string;
+  name: string;
+  job: string;
+  branchId: string;
+  branchCode: string;
+  days: AttendanceDayDto[];
+  totals: { present: number; lateCount: number; lateMinutes: number; absent: number; leave: number; overtimeMinutes: number; forgot: number };
+};
+export type PeriodState = {
+  month: string;
+  closed: boolean;
+  closedAt: string | null;
+  leads: { id: string; name: string; team: string; checked: boolean }[];
+  /** `employeeId|date` of absences HR confirmed (kept as alpa, deducted in payroll later). */
+  confirmedAbsent: string[];
+};
+
 export interface HrdData {
   lookups(): Promise<HrLookups>;
   employees(): Promise<EmployeeRow[]>;
@@ -90,6 +108,14 @@ export interface HrdData {
   copyWeek(fromMonday: string, toMonday: string, employeeIds: string[]): Promise<ScheduleDraft>;
   publishSchedule(): Promise<ScheduleDraft>;
   attendanceSeries(from: string, to: string): Promise<AttendancePoint[]>;
+  /** Monthly recap (`YYYY-MM`): every active employee × every day of the month. */
+  monthRecap(month: string): Promise<MonthRow[]>;
+  /** HR fills a missing tap (e.g. forgotten clock-out); recorded as a correction, not a device tap. */
+  fixDay(employeeId: string, date: string, kind: 'IN' | 'OUT', time: string, reason: string): Promise<void>;
+  period(month: string): Promise<PeriodState>;
+  setLeadChecked(month: string, leadId: string, checked: boolean): Promise<PeriodState>;
+  confirmAbsent(month: string, keys: string[]): Promise<PeriodState>;
+  closePeriod(month: string): Promise<PeriodState>;
   agenda(days: number): Promise<AgendaItem[]>;
   days(date: string, employeeIds?: string[]): Promise<AttendanceDayDto[]>;
   daysRange(from: string, to: string, employeeId: string): Promise<AttendanceDayDto[]>;
