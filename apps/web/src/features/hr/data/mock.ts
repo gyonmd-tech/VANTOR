@@ -457,6 +457,25 @@ export const mockHrd: HrdData = {
   events: (date) => later(hrStore().f.events.filter((e) => e.at.startsWith(date))),
   requests: (f) => later(hrStore().requests(f)),
   decide: async (id, as, input) => hrStore().decide(id, as, input),
+  adjustLeave: async (employeeId, leaveTypeId, amount, note) => {
+    const s = hrStore();
+    if (!amount || Math.abs(amount) > 30 || Math.round(amount * 2) !== amount * 2) throw new Error('Jumlah hari tidak valid (kelipatan 0,5).');
+    if (note.trim().length < 5) throw new Error('Tulis alasan penyesuaian — tercatat di buku saldo.');
+    s.f.ledger.push({ id: `lg-a${Date.now()}`, employeeId, leaveTypeId, date: s.today, amount, kind: 'ADJUST', note: `Penyesuaian: ${note.trim()}`, by: 'Rini K. · HR', requestId: null });
+    return structuredClone(s.balance(employeeId, leaveTypeId));
+  },
+  recordLeave: async (employeeId, raw) => {
+    const s = hrStore();
+    const input = leaveRequestSchema.parse(raw);
+    const isWork = (d: string) => !!s.shiftOf(employeeId, d) && !s.f.holidays.some((h) => h.date === d);
+    const { workDays } = leaveDays(input.from, input.to, isWork, input.halfDay);
+    const lt = s.f.leaveTypes.find((t) => t.id === input.leaveTypeId)!;
+    const q: HrRequestDto = { id: `rq-hr${Date.now()}`, kind: 'CUTI', employeeId, createdAt: new Date().toISOString(), status: 'DISETUJUI', reason: input.reason ?? null, steps: [{ role: 'HR', approverId: s.f.departments.find((d) => d.id === 'dp-hr')!.headEmployeeId, decision: 'SETUJU', at: new Date().toISOString(), note: 'dicatat HR' }], leave: { leaveTypeId: lt.id, from: input.from, to: input.to, days: workDays, halfDay: input.halfDay ?? false, attachment: null } };
+    s.f.requests.push(q);
+    if (lt.deductsAnnual) s.f.ledger.push({ id: `lg-r${Date.now()}`, employeeId, leaveTypeId: 'lt-tahunan', date: input.from, amount: -workDays, kind: 'USE', note: `${lt.name} ${input.from} – ${input.to} (dicatat HR)`, by: 'Rini K. · HR', requestId: q.id });
+    return s.reqRow(q);
+  },
+  remind: async () => undefined,
   devices: () => later(hrStore().f.devices),
   machinePins: () => later(hrStore().f.pins),
   mapPin: async (pin, employeeId) => {

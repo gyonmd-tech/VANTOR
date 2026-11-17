@@ -122,6 +122,12 @@ export interface HrdData {
   events(date: string): Promise<AttendanceEventDto[]>;
   requests(filter?: HrRequestFilter): Promise<HrRequestRow[]>;
   decide(requestId: string, as: 'ATASAN' | 'HR' | 'REKAN', input: DecisionInput): Promise<HrRequestRow>;
+  /** HR changes a balance by hand; the reason is required and kept in the ledger (HR-R06). */
+  adjustLeave(employeeId: string, leaveTypeId: string, amount: number, note: string): Promise<LeaveBalanceView>;
+  /** HR records leave on someone's behalf (e.g. sick leave phoned in); approved immediately. */
+  recordLeave(employeeId: string, input: LeaveRequestInput): Promise<HrRequestRow>;
+  /** Supervisor reminder for a request waiting at the supervisor step (preview: no message is sent). */
+  remind(requestId: string): Promise<void>;
   devices(): Promise<DeviceDto[]>;
   machinePins(): Promise<MachinePinDto[]>;
   mapPin(pin: string, employeeId: string | null): Promise<MachinePinDto>;

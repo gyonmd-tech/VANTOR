@@ -84,6 +84,9 @@ export const useFixDay = () => useHrMutation(({ employeeId, date, kind, time, re
 export const useSetLeadChecked = () => useHrMutation(({ month, leadId, checked }: { month: string; leadId: string; checked: boolean }) => hrd.setLeadChecked(month, leadId, checked));
 export const useConfirmAbsent = () => useHrMutation(({ month, keys }: { month: string; keys: string[] }) => hrd.confirmAbsent(month, keys));
 export const useClosePeriod = () => useHrMutation((month: string) => hrd.closePeriod(month));
+export const useAdjustLeave = () => useHrMutation(({ employeeId, leaveTypeId, amount, note }: { employeeId: string; leaveTypeId: string; amount: number; note: string }) => hrd.adjustLeave(employeeId, leaveTypeId, amount, note));
+export const useRecordLeave = () => useHrMutation(({ employeeId, input }: { employeeId: string; input: LeaveRequestInput }) => hrd.recordLeave(employeeId, input));
+export const useRemind = () => useHrMutation((id: string) => hrd.remind(id));
 export const useSetViewerRole = () => useHrMutation((role: HrRole) => hrd.setViewerRole(role));
 export const useDecide = () => useHrMutation(({ id, as, input }: { id: string; as: 'ATASAN' | 'HR' | 'REKAN'; input: DecisionInput }) => hrd.decide(id, as, input));
 export const useMapPin = () => useHrMutation(({ pin, employeeId }: { pin: string; employeeId: string | null }) => hrd.mapPin(pin, employeeId));
