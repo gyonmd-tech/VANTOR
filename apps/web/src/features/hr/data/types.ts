@@ -1,0 +1,106 @@
+import type {
+  AccessLogDto,
+  AttendanceDayDto,
+  AttendanceEventDto,
+  CorrectionRequestInput,
+  CustomFieldDto,
+  DecisionInput,
+  DepartmentDto,
+  DeviceDto,
+  HrEmployeeDto,
+  HolidayDto,
+  HrBranchDto,
+  HrRole,
+  LeaveLedgerEntryDto,
+  LeaveRequestInput,
+  LeaveTypeDto,
+  MachinePinDto,
+  OvertimeRequestInput,
+  PositionDto,
+  HrRequestDto,
+  ScheduleEntryDto,
+  ShiftDto,
+  SwapRequestInput,
+} from '@vantor/contracts';
+
+/**
+ * Data layer for the two M10 modules (ADR-039). Pages only talk to these interfaces; the first
+ * implementation serves sample data (`mock`), the API one replaces it later with the same shapes.
+ */
+
+export type HrLookups = {
+  today: string;
+  branches: HrBranchDto[];
+  departments: DepartmentDto[];
+  positions: PositionDto[];
+  shifts: ShiftDto[];
+  leaveTypes: LeaveTypeDto[];
+  holidays: HolidayDto[];
+  customFields: CustomFieldDto[];
+};
+
+/** A list row: the employee (sensitive fields already masked for the viewer) plus derived facts. */
+export type EmployeeRow = HrEmployeeDto & {
+  positionName: string;
+  level: string;
+  departmentName: string;
+  branchCode: string;
+  supervisorName: string | null;
+  tenureMonths: number;
+  /** Share of scheduled days attended this month (0–100), null when nothing was scheduled yet. */
+  attendancePct: number | null;
+  annualLeft: number | null;
+  hasAccount: boolean;
+};
+
+export type LeaveBalanceView = { entries: LeaveLedgerEntryDto[]; balance: number; pending: number; afterPending: number };
+
+export type HrRequestRow = HrRequestDto & {
+  employeeName: string;
+  employeeJob: string;
+  /** The step waiting now (null when finished). */
+  waitingFor: HrRequestDto['steps'][number] | null;
+};
+
+export type HrRequestFilter = { status?: HrRequestDto['status']; waitingRole?: 'REKAN' | 'ATASAN' | 'HR'; employeeId?: string; approverId?: string };
+
+export interface HrdData {
+  lookups(): Promise<HrLookups>;
+  employees(): Promise<EmployeeRow[]>;
+  employee(id: string): Promise<EmployeeRow>;
+  ledger(employeeId: string, leaveTypeId?: string): Promise<LeaveBalanceView>;
+  schedule(from: string, to: string, employeeIds?: string[]): Promise<ScheduleEntryDto[]>;
+  days(date: string, employeeIds?: string[]): Promise<AttendanceDayDto[]>;
+  daysRange(from: string, to: string, employeeId: string): Promise<AttendanceDayDto[]>;
+  events(date: string): Promise<AttendanceEventDto[]>;
+  requests(filter?: HrRequestFilter): Promise<HrRequestRow[]>;
+  decide(requestId: string, as: 'ATASAN' | 'HR' | 'REKAN', input: DecisionInput): Promise<HrRequestRow>;
+  devices(): Promise<DeviceDto[]>;
+  machinePins(): Promise<MachinePinDto[]>;
+  mapPin(pin: string, employeeId: string | null): Promise<MachinePinDto>;
+  accessLog(): Promise<AccessLogDto[]>;
+}
+
+export type TapContext = { position: { lat: number; lng: number } | null; faceScore: number | null; online: boolean; outsideReason?: string };
+export type TapResult =
+  | { ok: true; event: AttendanceEventDto; queued: boolean }
+  | { ok: false; problem: 'OUTSIDE'; distanceM: number; branchName: string; radiusM: number }
+  | { ok: false; problem: 'FACE'; attempt: number; maxAttempts: number };
+
+export interface AbsensiData {
+  me(): Promise<EmployeeRow>;
+  mySchedule(from: string, to: string): Promise<ScheduleEntryDto[]>;
+  myDays(from: string, to: string): Promise<AttendanceDayDto[]>;
+  myToday(): Promise<{ day: AttendanceDayDto; events: AttendanceEventDto[]; shift: ShiftDto | null }>;
+  tap(kind: 'IN' | 'OUT', ctx: TapContext): Promise<TapResult>;
+  myRequests(): Promise<HrRequestRow[]>;
+  submitLeave(input: LeaveRequestInput): Promise<HrRequestRow>;
+  submitOvertime(input: OvertimeRequestInput): Promise<HrRequestRow>;
+  submitSwap(input: SwapRequestInput): Promise<HrRequestRow>;
+  submitCorrection(input: CorrectionRequestInput): Promise<HrRequestRow>;
+  /** Supervisor view (Tim saya): people in my scope and what waits for me. */
+  team(): Promise<{ members: EmployeeRow[]; today: AttendanceDayDto[]; waiting: HrRequestRow[] }>;
+}
+
+/** Who the preview acts as (frontend phase only; the API decides this from the session later). */
+export type HrPersona = { role: HrRole; employeeName: string };

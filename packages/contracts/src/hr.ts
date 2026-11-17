@@ -1,0 +1,228 @@
+import { z } from 'zod';
+
+/**
+ * M10 HRD & Absensi (ADR-038, ADR-039). Shapes shared by the web (mock data source first) and the
+ * API later. Dates are ISO `YYYY-MM-DD`; times of day are `HH:MM`; instants are ISO strings.
+ */
+
+// ── People & organisation ────────────────────────────────────────────────────────────────────
+export const EMPLOYMENT_TYPES = { PKWTT: 'Tetap', PKWT: 'Kontrak', HARIAN: 'Harian / lepas', MAGANG: 'Magang' } as const;
+export type EmploymentType = keyof typeof EMPLOYMENT_TYPES;
+export const ATTENDANCE_METHODS = { HP: 'HP', MESIN: 'Mesin' } as const;
+export type AttendanceMethod = keyof typeof ATTENDANCE_METHODS;
+export const PTKP_CODES = ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'] as const;
+export type PtkpCode = (typeof PTKP_CODES)[number];
+
+export type HrBranchDto = { id: string; code: string; name: string; lat: number; lng: number; radiusM: number; methods: AttendanceMethod[] };
+export type DepartmentDto = { id: string; name: string; parentId: string | null; color: string; headEmployeeId: string | null };
+export type PositionDto = { id: string; name: string; level: string; departmentId: string; seats: number };
+
+/** Sensitive fields (HR-R01) — present in full only for allowed viewers; otherwise masked strings. */
+export type EmployeeSensitive = { nik: string; npwp: string | null; bankName: string; bankAccount: string; address: string; ptkp: PtkpCode };
+
+export type HrEmployeeDto = {
+  id: string;
+  code: string;
+  name: string;
+  gender: 'L' | 'P';
+  birthDate: string;
+  phone: string;
+  email: string | null;
+  branchId: string;
+  departmentId: string;
+  positionId: string;
+  /** Direct supervisor (ADR-038: supervisors come from role + scope; this is the primary one). */
+  supervisorId: string | null;
+  employmentType: EmploymentType;
+  joinDate: string;
+  /** PKWT: contract number in sequence, start and end. */
+  contract: { no: number; start: string; end: string } | null;
+  /** PKWTT probation end (max 3 months). */
+  probationEnd: string | null;
+  active: boolean;
+  userId: string | null;
+  methods: AttendanceMethod[];
+  machinePin: string | null;
+  workPatternId: string;
+  sensitive: EmployeeSensitive;
+  custom: Record<string, string | number | boolean | null>;
+};
+
+export const employeeDraftSchema = z.object({
+  name: z.string().trim().min(2, 'Nama minimal 2 huruf').max(120),
+  gender: z.enum(['L', 'P']),
+  birthDate: z.iso.date(),
+  phone: z.string().trim().regex(/^[0-9+\-\s]{8,20}$/, 'Nomor HP tidak valid'),
+  email: z.union([z.email('Email tidak valid'), z.literal('')]).optional(),
+  nik: z.string().regex(/^\d{16}$/, 'NIK KTP harus 16 angka'),
+  branchId: z.string().min(1, 'Pilih cabang'),
+  departmentId: z.string().min(1, 'Pilih departemen'),
+  positionId: z.string().min(1, 'Pilih jabatan'),
+  supervisorId: z.string().nullable(),
+  joinDate: z.iso.date(),
+  employmentType: z.enum(['PKWTT', 'PKWT', 'HARIAN', 'MAGANG']),
+  contractEnd: z.iso.date().nullable().optional(),
+  methods: z.array(z.enum(['HP', 'MESIN'])).min(1, 'Pilih minimal satu cara absen'),
+  machinePin: z.string().regex(/^\d{1,8}$/).nullable().optional(),
+});
+export type EmployeeDraftInput = z.input<typeof employeeDraftSchema>;
+
+// ── Custom fields (H2) ───────────────────────────────────────────────────────────────────────
+export const CUSTOM_FIELD_TYPES = { TEXT: 'Teks', NUMBER: 'Angka', DATE: 'Tanggal', CHOICE: 'Pilihan', DOC: 'Dokumen', BOOL: 'Ya / Tidak' } as const;
+export type CustomFieldType = keyof typeof CUSTOM_FIELD_TYPES;
+export type CustomFieldDto = {
+  id: string;
+  key: string;
+  label: string;
+  description: string;
+  type: CustomFieldType;
+  options: string[];
+  section: 'DIRI' | 'PEKERJAAN';
+  required: boolean;
+  sensitive: boolean;
+  selfService: boolean;
+  /** Empty = everyone; otherwise only these positions. */
+  positionIds: string[];
+  /** DOC/DATE: remind this many days before the stored date. */
+  remindDays: number | null;
+  archived: boolean;
+};
+
+// ── Shifts, schedules, holidays (H4) ─────────────────────────────────────────────────────────
+export type ShiftDto = { id: string; code: string; name: string; start: string; end: string; breakStart: string | null; breakMinutes: number; color: string; overtime?: boolean };
+export type ScheduleEntryDto = { employeeId: string; date: string; shiftId: string | null };
+export type HolidayDto = { date: string; name: string; kind: 'NASIONAL' | 'CUTI_BERSAMA' | 'PERUSAHAAN' };
+
+// ── Attendance (H5) ──────────────────────────────────────────────────────────────────────────
+export type AttendanceSource = 'HP' | 'MESIN' | 'KOREKSI';
+export type AttendanceEventDto = {
+  id: string;
+  employeeId: string;
+  at: string;
+  kind: 'IN' | 'OUT';
+  source: AttendanceSource;
+  deviceId: string | null;
+  distanceM: number | null;
+  faceScore: number | null;
+  /** Saved on the phone without signal, sent later; `at` is still the moment of the tap. */
+  queued: boolean;
+  outsideReason: string | null;
+};
+
+export const HR_DAY_STATUSES = {
+  HADIR: 'Hadir',
+  TERLAMBAT: 'Terlambat',
+  PULANG_CEPAT: 'Pulang cepat',
+  BERLANGSUNG: 'Sedang bekerja',
+  LUPA_PULANG: 'Lupa absen pulang',
+  BELUM_ABSEN: 'Belum absen',
+  BELUM_MULAI: 'Belum mulai',
+  ALPA: 'Alpa',
+  CUTI: 'Cuti',
+  SAKIT: 'Sakit',
+  IZIN: 'Izin',
+  LIBUR: 'Libur',
+} as const;
+export type HrDayStatus = keyof typeof HR_DAY_STATUSES;
+export type AttendanceDayDto = {
+  employeeId: string;
+  date: string;
+  shiftId: string | null;
+  status: HrDayStatus;
+  inAt: string | null;
+  outAt: string | null;
+  lateMinutes: number;
+  earlyMinutes: number;
+  workedMinutes: number;
+  overtimeMinutes: number;
+};
+
+export type DeviceDto = {
+  id: string;
+  code: string;
+  model: string;
+  branchId: string;
+  method: 'API' | 'FILE';
+  status: 'ONLINE' | 'OFFLINE' | 'FILE';
+  lastSeenAt: string | null;
+  tokenHint: string | null;
+};
+export type MachinePinDto = { pin: string; deviceId: string; employeeId: string | null; nameOnDevice: string; records: number; suggestionId: string | null; suggestionWhy: string | null };
+
+// ── Leave (H6) ───────────────────────────────────────────────────────────────────────────────
+export type LeaveTypeDto = {
+  id: string;
+  code: string;
+  name: string;
+  color: string;
+  /** Days per year (null = per evidence, e.g. sick leave). */
+  quotaDays: number | null;
+  quotaLabel: string;
+  deductsAnnual: boolean;
+  proof: string;
+  appliesTo: 'SEMUA' | 'L' | 'P';
+  eligibleAfterMonths: number;
+  prorata: boolean;
+  carryMax: number;
+  /** `MM-DD` the carried days expire in the next year. */
+  carryExpires: string | null;
+  allowNegative: boolean;
+  allowHalfDay: boolean;
+  noticeDays: number;
+  maxConsecutive: number | null;
+  active: boolean;
+  note: string;
+};
+export const LEDGER_KINDS = { GRANT: 'Jatah', CARRY: 'Sisa dibawa', USE: 'Dipakai', EXPIRE: 'Hangus', ADJUST: 'Penyesuaian', PENDING: 'Menunggu' } as const;
+export type LedgerKind = keyof typeof LEDGER_KINDS;
+export type LeaveLedgerEntryDto = { id: string; employeeId: string; leaveTypeId: string; date: string; amount: number; kind: LedgerKind; note: string; by: string; requestId: string | null };
+
+// ── Requests & approvals (H6–H9) ─────────────────────────────────────────────────────────────
+export const REQUEST_KINDS = { CUTI: 'Cuti & izin', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Ubah data diri' } as const;
+export type HrRequestKind = keyof typeof REQUEST_KINDS;
+export type ApprovalStepRole = 'REKAN' | 'ATASAN' | 'HR';
+export type ApprovalStep = { role: ApprovalStepRole; approverId: string | null; decision: 'SETUJU' | 'TOLAK' | null; at: string | null; note: string | null };
+export type HrRequestStatus = 'MENUNGGU' | 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN';
+
+export type HrRequestDto = {
+  id: string;
+  kind: HrRequestKind;
+  employeeId: string;
+  createdAt: string;
+  status: HrRequestStatus;
+  steps: ApprovalStep[];
+  reason: string | null;
+  leave?: { leaveTypeId: string; from: string; to: string; days: number; halfDay: boolean; attachment: string | null };
+  overtime?: { date: string; start: string; end: string; minutes: number };
+  swap?: { date: string; withEmployeeId: string; myShiftId: string | null; theirShiftId: string | null };
+  correction?: { date: string; kind: 'IN' | 'OUT'; time: string; why: string };
+  data?: { field: string; from: string; to: string };
+};
+
+export const leaveRequestSchema = z
+  .object({
+    leaveTypeId: z.string().min(1, 'Pilih jenis'),
+    from: z.iso.date(),
+    to: z.iso.date(),
+    halfDay: z.boolean().default(false),
+    reason: z.string().trim().max(300).optional(),
+  })
+  .refine((v) => v.to >= v.from, { message: 'Tanggal selesai sebelum tanggal mulai', path: ['to'] });
+export const overtimeRequestSchema = z
+  .object({ date: z.iso.date(), start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/), reason: z.string().trim().min(3, 'Tulis untuk apa').max(300) })
+  .refine((v) => v.end !== v.start, { message: 'Jam selesai sama dengan jam mulai', path: ['end'] });
+export const swapRequestSchema = z.object({ date: z.iso.date(), withEmployeeId: z.string().min(1, 'Pilih rekan'), reason: z.string().trim().max(300).optional() });
+export const correctionRequestSchema = z.object({ date: z.iso.date(), kind: z.enum(['IN', 'OUT']), time: z.string().regex(/^\d{2}:\d{2}$/), why: z.string().min(1) });
+export const decisionSchema = z.object({ decision: z.enum(['SETUJU', 'TOLAK']), note: z.string().trim().max(300).optional() }).refine((v) => v.decision === 'SETUJU' || !!v.note, { message: 'Tulis alasan menolak', path: ['note'] });
+export type LeaveRequestInput = z.input<typeof leaveRequestSchema>;
+export type OvertimeRequestInput = z.input<typeof overtimeRequestSchema>;
+export type SwapRequestInput = z.input<typeof swapRequestSchema>;
+export type CorrectionRequestInput = z.input<typeof correctionRequestSchema>;
+export type DecisionInput = z.input<typeof decisionSchema>;
+
+// ── Sensitive data access (HR-R01) ───────────────────────────────────────────────────────────
+export const SENSITIVE_KINDS = { NIK: 'NIK', REKENING: 'Rekening', GAJI: 'Gaji', KESEHATAN: 'Kesehatan', KOLOM: 'Kolom sensitif', EKSPOR: 'Ekspor' } as const;
+export type SensitiveKind = keyof typeof SENSITIVE_KINDS;
+export const HR_ROLES = { MANAJER_HRD: 'Manajer HRD', STAF_HRD: 'Staf HRD', KEUANGAN: 'Staf Keuangan', ATASAN: 'Atasan', ADMIN: 'Administrator', KARYAWAN: 'Karyawan' } as const;
+export type HrRole = keyof typeof HR_ROLES;
+export type AccessLogDto = { id: string; at: string; actorName: string; actorRole: HrRole; kind: SensitiveKind; subject: string; reason: string | null; from: string; unusual: string | null };

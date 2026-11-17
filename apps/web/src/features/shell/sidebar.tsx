@@ -21,6 +21,8 @@ import {
   IconTrend,
   IconTruck,
   IconUser,
+  IconPeople,
+  IconClock,
 } from '@/components/icons';
 import { AiMark } from '@/components/brand';
 import { isLeafActive, isNodeActive, type IconName, type NavLeaf, type NavNode, type NavSection } from './nav';
@@ -41,6 +43,8 @@ const ICONS: Record<IconName, (p: { size?: number }) => ReactNode> = {
   pos: IconPos,
   settings: IconSettings,
   user: IconUser,
+  people: IconPeople,
+  clock: IconClock,
 };
 const Icon = ({ name, size = 17 }: { name: IconName; size?: number }) => {
   const C = ICONS[name];

@@ -2,8 +2,9 @@
 
 import type { MeResponse } from '@vantor/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
+import { withHrPreview } from '@/features/hr/preview';
 
 const noopSubscribe = () => () => {};
 
@@ -24,7 +25,9 @@ export function useHydrated(): boolean {
 export function useMe() {
   const hydrated = useHydrated();
   const q = useQuery({ queryKey: ['me'], queryFn: () => api<MeResponse>('/auth/me'), staleTime: 5 * 60_000 });
-  return { ...q, data: hydrated ? q.data : undefined };
+  // M10 frontend phase (ADR-039): an admin previews HRD & Absensi on sample data.
+  const data = useMemo(() => (q.data ? { ...q.data, permissions: withHrPreview(q.data.permissions) } : undefined), [q.data]);
+  return { ...q, data: hydrated ? data : undefined };
 }
 
 /** UI-only permission check (hides buttons). The API always re-checks. */

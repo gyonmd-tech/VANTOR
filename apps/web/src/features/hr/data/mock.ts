@@ -1,0 +1,316 @@
+import {
+  addDays,
+  approvalSteps,
+  computeAttendanceDay,
+  correctionRequestSchema,
+  decisionSchema,
+  distanceMeters,
+  fmtHm,
+  hm,
+  leaveBalance,
+  leaveDays,
+  leaveRequestSchema,
+  maskNik,
+  maskPhone,
+  maskTail,
+  overtimeRequestSchema,
+  sensitiveAccess,
+  swapRequestSchema,
+  type AttendanceDayDto,
+  type AttendanceEventDto,
+  type HrEmployeeDto,
+  type HrRole,
+  type HrRequestDto,
+} from '@vantor/contracts';
+import { buildFixtures, MOCK_ME_NAME, type HrFixtures } from '../mock/fixtures';
+import type { AbsensiData, EmployeeRow, HrdData, LeaveBalanceView, HrRequestFilter, HrRequestRow, TapResult } from './types';
+
+/**
+ * Sample-data implementation of both data layers (ADR-039). State lives in memory for the tab:
+ * submitting, approving and tapping change it, a reload starts over. Nothing is sent to the API.
+ */
+
+const pad = (n: number) => String(n).padStart(2, '0');
+export const localToday = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const nowMinute = () => {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+};
+const later = <T,>(v: T, ms = 60): Promise<T> => new Promise((res) => setTimeout(() => res(structuredClone(v)), ms));
+
+class HrMockStore {
+  readonly f: HrFixtures;
+  viewerRole: HrRole = 'MANAJER_HRD';
+  faceTries = 0;
+  private seq = 1;
+
+  constructor(today: string) {
+    this.f = buildFixtures(today);
+  }
+
+  get today() {
+    return this.f.today;
+  }
+  emp(id: string): HrEmployeeDto {
+    const e = this.f.employees.find((x) => x.id === id);
+    if (!e) throw new Error('Karyawan tidak ditemukan');
+    return e;
+  }
+  byName(name: string) {
+    return this.f.employees.find((e) => e.name === name)!;
+  }
+  shiftOf(employeeId: string, date: string) {
+    const id = this.f.schedule.find((s) => s.employeeId === employeeId && s.date === date)?.shiftId ?? null;
+    return id ? (this.f.shifts.find((s) => s.id === id) ?? null) : null;
+  }
+
+  /** Taps belonging to a schedule date (a night shift's morning tap belongs to the day before). */
+  eventsFor(employeeId: string, date: string): { kind: 'IN' | 'OUT'; minute: number; ev: AttendanceEventDto }[] {
+    const prev = addDays(date, -1);
+    const nightToday = this.shiftOf(employeeId, date)?.code === 'N';
+    const out: { kind: 'IN' | 'OUT'; minute: number; ev: AttendanceEventDto }[] = [];
+    for (const ev of this.f.events) {
+      if (ev.employeeId !== employeeId) continue;
+      const d = ev.at.slice(0, 10);
+      const m = hm(ev.at.slice(11, 16));
+      if (d === date && !(m < 9 * 60 && ev.kind === 'OUT' && this.shiftOf(employeeId, prev)?.code === 'N')) out.push({ kind: ev.kind, minute: m, ev });
+      else if (d === addDays(date, 1) && nightToday && m < 9 * 60) out.push({ kind: ev.kind, minute: m + 1440, ev });
+    }
+    return out;
+  }
+
+  leaveOn(employeeId: string, date: string): 'CUTI' | 'SAKIT' | 'IZIN' | null {
+    const q = this.f.requests.find((r) => r.employeeId === employeeId && r.status === 'DISETUJUI' && r.leave && r.leave.from <= date && r.leave.to >= date);
+    if (!q?.leave) return null;
+    return q.leave.leaveTypeId === 'lt-sakit' ? 'SAKIT' : ['lt-tahunan', 'lt-bersama'].includes(q.leave.leaveTypeId) ? 'CUTI' : 'IZIN';
+  }
+
+  day(employeeId: string, date: string): AttendanceDayDto {
+    const shift = this.shiftOf(employeeId, date);
+    const evs = this.eventsFor(employeeId, date);
+    const holiday = this.f.holidays.some((h) => h.date === date);
+    const r = computeAttendanceDay({ shift, events: evs, leave: this.leaveOn(employeeId, date), holiday, now: date === this.today ? nowMinute() : date > this.today ? -1 : undefined, graceMinutes: 5 });
+    const at = (m: number | null) => (m === null ? null : `${addDays(date, Math.floor(m / 1440))}T${fmtHm(m).replace('.', ':')}:00+07:00`);
+    return { employeeId, date, shiftId: shift?.id ?? null, status: r.status, inAt: at(r.inMinute), outAt: at(r.outMinute), lateMinutes: r.lateMinutes, earlyMinutes: r.earlyMinutes, workedMinutes: r.workedMinutes, overtimeMinutes: r.overtimeMinutes };
+  }
+
+  masked(e: HrEmployeeDto, role: HrRole): HrEmployeeDto {
+    const s = e.sensitive;
+    const open = (k: Parameters<typeof sensitiveAccess>[1]) => sensitiveAccess(role, k) === 'OPEN';
+    return {
+      ...e,
+      phone: role === 'KARYAWAN' || role === 'MANAJER_HRD' || role === 'STAF_HRD' ? e.phone : maskPhone(e.phone),
+      sensitive: {
+        nik: open('NIK') ? s.nik : maskNik(s.nik),
+        npwp: s.npwp ? (open('NIK') ? s.npwp : maskTail(s.npwp)) : null,
+        bankName: s.bankName,
+        bankAccount: open('REKENING') ? s.bankAccount : maskTail(s.bankAccount),
+        address: open('NIK') ? s.address : `${s.address.split(',').pop()?.trim() ?? ''} (disamarkan)`,
+        ptkp: s.ptkp,
+      },
+    };
+  }
+
+  row(e: HrEmployeeDto, role: HrRole): EmployeeRow {
+    const pos = this.f.positions.find((p) => p.id === e.positionId)!;
+    const monthStart = `${this.today.slice(0, 7)}-01`;
+    let sched = 0;
+    let came = 0;
+    for (let d = monthStart; d <= this.today; d = addDays(d, 1)) {
+      const day = this.day(e.id, d);
+      if (['LIBUR', 'CUTI', 'SAKIT', 'IZIN', 'BELUM_MULAI'].includes(day.status)) continue;
+      sched++;
+      if (!['ALPA', 'BELUM_ABSEN'].includes(day.status)) came++;
+    }
+    const lb = this.balance(e.id, 'lt-tahunan');
+    const months = Math.max(0, Math.floor((Date.parse(this.today) - Date.parse(e.joinDate)) / (30.44 * 86_400_000)));
+    return {
+      ...this.masked(e, role),
+      positionName: pos.name,
+      level: pos.level,
+      departmentName: this.f.departments.find((d) => d.id === e.departmentId)!.name,
+      branchCode: this.f.branches.find((b) => b.id === e.branchId)!.code,
+      supervisorName: e.supervisorId ? this.emp(e.supervisorId).name : null,
+      tenureMonths: months,
+      attendancePct: sched ? Math.round((came / sched) * 100) : null,
+      annualLeft: lb.entries.length ? lb.balance : null,
+      hasAccount: !!e.userId,
+    };
+  }
+
+  balance(employeeId: string, leaveTypeId = 'lt-tahunan'): LeaveBalanceView {
+    const entries = this.f.ledger.filter((l) => l.employeeId === employeeId && l.leaveTypeId === leaveTypeId).sort((a, b) => a.date.localeCompare(b.date));
+    return { entries, ...leaveBalance(entries, this.today) };
+  }
+
+  reqRow(q: HrRequestDto): HrRequestRow {
+    const e = this.emp(q.employeeId);
+    const pos = this.f.positions.find((p) => p.id === e.positionId)!;
+    return { ...q, employeeName: e.name, employeeJob: `${pos.name} · ${this.f.branches.find((b) => b.id === e.branchId)!.code}`, waitingFor: q.status === 'MENUNGGU' ? (q.steps.find((s) => s.decision === null) ?? null) : null };
+  }
+
+  requests(f: HrRequestFilter = {}): HrRequestRow[] {
+    return this.f.requests
+      .map((q) => this.reqRow(q))
+      .filter((q) => (!f.status || q.status === f.status) && (!f.employeeId || q.employeeId === f.employeeId) && (!f.waitingRole || q.waitingFor?.role === f.waitingRole) && (!f.approverId || q.waitingFor?.approverId === f.approverId))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  decide(requestId: string, as: 'ATASAN' | 'HR' | 'REKAN', raw: unknown): HrRequestRow {
+    const input = decisionSchema.parse(raw);
+    const q = this.f.requests.find((r) => r.id === requestId);
+    if (!q || q.status !== 'MENUNGGU') throw new Error('Pengajuan ini sudah tidak menunggu jawaban.');
+    const step = q.steps.find((s) => s.decision === null);
+    if (!step || step.role !== as) throw new Error('Pengajuan ini sedang menunggu orang lain.');
+    Object.assign(step, { decision: input.decision, at: new Date().toISOString(), note: input.note ?? null });
+    if (input.decision === 'TOLAK') {
+      q.status = 'DITOLAK';
+      this.f.ledger = this.f.ledger.filter((l) => l.requestId !== q.id);
+    } else if (q.steps.every((s) => s.decision === 'SETUJU')) {
+      q.status = 'DISETUJUI';
+      this.apply(q);
+    }
+    return this.reqRow(q);
+  }
+
+  /** What an approved request changes (ledger, taps, schedule). */
+  private apply(q: HrRequestDto) {
+    if (q.leave) for (const l of this.f.ledger) if (l.requestId === q.id && l.kind === 'PENDING') Object.assign(l, { kind: 'USE', date: q.leave.from, note: l.note.replace(' (menunggu)', '') });
+    if (q.correction) {
+      const c = q.correction;
+      this.f.events.push({ id: `ev-k${this.seq++}`, employeeId: q.employeeId, at: `${c.date}T${c.time}:00+07:00`, kind: c.kind, source: 'KOREKSI', deviceId: null, distanceM: null, faceScore: null, queued: false, outsideReason: null });
+    }
+    if (q.swap) {
+      const mine = this.f.schedule.find((s) => s.employeeId === q.employeeId && s.date === q.swap!.date);
+      const theirs = this.f.schedule.find((s) => s.employeeId === q.swap!.withEmployeeId && s.date === q.swap!.date);
+      if (mine && theirs) [mine.shiftId, theirs.shiftId] = [theirs.shiftId, mine.shiftId];
+    }
+  }
+
+  newRequest(employeeId: string, kind: HrRequestDto['kind'], body: Partial<HrRequestDto>, days?: number): HrRequestDto {
+    const e = this.emp(employeeId);
+    const roles = approvalSteps(kind, { days });
+    const hr = this.f.departments.find((d) => d.id === 'dp-hr')!.headEmployeeId;
+    const steps = roles.map((role) => ({ role, approverId: role === 'ATASAN' ? e.supervisorId : role === 'HR' ? hr : (body.swap?.withEmployeeId ?? null), decision: null, at: null, note: null }));
+    const q: HrRequestDto = { id: `rq-n${this.seq++}`, kind, employeeId, createdAt: new Date().toISOString(), status: steps.length ? 'MENUNGGU' : 'DISETUJUI', steps, reason: body.reason ?? null, ...body };
+    this.f.requests.push(q);
+    return q;
+  }
+}
+
+let store: HrMockStore | null = null;
+/** One store per tab (created on first use, in the browser). */
+export function hrStore(): HrMockStore {
+  if (!store) store = new HrMockStore(localToday());
+  return store;
+}
+
+export const mockHrd: HrdData = {
+  lookups: () => {
+    const s = hrStore();
+    const { branches, departments, positions, shifts, leaveTypes, holidays, customFields } = s.f;
+    return later({ today: s.today, branches, departments, positions, shifts, leaveTypes, holidays, customFields });
+  },
+  employees: () => {
+    const s = hrStore();
+    return later(s.f.employees.filter((e) => e.active).map((e) => s.row(e, s.viewerRole)));
+  },
+  employee: (id) => {
+    const s = hrStore();
+    return later(s.row(s.emp(id), s.viewerRole));
+  },
+  ledger: (employeeId, leaveTypeId) => later(hrStore().balance(employeeId, leaveTypeId)),
+  schedule: (from, to, ids) => later(hrStore().f.schedule.filter((x) => x.date >= from && x.date <= to && (!ids || ids.includes(x.employeeId)))),
+  days: (date, ids) => {
+    const s = hrStore();
+    return later((ids ?? s.f.employees.map((e) => e.id)).map((id) => s.day(id, date)));
+  },
+  daysRange: (from, to, employeeId) => {
+    const s = hrStore();
+    const out: AttendanceDayDto[] = [];
+    for (let d = from; d <= to; d = addDays(d, 1)) out.push(s.day(employeeId, d));
+    return later(out);
+  },
+  events: (date) => later(hrStore().f.events.filter((e) => e.at.startsWith(date))),
+  requests: (f) => later(hrStore().requests(f)),
+  decide: async (id, as, input) => hrStore().decide(id, as, input),
+  devices: () => later(hrStore().f.devices),
+  machinePins: () => later(hrStore().f.pins),
+  mapPin: async (pin, employeeId) => {
+    const p = hrStore().f.pins.find((x) => x.pin === pin);
+    if (!p) throw new Error('ID mesin tidak ditemukan');
+    p.employeeId = employeeId;
+    return structuredClone(p);
+  },
+  accessLog: () => later(hrStore().f.accessLog),
+};
+
+const me = () => hrStore().byName(MOCK_ME_NAME);
+
+export const mockAbsensi: AbsensiData = {
+  me: () => later(hrStore().row(me(), 'KARYAWAN')),
+  mySchedule: (from, to) => later(hrStore().f.schedule.filter((x) => x.employeeId === me().id && x.date >= from && x.date <= to)),
+  myDays: (from, to) => mockHrd.daysRange(from, to, me().id),
+  myToday: () => {
+    const s = hrStore();
+    const m = me();
+    return later({ day: s.day(m.id, s.today), events: s.eventsFor(m.id, s.today).map((x) => x.ev), shift: s.shiftOf(m.id, s.today) });
+  },
+  tap: async (kind, ctx): Promise<TapResult> => {
+    const s = hrStore();
+    const m = me();
+    const branch = s.f.branches.find((b) => b.id === m.branchId)!;
+    const dist = ctx.position ? distanceMeters(ctx.position, branch) : null;
+    if (dist !== null && dist > branch.radiusM && !ctx.outsideReason) return { ok: false, problem: 'OUTSIDE', distanceM: dist, branchName: branch.name, radiusM: branch.radiusM };
+    if (ctx.faceScore !== null && ctx.faceScore < 0.8 && s.faceTries < 2) {
+      s.faceTries++;
+      return { ok: false, problem: 'FACE', attempt: s.faceTries + 1, maxAttempts: 3 };
+    }
+    s.faceTries = 0;
+    const d = new Date();
+    const at = `${localToday(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00+07:00`;
+    const ev: AttendanceEventDto = { id: `ev-t${Date.now()}`, employeeId: m.id, at, kind, source: 'HP', deviceId: null, distanceM: dist, faceScore: ctx.faceScore, queued: !ctx.online, outsideReason: ctx.outsideReason ?? null };
+    s.f.events.push(ev);
+    return { ok: true, event: structuredClone(ev), queued: !ctx.online };
+  },
+  myRequests: () => later(hrStore().requests({ employeeId: me().id }).reverse()),
+  submitLeave: async (raw) => {
+    const s = hrStore();
+    const input = leaveRequestSchema.parse(raw);
+    const m = me();
+    const isWork = (d: string) => !!s.shiftOf(m.id, d) && !s.f.holidays.some((h) => h.date === d);
+    const { workDays } = leaveDays(input.from, input.to, isWork, input.halfDay);
+    const lt = s.f.leaveTypes.find((t) => t.id === input.leaveTypeId)!;
+    if (lt.deductsAnnual) {
+      const b = s.balance(m.id);
+      if (b.afterPending - workDays < 0 && !lt.allowNegative) throw new Error(`Sisa cuti kamu ${b.afterPending} hari, pengajuan ini butuh ${workDays}.`);
+    }
+    const q = s.newRequest(m.id, 'CUTI', { reason: input.reason ?? null, leave: { leaveTypeId: lt.id, from: input.from, to: input.to, days: workDays, halfDay: input.halfDay ?? false, attachment: null } }, workDays);
+    if (lt.deductsAnnual) s.f.ledger.push({ id: `lg-n${Date.now()}`, employeeId: m.id, leaveTypeId: 'lt-tahunan', date: s.today, amount: -workDays, kind: 'PENDING', note: `Cuti ${input.from} – ${input.to} (menunggu)`, by: m.name, requestId: q.id });
+    return s.reqRow(q);
+  },
+  submitOvertime: async (raw) => {
+    const s = hrStore();
+    const input = overtimeRequestSchema.parse(raw);
+    let minutes = hm(input.end) - hm(input.start);
+    if (minutes <= 0) minutes += 1440;
+    return s.reqRow(s.newRequest(me().id, 'LEMBUR', { reason: input.reason, overtime: { date: input.date, start: input.start, end: input.end, minutes } }));
+  },
+  submitSwap: async (raw) => {
+    const s = hrStore();
+    const input = swapRequestSchema.parse(raw);
+    const m = me();
+    return s.reqRow(s.newRequest(m.id, 'TUKAR', { reason: input.reason ?? null, swap: { date: input.date, withEmployeeId: input.withEmployeeId, myShiftId: s.shiftOf(m.id, input.date)?.id ?? null, theirShiftId: s.shiftOf(input.withEmployeeId, input.date)?.id ?? null } }));
+  },
+  submitCorrection: async (raw) => {
+    const s = hrStore();
+    const input = correctionRequestSchema.parse(raw);
+    return s.reqRow(s.newRequest(me().id, 'KOREKSI', { correction: input }));
+  },
+  team: () => {
+    const s = hrStore();
+    const lead = s.emp(me().supervisorId!);
+    const members = s.f.employees.filter((e) => e.supervisorId === lead.id);
+    return later({ members: members.map((e) => s.row(e, 'ATASAN')), today: members.map((e) => s.day(e.id, s.today)), waiting: s.requests({ approverId: lead.id, status: 'MENUNGGU' }) });
+  },
+};
