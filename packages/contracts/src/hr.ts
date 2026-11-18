@@ -225,4 +225,20 @@ export const SENSITIVE_KINDS = { NIK: 'NIK', REKENING: 'Rekening', GAJI: 'Gaji',
 export type SensitiveKind = keyof typeof SENSITIVE_KINDS;
 export const HR_ROLES = { MANAJER_HRD: 'Manajer HRD', STAF_HRD: 'Staf HRD', KEUANGAN: 'Staf Keuangan', ATASAN: 'Atasan', ADMIN: 'Administrator', KARYAWAN: 'Karyawan' } as const;
 export type HrRole = keyof typeof HR_ROLES;
+/** Fields that can be opened in full one at a time (ADR-040), and the access kind each falls under. */
+export const SENSITIVE_FIELDS = { NIK: 'NIK', NPWP: 'NIK', ALAMAT: 'NIK', REKENING: 'REKENING' } as const satisfies Record<string, SensitiveKind>;
+export type SensitiveField = keyof typeof SENSITIVE_FIELDS;
+export const revealSchema = z.object({
+  field: z.enum(['NIK', 'NPWP', 'ALAMAT', 'REKENING']),
+  reason: z.string().trim().max(300).optional(),
+});
+export type RevealInput = z.input<typeof revealSchema>;
+export type RevealDto = { field: SensitiveField; value: string };
+/** Built-in HR roles (created at startup when missing, ADR-040 §5). */
+export const HR_ROLE_DEFS = [
+  { code: 'MANAJER_HRD', name: 'Manajer HRD', description: 'Mengelola seluruh data HRD, membuka data sensitif, mengatur HRD', permissions: ['hr.employee.view', 'hr.employee.manage', 'hr.sensitive.view', 'hr.schedule.manage', 'hr.attendance.view', 'hr.request.decide', 'hr.settings.manage', 'hr.access_log.view', 'attendance.self.use', 'attendance.team.view', 'assistant.chat.use'] },
+  { code: 'STAF_HRD', name: 'Staf HRD', description: 'Mengelola karyawan, jadwal, kehadiran, cuti; data sensitif dengan alasan', permissions: ['hr.employee.view', 'hr.employee.manage', 'hr.sensitive.view', 'hr.schedule.manage', 'hr.attendance.view', 'hr.request.decide', 'attendance.self.use', 'assistant.chat.use'] },
+  { code: 'ATASAN', name: 'Atasan', description: 'Melihat tim dalam cakupannya dan menyetujui pengajuan tahap atasan', permissions: ['attendance.self.use', 'attendance.team.view', 'assistant.chat.use'] },
+  { code: 'KARYAWAN', name: 'Karyawan', description: 'Absen, jadwal, dan pengajuan sendiri dari ruang kerja Absensi', permissions: ['attendance.self.use', 'assistant.chat.use'] },
+] as const;
 export type AccessLogDto = { id: string; at: string; actorName: string; actorRole: HrRole; kind: SensitiveKind; subject: string; reason: string | null; from: string; unusual: string | null };

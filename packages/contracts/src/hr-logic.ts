@@ -177,6 +177,20 @@ const ACCESS: Record<HrRole, Partial<Record<SensitiveKind, SensitiveAccess>>> = 
   KARYAWAN: {},
 };
 /** How a role sees a kind of sensitive data about someone else (the employee always sees their own). */
+/**
+ * The HR role a person acts as for sensitive data (ADR-040), from their role codes. The strongest
+ * wins: Manajer HRD > Staf HRD > finance > Admin > Atasan > Karyawan.
+ */
+export function hrRoleFromCodes(codes: readonly string[]): HrRole {
+  const has = (c: string) => codes.includes(c);
+  if (has('MANAJER_HRD')) return 'MANAJER_HRD';
+  if (has('STAF_HRD')) return 'STAF_HRD';
+  if (codes.some((c) => c === 'FINANCE_MANAGER' || c === 'FINANCE_STAFF' || c === 'ACCOUNTANT')) return 'KEUANGAN';
+  if (has('ADMIN')) return 'ADMIN';
+  if (has('ATASAN')) return 'ATASAN';
+  return 'KARYAWAN';
+}
+
 export function sensitiveAccess(role: HrRole, kind: SensitiveKind): SensitiveAccess {
   return ACCESS[role][kind] ?? 'MASKED';
 }

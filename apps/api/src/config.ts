@@ -20,6 +20,8 @@ const schema = z.object({
   SIMULATION_ENABLED: z.enum(['true', 'false']).default('false'),
   /** ADR-035: encrypts the Asisten AI provider key at rest (any long random string). */
   AI_SETTINGS_KEY: z.string().min(16).optional(),
+  /** ADR-040: encrypts HR sensitive data (NIK, NPWP, rekening, alamat) at rest. */
+  HR_DATA_KEY: z.string().min(16).optional(),
 });
 
 /** Typed, validated configuration. Injected as a provider so tests can override it. */
@@ -33,6 +35,8 @@ export class AppConfig {
   readonly logLevel: string;
   readonly simulationEnabled: boolean;
   readonly aiSettingsKey: string | null;
+  /** Null in production without HR_DATA_KEY: sensitive HR data can then be neither written nor opened. */
+  readonly hrDataKey: string | null;
 
   constructor(env: NodeJS.ProcessEnv = process.env) {
     const e = schema.parse(env);
@@ -45,6 +49,7 @@ export class AppConfig {
     this.logLevel = e.LOG_LEVEL;
     this.simulationEnabled = e.SIMULATION_ENABLED === 'true' && e.NODE_ENV !== 'production';
     this.aiSettingsKey = e.AI_SETTINGS_KEY ?? null;
+    this.hrDataKey = e.HR_DATA_KEY ?? (e.NODE_ENV === 'production' ? null : 'vantor-dev-only-hr-data-key-not-for-production');
   }
 
   get isProduction(): boolean {

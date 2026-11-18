@@ -18,6 +18,7 @@ import {
   maskTail,
   sensitiveAccess,
   weekday,
+  hrRoleFromCodes,
 } from './hr-logic';
 
 const PAGI = { start: '07:00', end: '15:00', breakMinutes: 60 };
@@ -135,5 +136,16 @@ describe('alur persetujuan & modul', () => {
   it('ruang kerja HRD & Absensi terbuka dari izinnya', () => {
     expect(workspacesFor([P.hr.view]).map((w) => w.id)).toEqual(['hrd']);
     expect(workspacesFor([P.attendance.self]).map((w) => w.id)).toEqual(['absensi']);
+  });
+});
+
+describe('peran HR dari kode peran (ADR-040)', () => {
+  it('yang terkuat menang', () => {
+    expect(hrRoleFromCodes(['ADMIN', 'MANAJER_HRD'])).toBe('MANAJER_HRD');
+    expect(hrRoleFromCodes(['ATASAN', 'STAF_HRD'])).toBe('STAF_HRD');
+    expect(hrRoleFromCodes(['ACCOUNTANT'])).toBe('KEUANGAN');
+    expect(hrRoleFromCodes(['ADMIN', 'ATASAN'])).toBe('ADMIN');
+    expect(hrRoleFromCodes(['ATASAN', 'CASHIER'])).toBe('ATASAN');
+    expect(hrRoleFromCodes(['CASHIER'])).toBe('KARYAWAN');
   });
 });
