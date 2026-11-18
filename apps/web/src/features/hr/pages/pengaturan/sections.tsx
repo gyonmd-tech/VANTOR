@@ -48,7 +48,7 @@ export function JenisCuti() {
             </thead>
             <tbody>
               {types.map((x) => (
-                <tr key={x.id} onClick={() => (setSel(x.id), setSaved(false))} className={clsx('cursor-pointer', sel === x.id ? 'bg-lime-tint shadow-[inset_3px_0_0_var(--accent-hover)]' : 'hover:bg-background', !x.active && 'opacity-55')} data-testid="leave-type-row">
+                <tr key={x.id} onClick={() => (setSel(x.id), setSaved(false))} className={clsx('cursor-pointer', sel === x.id ? 'bg-lime-tint shadow-[inset_3px_0_0_var(--accent-hover)]' : 'hover:bg-background', !x.active && 'text-muted')} data-testid="leave-type-row">
                   <td className="border-t border-surface-2 px-4 py-2">
                     <span className="flex items-center gap-2.5">
                       <span aria-hidden className="h-2.5 w-2.5 rounded" style={{ background: x.color }} />
@@ -464,7 +464,7 @@ function ApprovalEditor({ a, saved, setSaved }: { a: ApprovalRule; saved: boolea
                   <span className="rounded-full bg-background px-2 py-0.5 text-xs">Karyawan</span>
                   {steps.map((s, i) => (
                     <span key={i} className="flex items-center gap-1">
-                      <span className="text-neutral-dot">→</span>
+                      <span className="text-muted">→</span>
                       <span className={clsx('rounded-full px-2 py-0.5 text-xs font-semibold', s === 'HR' ? 'bg-hr-soft text-hr' : s === 'ATASAN' ? 'bg-primary text-primary-foreground' : 'bg-ai-soft text-ai-ink')}>{LABEL[s]}</span>
                     </span>
                   ))}

@@ -75,7 +75,7 @@ export function JadwalSayaView() {
           const on = d === selected;
           const isToday = d === today;
           return (
-            <button key={d} type="button" role="tab" aria-selected={on} onClick={() => setSel(d)} className={clsx('flex h-[66px] flex-col items-center justify-center gap-0.5 rounded-2xl', on ? 'bg-primary text-primary-foreground shadow-[0_8px_18px_rgb(15_20_27/0.2)]' : 'bg-surface', d < today && !on && 'opacity-55')} data-testid="day-tab">
+            <button key={d} type="button" role="tab" aria-selected={on} onClick={() => setSel(d)} className={clsx('flex h-[66px] flex-col items-center justify-center gap-0.5 rounded-2xl', on ? 'bg-primary text-primary-foreground shadow-[0_8px_18px_rgb(15_20_27/0.2)]' : 'bg-surface', d < today && !on && 'text-muted')} data-testid="day-tab">
               <span className={clsx('text-[11px]', on ? 'text-white/70' : 'text-muted', isToday && 'font-bold')}>{isToday ? 'Ini' : dayName(weekday(d))}</span>
               <span className="text-[17px] font-semibold">{Number(d.slice(8))}</span>
               <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: holiday(d) ? '#D93A3A' : leaveOn(d) ? '#2F6FE4' : sh ? sh.color : 'var(--color-neutral-dot)' }} />
@@ -129,7 +129,7 @@ export function JadwalSayaView() {
           const sw = swapOn(d);
           return (
             <li key={d}>
-              <button type="button" onClick={() => setSel(d)} className={clsx('flex w-full items-center gap-3 rounded-2xl bg-surface px-3 py-2.5 text-left', d === selected && 'shadow-[0_0_0_2px_var(--color-primary)]', d < today && 'opacity-55')}>
+              <button type="button" onClick={() => setSel(d)} className={clsx('flex w-full items-center gap-3 rounded-2xl bg-surface px-3 py-2.5 text-left', d === selected && 'shadow-[0_0_0_2px_var(--color-primary)]', d < today && 'text-muted')}>
                 <span className="w-[42px]">
                   <span className="block text-[11px] text-muted">{dayName(weekday(d))}</span>
                   <span className="block font-semibold">{Number(d.slice(8))}</span>

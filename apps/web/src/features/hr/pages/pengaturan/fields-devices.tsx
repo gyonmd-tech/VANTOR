@@ -326,7 +326,7 @@ export function MesinAbsensi() {
               <div key={src} className="grid grid-cols-[1fr_1.1fr_20px_1.3fr_100px] items-center gap-2.5 px-2.5 py-1 text-[13px]">
                 <span className="font-mono font-semibold">{src}</span>
                 <span className="font-mono text-xs text-muted">{sample}</span>
-                <span className="text-neutral-dot">→</span>
+                <span className="text-muted">→</span>
                 <span className={clsx('rounded-[10px] px-2.5 py-1.5 font-medium', dst === 'Abaikan' ? 'bg-background text-muted' : 'bg-lime-tint shadow-[inset_0_0_0_1px_var(--accent)]')}>{dst}</span>
                 <span className={clsx('text-[11px] font-semibold', ok.startsWith('✓') ? 'text-success' : 'text-muted')}>{ok}</span>
               </div>

@@ -223,11 +223,13 @@ export function JadwalView() {
                             type="button"
                             disabled={!!leave && !s}
                             onClick={() => setOpenCell(openCell === key ? null : key)}
-                            aria-label={`${e.name}, ${dayName(weekday(d))} ${Number(d.slice(8))}: ${leave ? 'cuti' : s ? s.name : 'libur'}`}
                             data-testid="shift-cell"
-                            className={clsx('relative flex h-full w-full flex-col justify-center rounded-[9px] px-2 text-left font-semibold', conf && 'outline outline-[1.5px] -outline-offset-1 outline-danger', !s && !leave && 'items-center font-normal text-neutral-dot')}
+                            className={clsx('relative flex h-full w-full flex-col justify-center rounded-[9px] px-2 text-left font-semibold', conf && 'outline outline-[1.5px] -outline-offset-1 outline-danger', !s && !leave && 'items-center font-normal text-muted')}
                             style={leave ? { background: 'repeating-linear-gradient(135deg,#2F6FE422 0 5px,#2F6FE40A 5px 10px)', color: '#2F6FE4' } : s ? { background: `${s.color}1F`, boxShadow: `inset 3px 0 0 ${s.color}` } : undefined}
                           >
+                            <span className="sr-only">
+                              {e.name}, {dayName(weekday(d))} {Number(d.slice(8))}:{' '}
+                            </span>
                             <span className="truncate">{leave ? 'Cuti' : s ? s.name : 'Libur'}</span>
                             {leave || s ? <span className="font-mono text-[10.5px] font-medium text-muted">{leave ? 'disetujui' : `${s!.start.slice(0, 2)}–${s!.end.slice(0, 2)}`}</span> : null}
                             {conf ? <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-surface bg-danger text-[10px] font-bold text-white">!</span> : swap ? <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-surface bg-ai text-[10px] font-bold text-white">⇄</span> : changed.has(key) ? <span className="absolute top-1.5 right-1.5 h-[7px] w-[7px] rounded-full bg-accent-hover" title="belum terbit" /> : null}

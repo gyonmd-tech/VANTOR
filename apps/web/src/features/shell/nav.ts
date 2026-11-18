@@ -134,6 +134,7 @@ export const ADMIN_PAGES: NavLeaf[] = [
   { href: '/admin/organization', label: 'Organisasi', perm: P.branch.view, caption: 'Umum' },
   { href: '/admin/users', label: 'Pengguna', perm: P.user.view, caption: 'Akses' },
   { href: '/admin/roles', label: 'Peran & izin', perm: P.user.view, caption: 'Akses' },
+  { href: '/admin/modules', label: 'Modul', perm: P.system.view, caption: 'Konfigurasi' },
   { href: '/admin/settings', label: 'Pengaturan', perm: P.setting.view, caption: 'Konfigurasi' },
   { href: '/admin/numbering', label: 'Penomoran dokumen', perm: P.numbering.manage, caption: 'Konfigurasi' },
   { href: '/admin/approval-rules', label: 'Aturan approval', perm: P.approvalRule.manage, caption: 'Konfigurasi' },

@@ -169,7 +169,7 @@ export function RekapView() {
                 <tr className="text-[10px] text-muted">
                   <th className="sticky left-0 z-[1] w-[150px] bg-surface px-3 py-1.5 text-left text-[11px] font-semibold">KARYAWAN</th>
                   {dates.map((d) => (
-                    <th key={d} className={clsx('px-[1px] py-1.5 text-center font-normal', weekday(d) === 6 && 'text-neutral-dot')}>
+                    <th key={d} className={clsx('px-[1px] py-1.5 text-center font-normal', weekday(d) === 6 && 'text-muted')}>
                       {Number(d.slice(8))}
                       <span className="block text-[8.5px]">{dayName(weekday(d))[0]}</span>
                     </th>
@@ -209,7 +209,7 @@ export function RekapView() {
                     })}
                     <td className="tabular border-t border-surface-2 px-1.5 text-right font-semibold">{r.totals.present}</td>
                     <td className={clsx('tabular border-t border-surface-2 px-1.5 text-right', r.totals.lateMinutes > 120 && 'font-semibold text-warning')}>{r.totals.lateMinutes ? `${r.totals.lateMinutes}m` : '—'}</td>
-                    <td className={clsx('tabular border-t border-surface-2 px-1.5 text-right', r.totals.absent ? 'font-bold text-danger' : 'text-neutral-dot')}>{r.totals.absent || '—'}</td>
+                    <td className={clsx('tabular border-t border-surface-2 px-1.5 text-right', r.totals.absent ? 'font-bold text-danger' : 'text-muted')}>{r.totals.absent || '—'}</td>
                     <td className="tabular border-t border-surface-2 px-1.5 text-right">{r.totals.leave || '—'}</td>
                     <td className="tabular border-t border-surface-2 px-1.5 text-right">{r.totals.overtimeMinutes ? `${Math.round(r.totals.overtimeMinutes / 60)}j` : '—'}</td>
                   </tr>

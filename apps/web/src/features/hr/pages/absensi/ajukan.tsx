@@ -179,7 +179,7 @@ function LeaveForm({ lead, onSent }: { lead: string; onSent: (r: HrRequestRow) =
                 const past = d < today;
                 return (
                   <button key={d} type="button" disabled={past} onClick={() => pick(d)} aria-label={`${Number(d.slice(8))} ${monthName(Number(d.slice(5, 7)))}${red.has(d) ? ` · ${red.get(d)!.name}` : ''}`} aria-pressed={!!sel} className={clsx('relative flex h-[38px] items-center justify-center', sel && 'bg-accent/25', sel && d === lo && 'rounded-l-full', sel && d === hi && 'rounded-r-full', past && 'opacity-30')} data-testid="leave-day">
-                    <span className={clsx('flex h-[34px] w-[34px] items-center justify-center rounded-full text-[13px]', edge && sel ? 'bg-primary font-semibold text-primary-foreground' : red.has(d) ? 'font-semibold text-danger' : !isWork(d) ? 'text-neutral-dot' : sel ? 'font-semibold' : '')}>{Number(d.slice(8))}</span>
+                    <span className={clsx('flex h-[34px] w-[34px] items-center justify-center rounded-full text-[13px]', edge && sel ? 'bg-primary font-semibold text-primary-foreground' : red.has(d) ? 'font-semibold text-danger' : !isWork(d) ? 'text-muted' : sel ? 'font-semibold' : '')}>{Number(d.slice(8))}</span>
                     {red.has(d) || busy(d) ? <span aria-hidden className={clsx('absolute bottom-0.5 h-1 w-1 rounded-full', red.has(d) ? 'bg-danger' : 'bg-[#F2B93B]')} /> : null}
                   </button>
                 );

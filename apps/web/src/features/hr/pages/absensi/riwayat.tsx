@@ -80,7 +80,7 @@ export function RiwayatView() {
             const fix = d.status === 'LUPA_PULANG' && !pendingFix(d.date);
             const waiting = !!pendingFix(d.date);
             return (
-              <span key={d.date} title={`${Number(d.date.slice(8))} · ${d.status.toLowerCase().replace('_', ' ')}`} className={clsx('flex h-[26px] items-center justify-center rounded-md text-[10px] font-bold', d.date === today && 'ring-2 ring-primary', fix && 'text-danger shadow-[inset_0_0_0_1.5px_var(--color-danger)]', waiting && 'bg-ai-soft text-ai-ink')} style={future || fix || waiting ? { opacity: future ? 0.4 : 1, background: future ? 'var(--color-background)' : undefined } : { background: COLOR[d.status] ?? 'var(--color-surface-2)' }}>
+              <span key={d.date} title={`${Number(d.date.slice(8))} · ${d.status.toLowerCase().replace('_', ' ')}`} className={clsx('flex h-[26px] items-center justify-center rounded-md text-[10px] font-bold', d.date === today && 'ring-2 ring-primary', fix && 'text-danger shadow-[inset_0_0_0_1.5px_var(--color-danger)]', waiting && 'bg-ai-soft text-ai-ink')} style={future || fix || waiting ? { background: future ? 'var(--color-background)' : undefined, color: future ? 'var(--color-muted)' : undefined, fontWeight: future ? 500 : undefined } : { background: COLOR[d.status] ?? 'var(--color-surface-2)' }}>
                 {fix ? '!' : waiting ? '…' : Number(d.date.slice(8))}
               </span>
             );
@@ -129,7 +129,7 @@ export function RiwayatView() {
                 <span className="min-w-0 flex-1">
                   <span className="tabular flex items-center gap-1.5 font-semibold">
                     {hhmm(d.inAt) ?? '—'}
-                    <span className="font-normal text-neutral-dot">→</span>
+                    <span className="font-normal text-muted">→</span>
                     <span className={clsx(needs && 'text-danger', live && 'text-[13px] font-medium text-success')}>{live ? 'sedang kerja' : waiting ? fmtHm(hm(waiting.correction!.time)) : (hhmm(d.outAt) ?? '— ?')}</span>
                   </span>
                   <span className={clsx('block text-xs', needs ? 'font-semibold text-danger' : waiting ? 'font-medium text-ai-ink' : d.lateMinutes ? 'text-warning' : 'text-muted')}>{waiting ? `Koreksi dikirim · menunggu ${lead}` : d.status === 'LUPA_PULANG' ? 'Lupa absen pulang' : d.status === 'ALPA' ? 'Tidak ada absen' : d.lateMinutes ? `Telat ${d.lateMinutes} menit` : live ? 'Hari ini' : ['CUTI', 'SAKIT', 'IZIN'].includes(d.status) ? 'Cuti' : 'Tepat waktu'}</span>

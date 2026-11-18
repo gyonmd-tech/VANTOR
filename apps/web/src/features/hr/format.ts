@@ -36,7 +36,7 @@ export const initialsOf = (name: string) =>
     .join('');
 
 /** Stable soft colour for an avatar from a name. */
-const AVATAR = ['#C6EA1E', '#D9DCE4', '#F2B93B66', '#2F6FE433', '#A162074D', '#6447B533'];
+const AVATAR = ['#C6EA1E', '#D9DCE4', '#FAE3B1', '#D5E2FA', '#E3D0B5', '#E0DAF0'];
 export function avatarColor(name: string): string {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;

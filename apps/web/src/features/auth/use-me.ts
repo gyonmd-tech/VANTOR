@@ -1,10 +1,11 @@
 'use client';
 
-import type { MeResponse } from '@vantor/contracts';
+import { effectivePermissions, type MeResponse } from '@vantor/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
 import { withHrPreview } from '@/features/hr/preview';
+import { parseOff, useModulesOffKey } from '@/features/admin/modules/preview-store';
 
 const noopSubscribe = () => () => {};
 
@@ -26,7 +27,13 @@ export function useMe() {
   const hydrated = useHydrated();
   const q = useQuery({ queryKey: ['me'], queryFn: () => api<MeResponse>('/auth/me'), staleTime: 5 * 60_000 });
   // M10 frontend phase (ADR-039): an admin previews HRD & Absensi on sample data.
-  const data = useMemo(() => (q.data ? { ...q.data, permissions: withHrPreview(q.data.permissions) } : undefined), [q.data]);
+  // F9: modules switched off in the Administrasi › Modul preview drop their permissions (ADR-037 §3).
+  const offKey = useModulesOffKey();
+  const data = useMemo(() => {
+    if (!q.data) return undefined;
+    const off = parseOff(offKey);
+    return { ...q.data, permissions: effectivePermissions(withHrPreview(q.data.permissions), (m) => !off.includes(m)) };
+  }, [q.data, offKey]);
   return { ...q, data: hydrated ? data : undefined };
 }
 

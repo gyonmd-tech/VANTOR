@@ -429,7 +429,7 @@ export const mockHrd: HrdData = {
   },
   fixDay: async (employeeId, date, kind, time, reason) => {
     const s = hrStore();
-    if (!/^\d{2}:\d{2}$/.test(time)) throw new Error('Jam tidak valid');
+    if (!/^\d{2}:\d{2}$/.test(time)) throw new Error('Jamnya belum benar — tulis seperti 08.30.');
     if (reason.trim().length < 3) throw new Error('Tulis alasan koreksi');
     const shift = s.shiftOf(employeeId, date);
     const next = shift?.code === 'N' && kind === 'OUT' && hm(time) < 12 * 60 ? addDays(date, 1) : date;
@@ -474,7 +474,7 @@ export const mockHrd: HrdData = {
   decide: async (id, as, input) => hrStore().decide(id, as, input),
   adjustLeave: async (employeeId, leaveTypeId, amount, note) => {
     const s = hrStore();
-    if (!amount || Math.abs(amount) > 30 || Math.round(amount * 2) !== amount * 2) throw new Error('Jumlah hari tidak valid (kelipatan 0,5).');
+    if (!amount || Math.abs(amount) > 30 || Math.round(amount * 2) !== amount * 2) throw new Error('Jumlah hari harus kelipatan 0,5 — misalnya 1 atau 1,5.');
     if (note.trim().length < 5) throw new Error('Tulis alasan penyesuaian — tercatat di buku saldo.');
     s.f.ledger.push({ id: `lg-a${Date.now()}`, employeeId, leaveTypeId, date: s.today, amount, kind: 'ADJUST', note: `Penyesuaian: ${note.trim()}`, by: 'Rini K. · HR', requestId: null });
     return structuredClone(s.balance(employeeId, leaveTypeId));
@@ -547,7 +547,7 @@ export const mockHrd: HrdData = {
   updateShift: async (id, patch) => {
     const sh = hrStore().f.shifts.find((x) => x.id === id);
     if (!sh) throw new Error('Shift tidak ditemukan');
-    for (const k of ['start', 'end'] as const) if (patch[k] !== undefined && !/^\d{2}:\d{2}$/.test(patch[k]!)) throw new Error('Jam tidak valid');
+    for (const k of ['start', 'end'] as const) if (patch[k] !== undefined && !/^\d{2}:\d{2}$/.test(patch[k]!)) throw new Error('Jamnya belum benar — tulis seperti 08.30.');
     Object.assign(sh, patch);
     return structuredClone(sh);
   },
@@ -610,7 +610,7 @@ export const mockAbsensi: AbsensiData = {
     const lt = s.f.leaveTypes.find((t) => t.id === input.leaveTypeId)!;
     if (lt.deductsAnnual) {
       const b = s.balance(m.id);
-      if (b.afterPending - workDays < 0 && !lt.allowNegative) throw new Error(`Sisa cuti kamu ${b.afterPending} hari, pengajuan ini butuh ${workDays}.`);
+      if (b.afterPending - workDays < 0 && !lt.allowNegative) throw new Error(`Sisa cuti kamu ${b.afterPending} hari, pengajuan ini butuh ${workDays}. Pilih tanggal yang lebih sedikit, atau ajukan sisanya sebagai izin.`);
     }
     const q = s.newRequest(m.id, 'CUTI', { reason: input.reason ?? null, leave: { leaveTypeId: lt.id, from: input.from, to: input.to, days: workDays, halfDay: input.halfDay ?? false, attachment: null } }, workDays);
     if (lt.deductsAnnual) s.f.ledger.push({ id: `lg-n${Date.now()}`, employeeId: m.id, leaveTypeId: 'lt-tahunan', date: s.today, amount: -workDays, kind: 'PENDING', note: `Cuti ${input.from} – ${input.to} (menunggu)`, by: m.name, requestId: q.id });

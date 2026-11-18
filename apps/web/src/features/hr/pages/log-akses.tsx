@@ -121,7 +121,8 @@ export function LogAksesView() {
                         </span>
                       </td>
                       <td className="border-t border-surface-2 px-2 py-2">
-                        <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={r.kind === 'EKSPOR' ? { background: '#0F141B', color: '#fff' } : { color: KIND_COLOR[r.kind], background: `${KIND_COLOR[r.kind]}1A` }}>
+                        <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={r.kind === 'EKSPOR' ? { background: '#0F141B', color: '#fff' } : { background: `${KIND_COLOR[r.kind]}1A` }}>
+                          {r.kind === 'EKSPOR' ? null : <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: KIND_COLOR[r.kind] }} />}
                           {SENSITIVE_KINDS[r.kind]}
                         </span>
                       </td>

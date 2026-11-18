@@ -11,6 +11,12 @@ import { avatarColor, dayName, daysBetween, fmtDate, initialsOf, monthName } fro
 import { KpiTile, PreviewBanner, RequestStatusPill, Ring, Segmented } from '../ui';
 
 const ym = (iso: string) => iso.slice(0, 7);
+/** Black or white text, whichever reads better on a solid color (WCAG relative luminance). */
+const inkOn = (hex: string) => {
+  const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  const l = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  return l > 0.179 ? '#0F141B' : '#FFFFFF';
+};
 const shiftMonth = (m: string, n: number) => {
   const [y, mo] = m.split('-').map(Number) as [number, number];
   const t = y * 12 + (mo - 1) + n;
@@ -225,7 +231,7 @@ function CutiTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) 
                 <span />
                 <span className="grid" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` }}>
                   {dates.map((d) => (
-                    <span key={d} className={clsx('text-center', hol.get(d) ? 'font-bold text-danger' : weekday(d) === 6 && 'text-neutral-dot')}>
+                    <span key={d} className={clsx('text-center', hol.get(d) ? 'font-bold text-danger' : weekday(d) === 6 && 'text-muted')}>
                       {Number(d.slice(8))}
                     </span>
                   ))}
@@ -249,7 +255,7 @@ function CutiTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) 
                       const c = r.leave!.leaveTypeId === 'lt-tahunan' || r.leave!.leaveTypeId === 'lt-bersama' ? '#7DB213' : r.leave!.leaveTypeId === 'lt-sakit' ? '#2F6FE4' : '#A16207';
                       const pending = r.status === 'MENUNGGU';
                       return (
-                        <span key={r.id} title={`${e!.name} · ${lt.get(r.leave!.leaveTypeId)?.name} · ${fmtDate(r.leave!.from)} – ${fmtDate(r.leave!.to)}${pending ? ' · menunggu' : ''}`} className="absolute top-[5px] box-border h-4 overflow-hidden rounded-[5px] px-1 text-[10px] leading-[14px] font-semibold whitespace-nowrap" style={{ left: `calc(${(i / dates.length) * 100}% + 1px)`, width: `calc(${(n / dates.length) * 100}% - 2px)`, ...(pending ? { border: `1.5px dashed ${c}`, background: `${c}1A`, color: c } : { background: c, color: '#fff' }) }}>
+                        <span key={r.id} title={`${e!.name} · ${lt.get(r.leave!.leaveTypeId)?.name} · ${fmtDate(r.leave!.from)} – ${fmtDate(r.leave!.to)}${pending ? ' · menunggu' : ''}`} className="absolute top-[5px] box-border h-4 overflow-hidden rounded-[5px] px-1 text-[10px] leading-[14px] font-semibold whitespace-nowrap" style={{ left: `calc(${(i / dates.length) * 100}% + 1px)`, width: `calc(${(n / dates.length) * 100}% - 2px)`, ...(pending ? { border: `1.5px dashed ${c}`, background: `${c}1A`, color: 'var(--color-foreground)' } : { background: c, color: inkOn(c) }) }}>
                           {n > 1 ? lt.get(r.leave!.leaveTypeId)?.name : ''}
                         </span>
                       );
@@ -312,7 +318,8 @@ function CutiTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) 
                           </span>
                         </td>
                         <td className="border-t border-surface-2 px-2 py-2">
-                          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap" style={{ color: t?.color, background: `${t?.color}1F` }}>
+                          <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap" style={{ background: `${t?.color}1F` }}>
+                            <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: t?.color }} />
                             {t?.name}
                           </span>
                         </td>
@@ -329,8 +336,8 @@ function CutiTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) 
                           <span className="flex items-center gap-1">
                             {r.steps.map((s, i) => (
                               <span key={i} className="flex items-center gap-1">
-                                {i ? <span className="text-neutral-dot">→</span> : null}
-                                <span className={clsx('rounded-full px-1.5 py-0.5 font-semibold', s.decision === 'SETUJU' ? 'bg-success-soft text-success' : s.decision === 'TOLAK' ? 'bg-danger-soft text-danger' : r.status === 'MENUNGGU' && r.waitingFor === s ? 'bg-warning-soft text-warning' : 'bg-surface-2 text-neutral-dot')}>{s.role === 'HR' ? 'HR' : 'Atasan'}</span>
+                                {i ? <span className="text-muted">→</span> : null}
+                                <span className={clsx('rounded-full px-1.5 py-0.5 font-semibold', s.decision === 'SETUJU' ? 'bg-success-soft text-success' : s.decision === 'TOLAK' ? 'bg-danger-soft text-danger' : r.status === 'MENUNGGU' && r.waitingFor === s ? 'bg-warning-soft text-warning' : 'bg-surface-2 text-muted')}>{s.role === 'HR' ? 'HR' : 'Atasan'}</span>
                               </span>
                             ))}
                             {r.status === 'MENUNGGU' ? <span className={clsx('ml-1.5', age >= 2 ? 'font-semibold text-danger' : 'text-muted')}>{age === 0 ? 'hari ini' : age === 1 ? 'kemarin' : `${age} hari`}</span> : <RequestStatusPill status={r.status} />}

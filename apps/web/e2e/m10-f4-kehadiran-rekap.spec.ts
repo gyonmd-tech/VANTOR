@@ -34,8 +34,9 @@ test('papan kehadiran hari ini', async ({ page }) => {
   // Rudi has not tapped in today (sample story); filtering shows him.
   await page.getByRole('tab', { name: /Belum absen/ }).click();
   await page.getByLabel('Cari karyawan').fill('Rudi Gunawan');
+  // Depends on the clock: before the shift starts, during it, or after it ends (then Alpa).
   const rudi = page.getByTestId('board-row').filter({ hasText: 'Rudi Gunawan' });
-  if (await rudi.count()) await expect(rudi.first()).toContainText(/Belum absen|Belum mulai/);
+  if (await rudi.count()) await expect(rudi.first()).toContainText(/Belum absen|Belum mulai|Alpa/);
   await page.getByLabel('Cari karyawan').fill('');
 
   // Yesterday: no live badge, back to today.

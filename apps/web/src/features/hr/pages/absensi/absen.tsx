@@ -176,7 +176,7 @@ export function AbsenView() {
             Batal
           </button>
           <p className="text-center text-xs leading-[17px] text-muted">
-            Kalau percobaan ke-3 masih gagal, absen tetap dicatat
+            Kalau di percobaan ke-3 wajah masih belum terbaca jelas, absen tetap dicatat
             <br />
             dan atasan yang mengecek fotonya.
           </p>
@@ -264,7 +264,6 @@ export function AbsenView() {
           type="button"
           onClick={() => doTap()}
           disabled={phase === 'libur' || phase === 'selesai' || tap.isPending || !t}
-          aria-label={phase === 'masuk' ? 'Absen masuk kerja' : phase === 'pulang' ? 'Absen pulang kerja' : 'Absen hari ini sudah selesai'}
           data-testid="tap-button"
           className={clsx(
             'relative flex h-[196px] w-[196px] flex-col items-center justify-center rounded-full transition-transform active:scale-95',

@@ -184,7 +184,7 @@ export function HrdHome() {
               const c = AGENDA_COLOR[a.kind];
               return (
                 <li key={`${a.kind}-${a.title}-${a.date}`} className="flex items-start gap-3">
-                  <span className="w-[46px] shrink-0 rounded-xl py-1.5 text-center" style={{ background: `${c}14`, color: c }}>
+                  <span className="w-[46px] shrink-0 rounded-xl py-1.5 text-center" style={{ background: `${c}14`, boxShadow: `inset 0 3px 0 ${c}` }}>
                     <span className="block text-base leading-[18px] font-semibold">{Number(a.date.slice(8))}</span>
                     <span className="block text-[10px] uppercase">{fmtDate(a.date).split(' ')[1]}</span>
                   </span>

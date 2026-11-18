@@ -268,7 +268,7 @@ export function KehadiranView() {
                   return (
                     <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => (setTab(t.key), setPage(1))} className={clsx('flex items-center gap-1 border-b-2 px-2.5 py-2 text-xs', tab === t.key ? 'border-primary font-semibold' : 'border-transparent')}>
                       {t.label}
-                      <span className="rounded-full px-1.5 text-[11px] font-semibold" style={tab === t.key ? { color: '#5B6270' } : { color: t.tone, background: `${t.tone}1A` }}>
+                      <span className="rounded-full px-1.5 text-[11px] font-semibold" style={tab === t.key ? { color: 'var(--color-muted)' } : { color: 'var(--color-foreground)', background: `${t.tone}26`, boxShadow: `inset 0 -2px 0 ${t.tone}` }}>
                         {n}
                       </span>
                     </button>
@@ -469,7 +469,7 @@ function BoardRow({ d, e, shift, ev, isToday, now, onAct }: { d: { status: HrDay
           </span>
         ) : null}
       </td>
-      <td className={clsx('border-t border-surface-2 px-2 py-1.5 font-mono text-xs', d.lateMinutes ? 'font-semibold text-warning' : !inM && 'text-neutral-dot')}>{inM !== null ? fmtHm(inM) : '—'}</td>
+      <td className={clsx('border-t border-surface-2 px-2 py-1.5 font-mono text-xs', d.lateMinutes ? 'font-semibold text-warning' : !inM && 'text-muted')}>{inM !== null ? fmtHm(inM) : '—'}</td>
       <td className="border-t border-surface-2 px-2 py-1.5 font-mono text-xs text-muted">{outM !== null ? fmtHm(outM) : '—'}</td>
       <td className="border-t border-surface-2 px-2 py-1.5">
         <span className="relative block h-[22px]">
