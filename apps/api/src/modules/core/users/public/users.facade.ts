@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { verify } from '@node-rs/argon2';
-import { DomainError } from '@vantor/domain-kit';
+import { hash, verify } from '@node-rs/argon2';
+import { DomainError, uuidv7 } from '@vantor/domain-kit';
+import { Prisma } from '../../../../generated/prisma/client.js';
 import type { PrismaService, Tx } from '../../../../platform/prisma/prisma.service.js';
 import type { Actor } from '../../../../platform/auth/actor.js';
 
@@ -57,6 +58,34 @@ export class UsersFacade {
     }
     if (p.pinFailed > 0 || p.pinLockedUntil) await tx.userProfile.update({ where: { userId: u.id }, data: { pinFailed: 0, pinLockedUntil: null } });
     return { id: u.id, fullName: u.fullName };
+  }
+
+  /** M10 B3 "Buatkan akun": a login for an employee with the given role codes; returns the user id. */
+  async createForEmployee(tx: Tx, input: { companyId: string; username: string; fullName: string; password: string; roleCodes: string[]; branchIds: string[] }): Promise<string> {
+    const roles = await tx.role.findMany({ where: { code: { in: input.roleCodes } }, select: { id: true } });
+    const id = uuidv7();
+    try {
+      await tx.user.create({
+        data: {
+          id,
+          companyId: input.companyId,
+          username: input.username,
+          fullName: input.fullName,
+          passwordHash: await hash(input.password),
+          roles: { create: roles.map((r) => ({ roleId: r.id })) },
+          branches: { create: input.branchIds.map((branchId) => ({ branchId })) },
+        },
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new DomainError('CORE_DUPLICATE_USERNAME', 'Username sudah dipakai.');
+      throw e;
+    }
+    return id;
+  }
+
+  /** A user of the company (for linking an employee to an existing login). */
+  async findInCompany(db: Db, companyId: string, userId: string): Promise<{ id: string; username: string; fullName: string } | null> {
+    return db.user.findFirst({ where: { id: userId, companyId }, select: { id: true, username: true, fullName: true } });
   }
 
   /** Active users holding a role (e.g. SALESMAN for customer assignment). */

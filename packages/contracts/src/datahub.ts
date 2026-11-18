@@ -8,6 +8,7 @@ export const DATAHUB_ENTITIES = {
   prices: 'Daftar harga',
   stocks: 'Stok awal',
   reorder: 'Titik pesan ulang (min/max)',
+  employees: 'Karyawan (HRD)',
 } as const;
 export type DataHubEntity = keyof typeof DATAHUB_ENTITIES;
 export const dataHubEntitySchema = z.enum(Object.keys(DATAHUB_ENTITIES) as [DataHubEntity, ...DataHubEntity[]]);
