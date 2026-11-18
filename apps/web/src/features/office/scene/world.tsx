@@ -4,14 +4,20 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { OFFICE_RACKS, OFFICE_ROOMS, OFFICE_WALLS, type OfficeRoom, type OfficeSceneState } from '@vantor/contracts';
+import {
+  OFFICE_RACKS,
+  OFFICE_ROOMS,
+  OFFICE_THEMES,
+  OFFICE_WALLS,
+  type OfficeRoom,
+  type OfficeSceneState,
+  type OfficeThemeId,
+} from '@vantor/contracts';
 import { furniture, type Box } from './furniture';
 import { pixelTexture } from './textures';
 import { People } from './people';
 import type { Positions } from './positions';
-import { DeskSignals, KpiScreen, Truck } from './props';
-
-const WALL_COLOR = { wall: '#e7e2d8', partition: '#d9d3c7' } as const;
+import { AttendanceScreens, DeskSignals, KpiScreen, Truck } from './props';
 
 /** Static boxes merged into one mesh per colour (a few draw calls for the whole office). */
 function Merged({ boxes }: { boxes: Box[] }) {
@@ -33,11 +39,18 @@ function Merged({ boxes }: { boxes: Box[] }) {
       const [c, glow] = key.split('|');
       const geometry = mergeGeometries(list)!;
       list.forEach((g) => g.dispose());
-      const material = new THREE.MeshLambertMaterial({ color: c, emissive: glow === '1' ? c : '#000000', emissiveIntensity: glow === '1' ? 0.7 : 0 });
+      const material = new THREE.MeshLambertMaterial({
+        color: c,
+        emissive: glow === '1' ? c : '#000000',
+        emissiveIntensity: glow === '1' ? 0.7 : 0,
+      });
       return { key, geometry, material };
     });
   }, [boxes]);
-  useEffect(() => () => meshes.forEach((x) => (x.geometry.dispose(), x.material.dispose())), [meshes]);
+  useEffect(
+    () => () => meshes.forEach((x) => (x.geometry.dispose(), x.material.dispose())),
+    [meshes],
+  );
   return (
     <>
       {meshes.map((x) => (
@@ -47,10 +60,34 @@ function Merged({ boxes }: { boxes: Box[] }) {
   );
 }
 
-function Floors({ onRoom, hover }: { onRoom: (r: OfficeRoom | null, click: boolean) => void; hover: string | null }) {
-  const mats = useMemo(() => OFFICE_ROOMS.map((r) => new THREE.MeshLambertMaterial({ map: pixelTexture(r.floor, r.w / 2, r.d / 2) })), []);
-  const hazard = useMemo(() => new THREE.MeshLambertMaterial({ map: pixelTexture('hazard', 4.5, 0.5) }), []);
-  useEffect(() => () => [...mats, hazard].forEach((m) => (m.map?.dispose(), m.dispose())), [mats, hazard]);
+function Floors({
+  onRoom,
+  hover,
+  tint,
+}: {
+  onRoom: (r: OfficeRoom | null, click: boolean) => void;
+  hover: string | null;
+  tint: string;
+}) {
+  const mats = useMemo(
+    () =>
+      OFFICE_ROOMS.map(
+        (r) =>
+          new THREE.MeshLambertMaterial({
+            color: r.floor === 'asphalt' || r.floor === 'prayer' ? '#ffffff' : tint,
+            map: pixelTexture(r.floor, r.w / 2, r.d / 2),
+          }),
+      ),
+    [tint],
+  );
+  const hazard = useMemo(
+    () => new THREE.MeshLambertMaterial({ map: pixelTexture('hazard', 4.5, 0.5) }),
+    [],
+  );
+  useEffect(
+    () => () => [...mats, hazard].forEach((m) => (m.map?.dispose(), m.dispose())),
+    [mats, hazard],
+  );
   const pick = (r: OfficeRoom, click: boolean) => (e: ThreeEvent<PointerEvent | MouseEvent>) => {
     e.stopPropagation();
     onRoom(r, click);
@@ -100,11 +137,19 @@ function RoomOutline({ room }: { room: OfficeRoom }) {
   );
 }
 
-function Walls() {
-  const glass = useMemo(() => new THREE.MeshLambertMaterial({ color: '#9fd3ff', transparent: true, opacity: 0.35 }), []);
-  const solid = useMemo<Box[]>(
-    () => OFFICE_WALLS.filter((w) => w.kind !== 'glass').map((w) => ({ s: [w.w, w.h, w.d], p: [w.x + w.w / 2, w.h / 2, w.z + w.d / 2], c: WALL_COLOR[w.kind as 'wall' | 'partition'] })),
+function Walls({ wall, partition }: { wall: string; partition: string }) {
+  const glass = useMemo(
+    () => new THREE.MeshLambertMaterial({ color: '#9fd3ff', transparent: true, opacity: 0.35 }),
     [],
+  );
+  const solid = useMemo<Box[]>(
+    () =>
+      OFFICE_WALLS.filter((w) => w.kind !== 'glass').map((w) => ({
+        s: [w.w, w.h, w.d],
+        p: [w.x + w.w / 2, w.h / 2, w.z + w.d / 2],
+        c: w.kind === 'wall' ? wall : partition,
+      })),
+    [wall, partition],
   );
   return (
     <>
@@ -145,7 +190,12 @@ export function Racks({ levels }: { levels: Record<'A' | 'B' | 'C', number> }) {
           box.setMatrixAt(k, m);
           tp.setMatrixAt(k, m);
           const orange = r.group === 'expiry';
-          box.setColorAt(k, col.set(orange ? ((i + n) % 2 ? '#f28c28' : '#e0781a') : (i + n) % 2 ? '#c98a4b' : '#b77a3d'));
+          box.setColorAt(
+            k,
+            col.set(
+              orange ? ((i + n) % 2 ? '#f28c28' : '#e0781a') : (i + n) % 2 ? '#c98a4b' : '#b77a3d',
+            ),
+          );
         }
       box.instanceMatrix.needsUpdate = true;
       tp.instanceMatrix.needsUpdate = true;
@@ -165,8 +215,16 @@ export function Racks({ levels }: { levels: Record<'A' | 'B' | 'C', number> }) {
     <>
       {OFFICE_RACKS.map((r) => (
         <group key={r.id}>
-          <instancedMesh ref={(x) => void (refs.current[`b${r.id}`] = x)} args={[geo, mats.box, r.levels * 4]} castShadow receiveShadow />
-          <instancedMesh ref={(x) => void (refs.current[`t${r.id}`] = x)} args={[tape, r.group === 'expiry' ? mats.tapeX : mats.tape, r.levels * 4]} />
+          <instancedMesh
+            ref={(x) => void (refs.current[`b${r.id}`] = x)}
+            args={[geo, mats.box, r.levels * 4]}
+            castShadow
+            receiveShadow
+          />
+          <instancedMesh
+            ref={(x) => void (refs.current[`t${r.id}`] = x)}
+            args={[tape, r.group === 'expiry' ? mats.tapeX : mats.tape, r.levels * 4]}
+          />
         </group>
       ))}
     </>
@@ -178,10 +236,17 @@ function ServerLeds({ reduced }: { reduced: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const geo = useMemo(() => new THREE.BoxGeometry(0.5, 0.06, 0.04), []);
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#3ddc84' }), []);
-  const spots = useMemo(() => Array.from({ length: 18 }, (_, k) => [49 + Math.floor(k / 6) * 1.1, 0.5 + (k % 6) * 0.35] as const), []);
+  const spots = useMemo(
+    () =>
+      Array.from(
+        { length: 18 },
+        (_, k) => [58.4 + Math.floor(k / 6) * 1.1, 0.5 + (k % 6) * 0.35] as const,
+      ),
+    [],
+  );
   useEffect(() => {
     const m = new THREE.Matrix4();
-    spots.forEach(([x, y], k) => ref.current?.setMatrixAt(k, m.makeTranslation(x, y, 7.72)));
+    spots.forEach(([x, y], k) => ref.current?.setMatrixAt(k, m.makeTranslation(x, y, 28.92)));
     if (ref.current) ref.current.instanceMatrix.needsUpdate = true;
   }, [spots]);
   useFrame(({ clock }) => {
@@ -189,14 +254,24 @@ function ServerLeds({ reduced }: { reduced: boolean }) {
     const t = Math.floor(clock.elapsedTime * 4);
     const m = new THREE.Matrix4();
     // An "off" LED shrinks to nothing in place (moving it away showed it under the floor).
-    spots.forEach(([x, y], k) => ref.current!.setMatrixAt(k, (t + k * 7) % 5 === 0 ? m.makeScale(0, 0, 0).setPosition(x, y, 7.72) : m.makeTranslation(x, y, 7.72)));
+    spots.forEach(([x, y], k) =>
+      ref.current!.setMatrixAt(
+        k,
+        (t + k * 7) % 5 === 0
+          ? m.makeScale(0, 0, 0).setPosition(x, y, 28.92)
+          : m.makeTranslation(x, y, 28.92),
+      ),
+    );
     ref.current.instanceMatrix.needsUpdate = true;
   });
   return <instancedMesh ref={ref} args={[geo, mat, spots.length]} />;
 }
 
 function Goods({ boxes }: { boxes: Box[] }) {
-  const mat = useMemo(() => new THREE.MeshLambertMaterial({ map: pixelTexture('goods', 4, 2) }), []);
+  const mat = useMemo(
+    () => new THREE.MeshLambertMaterial({ map: pixelTexture('goods', 4, 2) }),
+    [],
+  );
   return (
     <>
       {boxes.map((b, i) => (
@@ -216,7 +291,9 @@ export function World({
   reduced,
   stateRef,
   positionsRef,
+  theme,
 }: {
+  theme: OfficeThemeId;
   levels: Record<'A' | 'B' | 'C', number>;
   hover: string | null;
   onRoom: (r: OfficeRoom | null, click: boolean) => void;
@@ -224,11 +301,12 @@ export function World({
   stateRef: RefObject<OfficeSceneState>;
   positionsRef: RefObject<Positions>;
 }) {
-  const f = useMemo(() => furniture(), []);
+  const th = OFFICE_THEMES[theme];
+  const f = useMemo(() => furniture(th), [th]);
   return (
     <>
-      <Floors onRoom={onRoom} hover={hover} />
-      <Walls />
+      <Floors onRoom={onRoom} hover={hover} tint={th.floorTint} />
+      <Walls wall={th.wall} partition={th.partition} />
       <Merged boxes={f.boxes} />
       <Goods boxes={f.goods} />
       <Racks levels={levels} />
@@ -236,7 +314,14 @@ export function World({
       <Truck stateRef={stateRef} positionsRef={positionsRef} />
       <DeskSignals stateRef={stateRef} reduced={reduced} />
       <KpiScreen stateRef={stateRef} />
-      <People stateRef={stateRef} seats={f.seats} positionsRef={positionsRef} />
+      <AttendanceScreens reduced={reduced} />
+      <People
+        stateRef={stateRef}
+        seats={f.seats}
+        canteen={f.canteen}
+        interview={f.interview}
+        positionsRef={positionsRef}
+      />
     </>
   );
 }
