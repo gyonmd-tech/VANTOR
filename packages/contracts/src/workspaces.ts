@@ -7,7 +7,7 @@ import { P } from './permissions';
  * `opens`: any one of these permissions makes the workspace available; `paths`: the URL prefixes
  * that belong to it (the active workspace follows the page you open).
  */
-export type WorkspaceIcon = 'box' | 'cart' | 'doc' | 'truck' | 'store' | 'pos' | 'book' | 'trend' | 'gear' | 'office' | 'chat';
+export type WorkspaceIcon = 'box' | 'cart' | 'doc' | 'truck' | 'store' | 'pos' | 'book' | 'trend' | 'gear' | 'office' | 'chat' | 'people' | 'clock';
 export type WorkspaceDef = {
   id: WorkspaceId;
   name: string;
@@ -27,7 +27,7 @@ export type WorkspaceDef = {
   landing?: false;
 };
 
-export const WORKSPACE_IDS = ['gudang', 'purchasing', 'penjualan', 'distribusi', 'toko', 'kasir', 'keuangan', 'analitik', 'kantor', 'asisten', 'admin'] as const;
+export const WORKSPACE_IDS = ['gudang', 'purchasing', 'penjualan', 'distribusi', 'toko', 'kasir', 'keuangan', 'analitik', 'kantor', 'asisten', 'hrd', 'absensi', 'admin'] as const;
 export type WorkspaceId = (typeof WORKSPACE_IDS)[number];
 
 export const WORKSPACES: WorkspaceDef[] = [
@@ -41,6 +41,8 @@ export const WORKSPACES: WorkspaceDef[] = [
   { id: 'analitik', name: 'Analitik', short: 'Analitik', description: 'Tren penjualan, stok, piutang, dan kinerja', color: '#0F766E', ink: '#FFFFFF', icon: 'trend', home: '/analytics/sales', opens: [P.analytics.sales, P.analytics.stock, P.analytics.finance, P.analytics.store, P.analytics.delivery], paths: ['/analytics'] },
   { id: 'kantor', name: 'Kantor 3D', short: 'Kantor 3D', description: 'Lihat perusahaan bekerja: putar ulang hari atau pantau langsung', color: '#0E7490', ink: '#FFFFFF', icon: 'office', home: '/office', opens: [P.office.view], paths: ['/office'] },
   { id: 'asisten', name: 'Asisten AI', short: 'Asisten AI', description: 'Tanya data perusahaan: penjualan, stok, piutang, dokumen', color: '#4338CA', ink: '#FFFFFF', icon: 'chat', home: '/assistant', opens: [P.assistant.use], paths: ['/assistant'], landing: false },
+  { id: 'hrd', name: 'HRD', short: 'HRD', description: 'Karyawan, organisasi, jadwal, kehadiran, cuti & lembur', color: '#A16207', ink: '#FFFFFF', icon: 'people', home: '/hrd', opens: [P.hr.view, P.hr.attendance, P.hr.decide], paths: ['/hrd'] },
+  { id: 'absensi', name: 'Absensi', short: 'Absensi', description: 'Absen, jadwal, dan pengajuan kamu — paling enak dari HP', color: '#4D7C0F', ink: '#FFFFFF', icon: 'clock', home: '/absensi', opens: [P.attendance.self, P.attendance.team], paths: ['/absensi'] },
   { id: 'admin', name: 'Administrasi', short: 'Admin', description: 'Pengguna, hak akses, dan pengaturan', color: '#BE185D', ink: '#FFFFFF', icon: 'gear', home: '/admin', opens: [P.system.view, P.user.view, P.setting.view, P.branch.view], paths: ['/admin'] },
 ];
 

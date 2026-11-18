@@ -24,6 +24,19 @@ export const P = {
   assistant: { use: 'assistant.chat.use', settings: 'assistant.settings.manage', logs: 'assistant.log.view' },
   /** M9a Kantor 3D (ADR-033): watch the office (Replay & Live). Read-only. */
   office: { view: 'office.scene.view' },
+  /** M10 HRD (ADR-038/039): the HR back office — people, organisation, schedules, attendance board, leave & overtime decisions. */
+  hr: {
+    view: 'hr.employee.view',
+    manage: 'hr.employee.manage',
+    sensitive: 'hr.sensitive.view',
+    schedule: 'hr.schedule.manage',
+    attendance: 'hr.attendance.view',
+    decide: 'hr.request.decide',
+    settings: 'hr.settings.manage',
+    audit: 'hr.access_log.view',
+  },
+  /** M10 Absensi (ADR-039): an employee's own attendance & requests, and a supervisor's team (by scope). */
+  attendance: { self: 'attendance.self.use', team: 'attendance.team.view' },
   audit: { view: 'core.audit.view' },
   stock: { view: 'inventory.stock.view', viewCost: 'inventory.stock.view_cost' },
   transfer: { request: 'inventory.transfer.request', manage: 'inventory.transfer.manage', receive: 'inventory.transfer.receive' },

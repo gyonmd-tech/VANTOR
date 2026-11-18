@@ -17,3 +17,4 @@ Modular monolith, schema per modul, facade sinkron untuk stok, outbox untuk efek
 - [m9a-office-3d](m9a-office-3d.md) — ADR-033 Kantor 3D, ADR-034 aliran event Live (SSE)
 - [m9b-assistant](m9b-assistant.md) — ADR-035 Asisten AI, registri tool per modul
 - [v0102-ui](v0102-ui.md) — ADR-036 token design system, shell mengambang, satu komponen percakapan
+- [m10-hrd](m10-hrd.md) — ADR-037 saklar modul, ADR-038 modul HRD

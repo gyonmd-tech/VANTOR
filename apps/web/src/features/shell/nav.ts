@@ -19,7 +19,7 @@ export type NavNode = {
   soon?: string;
 };
 export type NavSection = { title?: string; items: NavNode[] };
-export type IconName = 'dashboard' | 'check' | 'tag' | 'box' | 'cart' | 'calc' | 'book' | 'trend' | 'cube' | 'ai' | 'store' | 'truck' | 'pos' | 'settings' | 'user';
+export type IconName = 'dashboard' | 'check' | 'tag' | 'box' | 'cart' | 'calc' | 'book' | 'trend' | 'cube' | 'ai' | 'store' | 'truck' | 'pos' | 'settings' | 'user' | 'people' | 'clock';
 
 export const INVENTORY_PAGES: NavLeaf[] = [
   { href: '/inventory', label: 'Stok', perm: P.stock.view, exact: true },
@@ -85,6 +85,30 @@ export const ANALYTICS_PAGES: NavLeaf[] = [
   { href: '/analytics/delivery', label: 'Pengiriman', perm: P.analytics.delivery },
 ];
 
+/** M10 HRD (ADR-039): the HR back office. */
+export const HRD_PAGES: NavLeaf[] = [
+  { href: '/hrd', label: 'Dasbor HRD', perm: P.hr.view, exact: true, caption: 'Umum' },
+  { href: '/hrd/karyawan', label: 'Karyawan', perm: P.hr.view, caption: 'Orang' },
+  { href: '/hrd/organisasi', label: 'Organisasi', perm: P.hr.view, caption: 'Orang' },
+  { href: '/hrd/jadwal', label: 'Jadwal shift', perm: P.hr.schedule, caption: 'Waktu kerja' },
+  { href: '/hrd/kehadiran', label: 'Kehadiran', perm: P.hr.attendance, caption: 'Waktu kerja' },
+  { href: '/hrd/rekap', label: 'Rekap & tutup periode', perm: P.hr.attendance, caption: 'Waktu kerja' },
+  { href: '/hrd/cuti', label: 'Cuti & lembur', perm: P.hr.decide, caption: 'Waktu kerja' },
+  { href: '/hrd/pengaturan', label: 'Pengaturan HRD', perm: P.hr.settings, caption: 'Pengaturan' },
+  { href: '/hrd/log-akses', label: 'Log akses data', perm: P.hr.audit, caption: 'Pengaturan' },
+  { href: '/hrd/mulai', label: 'Panduan mulai', perm: P.hr.settings, caption: 'Pengaturan' },
+];
+
+/** M10 Absensi (ADR-039): an employee's own attendance & requests; Tim saya for supervisors. */
+export const ABSENSI_PAGES: NavLeaf[] = [
+  { href: '/absensi', label: 'Absen', perm: P.attendance.self, exact: true, caption: 'Saya' },
+  { href: '/absensi/jadwal', label: 'Jadwal saya', perm: P.attendance.self, caption: 'Saya' },
+  { href: '/absensi/riwayat', label: 'Riwayat absen', perm: P.attendance.self, caption: 'Saya' },
+  { href: '/absensi/ajukan', label: 'Ajukan', perm: P.attendance.self, caption: 'Saya' },
+  { href: '/absensi/saya', label: 'Data saya', perm: P.attendance.self, caption: 'Saya' },
+  { href: '/absensi/tim', label: 'Tim saya', perm: P.attendance.team, caption: 'Atasan' },
+];
+
 /** Which workspace each sidebar module belongs to (ADR-032). */
 const NODE_WORKSPACE: Record<string, WorkspaceId> = {
   products: 'gudang',
@@ -99,6 +123,8 @@ const NODE_WORKSPACE: Record<string, WorkspaceId> = {
   analytics: 'analitik',
   office: 'kantor',
   assistant: 'asisten',
+  hrd: 'hrd',
+  absensi: 'absensi',
   admin: 'admin',
 };
 
@@ -108,6 +134,7 @@ export const ADMIN_PAGES: NavLeaf[] = [
   { href: '/admin/organization', label: 'Organisasi', perm: P.branch.view, caption: 'Umum' },
   { href: '/admin/users', label: 'Pengguna', perm: P.user.view, caption: 'Akses' },
   { href: '/admin/roles', label: 'Peran & izin', perm: P.user.view, caption: 'Akses' },
+  { href: '/admin/modules', label: 'Modul', perm: P.system.view, caption: 'Konfigurasi' },
   { href: '/admin/settings', label: 'Pengaturan', perm: P.setting.view, caption: 'Konfigurasi' },
   { href: '/admin/numbering', label: 'Penomoran dokumen', perm: P.numbering.manage, caption: 'Konfigurasi' },
   { href: '/admin/approval-rules', label: 'Aturan approval', perm: P.approvalRule.manage, caption: 'Konfigurasi' },
@@ -142,6 +169,8 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
   const distribution = DISTRIBUTION_PAGES.filter(can);
   const store = STORE_PAGES.filter(can);
   const analytics = ANALYTICS_PAGES.filter(can);
+  const hrd = HRD_PAGES.filter(can);
+  const absensi = ABSENSI_PAGES.filter(can);
 
   const sections: NavSection[] = [
     {
@@ -165,6 +194,8 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
         ...(analytics.length ? [{ key: 'analytics', label: 'Analitik', icon: 'trend' as const, children: analytics }] : []),
         ...(perms.has(P.office.view) ? [{ key: 'office', label: 'Kantor 3D', icon: 'cube' as const, href: '/office' }] : []),
         ...(perms.has(P.assistant.use) ? [{ key: 'assistant', label: 'Asisten AI', icon: 'ai' as const, href: '/assistant' }] : []),
+        ...(hrd.length ? [{ key: 'hrd', label: 'HRD', icon: 'people' as const, children: hrd }] : []),
+        ...(absensi.length ? [{ key: 'absensi', label: 'Absensi', icon: 'clock' as const, children: absensi }] : []),
       ],
     },
     {

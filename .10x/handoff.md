@@ -1,3 +1,9 @@
+# Handoff → pemilik (contoh visual HRD-1) / SDE (M10 HRD-1)
+
+Status: v0.10.2 dirilis (CI hijau). M10 HRD-1 dirancang: spec `.10x/specs/2026-11-17-m10-hrd-design.md`, ADR-037 (saklar modul) & ADR-038 (HRD), rencana 10 tugas `decisions/engineering-manager/m10-hrd.md`. Branch `feat/m10-hrd`. Berikutnya: contoh visual layar utama (Karyawan, Kehadiran hari ini, absen dari HP, kalender jadwal, Administrasi › Modul) di kanvas design system Vantor, lalu tugas 1 (saklar modul).
+
+---
+
 # Handoff → pemilik (tinjau spec v0.10.2) / SDE (revisi tampilan)
 
 Status: M9b v0.10.1 dirilis (CI hijau). v0.10.2 "Revisi tampilan" dirancang: spec `.10x/specs/2026-11-16-v0102-ui-design.md`, ADR-036, rencana 7 tugas `decisions/engineering-manager/v0102-ui.md`, kanvas acuan https://claude.ai/artifact/1Zz4cJA5YSzxgVLrrWFJYn. Branch `feat/v0102-ui`. Murni web (tanpa API/izin/data). Mulai dari tugas 1 (token & font design system) karena mengubah semua layar. Sesudah rilis: brainstorm modul HRD.

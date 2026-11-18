@@ -38,6 +38,13 @@
   --ai-foreground: #ffffff;
   --ai-soft: #efebfb;
   --ai-ink: #3730a3; /* AI-coloured text on white / ai-soft (8.9:1) */
+  /* M10 HRD workspace colour (ADR-039) + soft tile tints used by HR dashboards. */
+  --hr: #a16207;
+  --hr-soft: #f6eedd;
+  --tint-green: #e5f2ea;
+  --tint-amber: #fbf0d9;
+  --tint-red: #fbeaea;
+  --tint-blue: #e8effc;
   --shadow-card: 0 1px 2px #0f141b0f, 0 4px 12px #0f141b0f;
   --shadow-pop: 0 8px 32px #0f141b26;
   color-scheme: light;
@@ -78,6 +85,12 @@
   --ai-foreground: #ffffff;
   --ai-soft: #221f45;
   --ai-ink: #b9acff;
+  --hr: #e0a23a;
+  --hr-soft: #2e2615;
+  --tint-green: #15281d;
+  --tint-amber: #2e2615;
+  --tint-red: #2f1b1b;
+  --tint-blue: #172238;
   --shadow-card: 0 1px 2px #0000004d, 0 4px 12px #0000004d;
   --shadow-pop: 0 8px 32px #00000080;
 }
@@ -112,6 +125,12 @@
   --color-ai-foreground: var(--ai-foreground);
   --color-ai-soft: var(--ai-soft);
   --color-ai-ink: var(--ai-ink);
+  --color-hr: var(--hr);
+  --color-hr-soft: var(--hr-soft);
+  --color-tint-green: var(--tint-green);
+  --color-tint-amber: var(--tint-amber);
+  --color-tint-red: var(--tint-red);
+  --color-tint-blue: var(--tint-blue);
   --shadow-card: var(--shadow-card);
   --shadow-pop: var(--shadow-pop);
   --font-sans: var(--font-inter), system-ui, 'Segoe UI', Arial, sans-serif;

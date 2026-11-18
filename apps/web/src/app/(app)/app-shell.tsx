@@ -16,6 +16,7 @@ import { useNavTree } from '@/features/shell/nav';
 import { useNavPrefs } from '@/features/shell/prefs';
 import { WorkspacePicker } from '@/features/shell/workspace-picker';
 import { AskAiButton } from '@/features/assistant/panel';
+import { ModuleGate } from '@/features/admin/modules/gate';
 import { NAV_SEARCH_ID, NavTree } from '@/features/shell/sidebar';
 import { api, ApiError } from '@/lib/api';
 
@@ -194,7 +195,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Suspense fallback={<header className="h-16 md:hidden" />}>
           <MobileHeader onLogout={logout} />
         </Suspense>
-        <main className="min-w-0 flex-1 space-y-4 px-4 pt-2 pb-6 md:px-1 md:pt-1">{children}</main>
+        <main className="min-w-0 flex-1 space-y-4 px-4 pt-2 pb-6 md:px-1 md:pt-1">
+          <ModuleGate>{children}</ModuleGate>
+        </main>
       </div>
     </div>
   );

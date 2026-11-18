@@ -25,3 +25,6 @@ export * from './analytics';
 export * from './office';
 export * from './office-player';
 export * from './assistant';
+export * from './modules';
+export * from './hr';
+export * from './hr-logic';
