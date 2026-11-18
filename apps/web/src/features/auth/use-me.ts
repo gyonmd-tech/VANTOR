@@ -5,7 +5,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
 import { withHrPreview } from '@/features/hr/preview';
-import { parseOff, useModulesOffKey } from '@/features/admin/modules/preview-store';
 
 const noopSubscribe = () => () => {};
 
@@ -27,13 +26,13 @@ export function useMe() {
   const hydrated = useHydrated();
   const q = useQuery({ queryKey: ['me'], queryFn: () => api<MeResponse>('/auth/me'), staleTime: 5 * 60_000 });
   // M10 frontend phase (ADR-039): an admin previews HRD & Absensi on sample data.
-  // F9: modules switched off in the Administrasi › Modul preview drop their permissions (ADR-037 §3).
-  const offKey = useModulesOffKey();
+  // ADR-037: the server already removed the permissions of modules switched off; the HR preview
+  // adds its own (withHrPreview), so they are filtered again with the company's switch.
   const data = useMemo(() => {
     if (!q.data) return undefined;
-    const off = parseOff(offKey);
+    const off = q.data.modulesOff ?? [];
     return { ...q.data, permissions: effectivePermissions(withHrPreview(q.data.permissions), (m) => !off.includes(m)) };
-  }, [q.data, offKey]);
+  }, [q.data]);
   return { ...q, data: hydrated ? data : undefined };
 }
 

@@ -2,12 +2,13 @@
 
 import clsx from 'clsx';
 import { useState } from 'react';
-import { activeDependents, MODULE_BY_ID, MODULE_GROUPS, MODULES, missingRequirements, moduleOfPermission, WORKSPACES, type ModuleDef, type ModuleGroup, type ModuleId } from '@vantor/contracts';
+import { activeDependents, MODULE_BY_ID, MODULE_GROUPS, MODULES, missingRequirements, moduleOfPermission, P, WORKSPACES, type ModuleChangeDto, type ModuleDef, type ModuleGroup, type ModuleId } from '@vantor/contracts';
 import { Button } from '@/components/ui';
 import { WorkspaceGlyph } from '@/features/workspace/workspace';
 import { Switch } from '@/features/hr/ui';
 import { ABSENSI_PAGES, ACCOUNTING_PAGES, ADMIN_PAGES, ANALYTICS_PAGES, DISTRIBUTION_PAGES, HRD_PAGES, INVENTORY_PAGES, PURCHASING_PAGES, SALES_PAGES, STORE_PAGES } from '@/features/shell/nav';
-import { MODULE_PREVIEW, moduleLog, parseOff, resetModules, setModules, useModulesOffKey } from '@/features/admin/modules/preview-store';
+import { useCompanyModules, useSetModules } from '@/features/admin/modules/api';
+import { useCan } from '@/features/auth/use-me';
 
 const ALL_PAGES = [...INVENTORY_PAGES, ...PURCHASING_PAGES, ...SALES_PAGES, ...DISTRIBUTION_PAGES, ...STORE_PAGES, ...ACCOUNTING_PAGES, ...ANALYTICS_PAGES, ...HRD_PAGES, ...ABSENSI_PAGES, ...ADMIN_PAGES];
 /** Menu items that are a single link rather than a group of pages. */
@@ -15,19 +16,25 @@ const SINGLE: Partial<Record<ModuleId, string[]>> = { kasir: ['Kasir'], kantor: 
 const menusOf = (id: ModuleId) => [...(SINGLE[id] ?? []), ...ALL_PAGES.filter((p) => p.perm && moduleOfPermission(p.perm) === id).map((p) => p.label)];
 const names = (ids: ModuleId[]) => ids.map((i) => MODULE_BY_ID[i].name).join(', ');
 const wsOf = (m: ModuleDef) => WORKSPACES.find((w) => w.id === m.workspaces[0]);
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
+const when = (iso: string) => new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(':', '.');
 
 export function Modules() {
-  const offKey = useModulesOffKey();
-  const off = parseOff(offKey);
+  const data = useCompanyModules();
+  const set = useSetModules();
+  const canManage = useCan(P.module.manage);
+  const off = (data.data?.modules ?? []).filter((m) => !m.enabled).map((m) => m.id);
+  const history = data.data?.history ?? [];
   const isOn = (m: ModuleId) => !off.includes(m);
   const [selected, setSelected] = useState<ModuleId>('hrd');
   const [notice, setNotice] = useState<string | null>(null);
   const onCount = MODULES.length - off.length;
   const C = 2 * Math.PI * 14;
   const apply = (on: ModuleId[], offIds: ModuleId[]) => {
-    setModules(on, offIds);
-    setNotice(on.length ? `${names(on)} dinyalakan — ruang kerja & menunya muncul lagi.` : `${names(offIds)} dimatikan — ruang kerja & menunya disembunyikan. Datanya tetap tersimpan.`);
+    setNotice(null);
+    set.mutate(
+      { on, off: offIds },
+      { onSuccess: () => setNotice(on.length ? `${names(on)} dinyalakan untuk semua orang — ruang kerja & menunya muncul lagi.` : `${names(offIds)} dimatikan untuk semua orang — ruang kerja & menunya disembunyikan. Datanya tetap tersimpan.`) },
+    );
   };
   return (
     <div className="flex flex-col gap-3">
@@ -50,14 +57,24 @@ export function Modules() {
           </span>
         </div>
         {off.length ? (
-          <Button variant="ghost" onClick={() => (resetModules(), setNotice('Semua modul dinyalakan lagi.'))}>
+          <Button variant="ghost" disabled={!canManage || set.isPending} onClick={() => apply(off, [])}>
             Nyalakan semua
           </Button>
         ) : null}
       </div>
-      {MODULE_PREVIEW ? (
-        <p className="rounded-card bg-ai-soft px-4 py-2.5 text-[13px] text-ai-ink" data-testid="modules-preview">
-          Pratinjau: saklar ini baru berlaku di browser ini. Ruang kerja dan menu langsung ikut berubah supaya bisa dicoba; saklar untuk seluruh perusahaan menyusul bersama backend.
+      {!canManage ? (
+        <p className="rounded-card bg-surface-2 px-4 py-2.5 text-[13px] text-muted" data-testid="modules-readonly">
+          Kamu bisa melihat modul, tapi yang menyalakan atau mematikan hanya Admin.
+        </p>
+      ) : null}
+      {set.error ? (
+        <p role="alert" className="rounded-card bg-danger-soft px-4 py-2.5 text-[13px] text-danger">
+          {(set.error as Error).message}
+        </p>
+      ) : null}
+      {data.error ? (
+        <p role="alert" className="rounded-card bg-danger-soft px-4 py-2.5 text-[13px] text-danger">
+          Daftar modul belum bisa dimuat: {(data.error as Error).message}
         </p>
       ) : null}
       {notice ? (
@@ -75,19 +92,19 @@ export function Modules() {
               </p>
               <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                 {MODULES.filter((m) => m.group === g).map((m) => (
-                  <ModuleCard key={m.id} m={m} isOn={isOn} active={selected === m.id} onSelect={() => (setSelected(m.id), setNotice(null))} onToggle={(v) => (setSelected(m.id), v ? apply([m.id], []) : apply([], [m.id]))} />
+                  <ModuleCard key={m.id} m={m} isOn={isOn} readOnly={!canManage || set.isPending || !data.data} active={selected === m.id} onSelect={() => (setSelected(m.id), setNotice(null))} onToggle={(v) => (setSelected(m.id), v ? apply([m.id], []) : apply([], [m.id]))} />
                 ))}
               </div>
             </section>
           ))}
         </div>
-        <Detail m={MODULE_BY_ID[selected]} isOn={isOn} onApply={apply} />
+        <Detail m={MODULE_BY_ID[selected]} isOn={isOn} onApply={apply} history={history} readOnly={!canManage || set.isPending} />
       </div>
     </div>
   );
 }
 
-function ModuleCard({ m, isOn, active, onSelect, onToggle }: { m: ModuleDef; isOn: (id: ModuleId) => boolean; active: boolean; onSelect: () => void; onToggle: (on: boolean) => void }) {
+function ModuleCard({ m, isOn, active, readOnly, onSelect, onToggle }: { m: ModuleDef; isOn: (id: ModuleId) => boolean; active: boolean; readOnly: boolean; onSelect: () => void; onToggle: (on: boolean) => void }) {
   const on = isOn(m.id);
   const usedBy = activeDependents(m.id, isOn);
   const missing = missingRequirements(m.id, isOn);
@@ -110,8 +127,8 @@ function ModuleCard({ m, isOn, active, onSelect, onToggle }: { m: ModuleDef; isO
           </span>
           <span className="line-clamp-2 block text-xs leading-4 text-muted">{m.description}</span>
         </span>
-        <span onClick={locked ? undefined : (e) => e.stopPropagation()}>
-          <Switch checked={on} disabled={locked} onChange={onToggle} label={`${m.name} ${on ? 'aktif' : 'mati'}`} />
+        <span onClick={locked || readOnly ? undefined : (e) => e.stopPropagation()}>
+          <Switch checked={on} disabled={locked || readOnly} onChange={onToggle} label={`${m.name} ${on ? 'aktif' : 'mati'}`} />
         </span>
       </div>
       <p className={clsx('border-t border-surface-2 pt-2 text-[11.5px]', lockedOn ? 'font-medium text-warning' : 'text-muted')} data-testid="module-foot">
@@ -121,7 +138,7 @@ function ModuleCard({ m, isOn, active, onSelect, onToggle }: { m: ModuleDef; isO
   );
 }
 
-function Detail({ m, isOn, onApply }: { m: ModuleDef; isOn: (id: ModuleId) => boolean; onApply: (on: ModuleId[], off: ModuleId[]) => void }) {
+function Detail({ m, isOn, onApply, history, readOnly }: { m: ModuleDef; isOn: (id: ModuleId) => boolean; onApply: (on: ModuleId[], off: ModuleId[]) => void; history: ModuleChangeDto[]; readOnly: boolean }) {
   const on = isOn(m.id);
   const ws = wsOf(m);
   const menus = menusOf(m.id);
@@ -135,7 +152,7 @@ function Detail({ m, isOn, onApply }: { m: ModuleDef; isOn: (id: ModuleId) => bo
     { k: 'safe', t: on ? 'Datanya tetap tersimpan — tidak ada yang dihapus' : 'Data lama kembali seperti saat dimatikan' },
   ];
   const SYM = { hide: ['−', '#D93A3A'], show: ['+', '#1A8147'], safe: ['✓', '#1A8147'] } as const;
-  const log = moduleLog.filter((l) => l.id === m.id);
+  const log = history.filter((l) => l.module === m.id).slice(0, 6);
   const chip = (id: ModuleId) => {
     const x = MODULE_BY_ID[id];
     return (
@@ -196,7 +213,7 @@ function Detail({ m, isOn, onApply }: { m: ModuleDef; isOn: (id: ModuleId) => bo
         {on && blockers.length ? (
           <div role="alert" className="flex flex-col gap-2 rounded-xl bg-warning-soft px-3 py-2.5 text-[12.5px] leading-[18px] text-warning">
             Tidak bisa dimatikan selama {names(blockers)} masih menyala.
-            <Button variant="ghost" onClick={() => onApply([], [...blockers, m.id])}>
+            <Button variant="ghost" disabled={readOnly} onClick={() => onApply([], [...blockers, m.id])}>
               Matikan {names([...blockers, m.id])} sekaligus
             </Button>
           </div>
@@ -204,7 +221,7 @@ function Detail({ m, isOn, onApply }: { m: ModuleDef; isOn: (id: ModuleId) => bo
         {!on && missing.length ? (
           <div role="alert" className="flex flex-col gap-2 rounded-xl bg-warning-soft px-3 py-2.5 text-[12.5px] leading-[18px] text-warning">
             Nyalakan {names(missing)} dulu, baru modul ini bisa dinyalakan.
-            <Button variant="ghost" onClick={() => onApply([...missing, m.id], [])}>
+            <Button variant="ghost" disabled={readOnly} onClick={() => onApply([...missing, m.id], [])}>
               Nyalakan {names([...missing, m.id])} sekaligus
             </Button>
           </div>
@@ -214,7 +231,7 @@ function Detail({ m, isOn, onApply }: { m: ModuleDef; isOn: (id: ModuleId) => bo
           <div className="flex flex-col gap-1.5 border-l-2 border-surface-2 pl-2.5 text-xs">
             {log.map((l, i) => (
               <span key={i}>
-                {l.on ? 'Dinyalakan' : 'Dimatikan'} oleh kamu <span className="text-muted">· hari ini {clock(l.at)}</span>
+                {l.enabled ? 'Dinyalakan' : 'Dimatikan'} oleh {l.by ?? 'sistem'} <span className="text-muted">· {when(l.at)}</span>
               </span>
             ))}
             <span>

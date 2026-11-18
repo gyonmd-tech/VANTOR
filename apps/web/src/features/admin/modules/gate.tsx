@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { MODULES, workspaceOfPath } from '@vantor/contracts';
-import { parseOff, useModulesOffKey } from './preview-store';
+import { useMe } from '@/features/auth/use-me';
 
-/** A page of a switched-off module says so instead of showing half a module (ADR-037, preview). */
+/** A page of a switched-off module says so instead of showing half a module (ADR-037). */
 export function ModuleGate({ children }: { children: ReactNode }) {
   const path = usePathname() ?? '';
-  const off = parseOff(useModulesOffKey());
+  const off = useMe().data?.modulesOff ?? [];
   const ws = off.length ? workspaceOfPath(path) : null;
   const mod = ws ? MODULES.find((m) => off.includes(m.id) && m.workspaces.includes(ws)) : undefined;
   if (!mod) return <>{children}</>;

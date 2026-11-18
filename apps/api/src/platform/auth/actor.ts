@@ -11,6 +11,8 @@ export type Actor = {
   roleIds: string[];
   permissions: ReadonlySet<string>;
   branchIds: string[];
+  /** Company modules switched off (ADR-037); their permissions are already removed. */
+  modulesOff?: import('@vantor/contracts').ModuleId[];
   sessionId: string;
   requestId: string;
   ip: string | null;

@@ -27,6 +27,19 @@ model Company {
   @@schema("core")
 }
 
+/// Company modules switched on/off (ADR-037). No row = on, so existing companies are unchanged.
+model CompanyModule {
+  companyId String   @map("company_id") @db.Uuid
+  module    String   @db.VarChar(24)
+  enabled   Boolean
+  changedAt DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+  changedBy String?  @map("changed_by") @db.Uuid
+
+  @@id([companyId, module])
+  @@map("company_modules")
+  @@schema("core")
+}
+
 model Branch {
   id        String   @id @db.Uuid
   companyId String   @map("company_id") @db.Uuid

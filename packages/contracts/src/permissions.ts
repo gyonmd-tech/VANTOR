@@ -16,6 +16,8 @@ export const P = {
   approvalRule: { manage: 'core.approval_rule.manage' },
   approval: { decide: 'core.approval.decide' },
   system: { view: 'core.system.view', manage: 'core.system.manage' },
+  /** ADR-037: switch company modules on/off (Administrasi › Modul). */
+  module: { manage: 'core.module.manage' },
   /** ADR-030: the simulator account moves the business clock (dev/demo only; not granted to ADMIN). */
   sim: { clock: 'core.sim.clock' },
   /** M8 Analitik (ADR-031): one permission per topic page. */

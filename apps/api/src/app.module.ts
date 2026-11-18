@@ -10,6 +10,7 @@ import { SettingsModule } from './modules/core/settings/settings.module.js';
 import { NumberingModule } from './modules/core/numbering/numbering.module.js';
 import { ApprovalsModule } from './modules/core/approvals/approvals.module.js';
 import { SystemModule } from './modules/core/system/system.module.js';
+import { CompanyModulesModule } from './modules/core/company-modules/company-modules.module.js';
 import { PricingModule } from './modules/core/pricing/pricing.module.js';
 import { PartnersModule } from './modules/core/partners/partners.module.js';
 import { DataHubModule } from './modules/core/datahub/datahub.module.js';
@@ -49,6 +50,7 @@ const isDev = (process.env.NODE_ENV ?? 'development') === 'development';
     NumberingModule,
     ApprovalsModule,
     SystemModule,
+    CompanyModulesModule,
     PricingModule,
     PartnersModule,
     DataHubModule,

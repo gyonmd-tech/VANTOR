@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { WorkspaceId } from './workspaces';
 
 /**
@@ -65,4 +66,40 @@ export function effectivePermissions(permissions: readonly string[], isOn: (m: M
     const m = moduleOfPermission(k);
     return m === null || isOn(m);
   });
+}
+
+// ── Company module switch, server side (ADR-037 §2–4, M10 B1) ─────────────────────────────
+
+export const MODULE_IDS = MODULES.map((m) => m.id) as [ModuleId, ...ModuleId[]];
+export const moduleIdSchema = z.enum(MODULE_IDS);
+/** Turn some modules on and others off in one change (e.g. HRD + Absensi together). */
+export const setModulesSchema = z
+  .object({ on: z.array(moduleIdSchema).max(MODULE_IDS.length).default([]), off: z.array(moduleIdSchema).max(MODULE_IDS.length).default([]) })
+  .refine((v) => !v.on.some((m) => v.off.includes(m)), { message: 'Modul yang sama tidak bisa dinyalakan dan dimatikan sekaligus.', path: ['on'] })
+  .refine((v) => v.on.length + v.off.length > 0, { message: 'Pilih modul yang diubah.', path: ['on'] });
+export type SetModulesInput = z.input<typeof setModulesSchema>;
+export type CompanyModuleDto = { id: ModuleId; enabled: boolean; changedAt: string | null; changedBy: string | null };
+export type ModuleChangeDto = { module: ModuleId; enabled: boolean; at: string; by: string | null };
+export type CompanyModulesDto = { modules: CompanyModuleDto[]; history: ModuleChangeDto[] };
+
+const names = (ids: readonly ModuleId[]) => ids.map((i) => MODULE_BY_ID[i].name).join(', ');
+
+/**
+ * Apply a change to the set of modules that are off. Refused (ADR-037 §4) when a module that stays
+ * on would lose something it needs — the message names both, so the person knows what to do.
+ */
+export function applyModuleChange(off: readonly ModuleId[], turnOn: readonly ModuleId[], turnOff: readonly ModuleId[]): { off: ModuleId[] } | { error: string } {
+  const next = new Set(off);
+  for (const m of turnOn) next.delete(m);
+  for (const m of turnOff) next.add(m);
+  const isOn = (m: ModuleId) => !next.has(m);
+  for (const m of MODULES) {
+    if (!isOn(m.id)) continue;
+    const missing = m.requires.filter((r) => !isOn(r));
+    if (!missing.length) continue;
+    return turnOn.includes(m.id)
+      ? { error: `${m.name} butuh ${names(missing)}. Nyalakan ${names(missing)} juga.` }
+      : { error: `${names(missing)} tidak bisa dimatikan selama ${m.name} menyala. Matikan ${m.name} dulu, atau matikan keduanya sekaligus.` };
+  }
+  return { off: MODULE_IDS.filter((m) => next.has(m)) };
 }
