@@ -2655,3 +2655,90 @@ model HrSensitiveAccessLog {
   @@map("sensitive_access_log")
   @@schema("hr")
 }
+
+// ── M10 B4: shifts, holidays, schedule, requests (H4, H6–H8) ─────────────────────────────────
+
+model HrShift {
+  id           String   @id @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  code         String   @db.VarChar(8)
+  name         String   @db.VarChar(40)
+  start        String   @db.VarChar(5) // HH:MM (WIB)
+  end          String   @db.VarChar(5) // before start = ends the next day
+  breakStart   String?  @map("break_start") @db.VarChar(5)
+  breakMinutes Int      @default(60) @map("break_minutes")
+  color        String   @default("#5B6270") @db.VarChar(9)
+  overtime     Boolean  @default(false)
+  archived     Boolean  @default(false)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("shifts")
+  @@schema("hr")
+}
+
+model HrHoliday {
+  companyId String   @map("company_id") @db.Uuid
+  date      DateTime @db.Date
+  name      String   @db.VarChar(80)
+  kind      String   @db.VarChar(16) // NASIONAL | CUTI_BERSAMA | PERUSAHAAN
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([companyId, date])
+  @@map("holidays")
+  @@schema("hr")
+}
+
+/// One employee-day. shift_id = published (what the employee sees); draft = HR edited it since the
+/// last "Terbitkan", draft_shift_id is the new value (null = off).
+model HrScheduleEntry {
+  employeeId   String   @map("employee_id") @db.Uuid
+  date         DateTime @db.Date
+  companyId    String   @map("company_id") @db.Uuid
+  shiftId      String?  @map("shift_id") @db.Uuid
+  draft        Boolean  @default(false)
+  draftShiftId String?  @map("draft_shift_id") @db.Uuid
+  updatedBy    String?  @map("updated_by") @db.Uuid
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([employeeId, date])
+  @@index([companyId, date])
+  @@index([companyId, draft])
+  @@map("schedule_entries")
+  @@schema("hr")
+}
+
+model HrSchedulePublication {
+  id          String   @id @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  publishedBy String   @map("published_by") @db.Uuid
+  changes     Int
+  publishedAt DateTime @default(now()) @map("published_at") @db.Timestamptz(6)
+
+  @@index([companyId, publishedAt(sort: Desc)])
+  @@map("schedule_publications")
+  @@schema("hr")
+}
+
+/// Requests from Absensi (TUKAR in B4; CUTI/LEMBUR/KOREKSI/DATA follow in B5–B6). steps = the
+/// approval chain; waiting_* mirror the open step so "waiting for me" is an index lookup.
+model HrRequest {
+  id                String    @id @db.Uuid
+  companyId         String    @map("company_id") @db.Uuid
+  kind              String    @db.VarChar(10)
+  employeeId        String    @map("employee_id") @db.Uuid
+  status            String    @db.VarChar(12) // MENUNGGU | DISETUJUI | DITOLAK | DIBATALKAN
+  reason            String?   @db.VarChar(300)
+  payload           Json
+  steps             Json
+  waitingRole       String?   @map("waiting_role") @db.VarChar(8)
+  waitingApproverId String?   @map("waiting_approver_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(6)
+
+  @@index([companyId, status])
+  @@index([employeeId, createdAt(sort: Desc)])
+  @@index([waitingApproverId])
+  @@map("requests")
+  @@schema("hr")
+}

@@ -1,5 +1,5 @@
 import type { ApprovalRule } from '@vantor/contracts';
-import type { AccountCreatedDto, EmployeeCreateInput, HrEmployeeRowDto } from '@vantor/contracts';
+import type { AccountCreatedDto, EmployeeCreateInput, HrEmployeeRowDto, ScheduleDraftDto } from '@vantor/contracts';
 import type {
   AccessLogDto,
   AttendanceDayDto,
@@ -56,7 +56,7 @@ export type HrRequestFilter = { status?: HrRequestDto['status']; waitingRole?: '
 
 export type AttendancePoint = { date: string; scheduled: number; onTime: number; late: number; absent: number; leave: number };
 export type AgendaItem = { date: string; kind: 'ULTAH' | 'KONTRAK' | 'PERCOBAAN' | 'LIBUR' | 'PERIODE' | 'DOKUMEN'; title: string; detail: string; employeeId: string | null; urgent: boolean };
-export type ScheduleDraft = { changes: { employeeId: string; date: string; from: string | null; to: string | null }[]; publishedAt: string | null };
+export type ScheduleDraft = ScheduleDraftDto;
 
 export type MonthRow = {
   employeeId: string;

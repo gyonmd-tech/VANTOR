@@ -149,7 +149,7 @@ export type HrEmployeeRowDto = HrEmployeeDto & {
 };
 export type NikMatchDto = { id: string; name: string; positionName: string; branchCode: string; active: boolean; leftOn: string | null };
 /** Organisation lookups served by the API (shifts, leave types and holidays follow in B4/B6). */
-export type HrOrgLookupsDto = { today: string; branches: HrBranchDto[]; departments: DepartmentDto[]; positions: PositionDto[]; customFields: CustomFieldDto[] };
+export type HrOrgLookupsDto = { today: string; branches: HrBranchDto[]; departments: DepartmentDto[]; positions: PositionDto[]; customFields: CustomFieldDto[]; shifts: ShiftDto[]; holidays: HolidayDto[] };
 
 
 // ── Custom fields (H2) ───────────────────────────────────────────────────────────────────────
@@ -174,9 +174,36 @@ export type CustomFieldDto = {
 };
 
 // ── Shifts, schedules, holidays (H4) ─────────────────────────────────────────────────────────
-export type ShiftDto = { id: string; code: string; name: string; start: string; end: string; breakStart: string | null; breakMinutes: number; color: string; overtime?: boolean };
+export type ShiftDto = { id: string; code: string; name: string; start: string; end: string; breakStart: string | null; breakMinutes: number; color: string; overtime?: boolean; archived?: boolean };
 export type ScheduleEntryDto = { employeeId: string; date: string; shiftId: string | null };
 export type HolidayDto = { date: string; name: string; kind: 'NASIONAL' | 'CUTI_BERSAMA' | 'PERUSAHAAN' };
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Jamnya belum benar — tulis seperti 08.30.');
+export const shiftInputSchema = z.object({
+  code: z.string().trim().min(1).max(8).regex(/^[A-Za-z0-9]+$/, 'Kode: huruf/angka'),
+  name: z.string().trim().min(2, 'Isi nama shift').max(40),
+  start: hhmm,
+  end: hhmm,
+  breakStart: hhmm.nullable().default(null),
+  breakMinutes: z.number().int().min(0).max(240).default(60),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#5B6270'),
+  overtime: z.boolean().default(false),
+});
+export const shiftUpdateSchema = shiftInputSchema.partial().extend({ archived: z.boolean().optional() });
+export type ShiftInput = z.input<typeof shiftInputSchema>;
+export type ShiftUpdateInput = z.input<typeof shiftUpdateSchema>;
+export const holidayInputSchema = z.object({ date: z.iso.date(), name: z.string().trim().min(2, 'Isi nama libur').max(80), kind: z.enum(['NASIONAL', 'CUTI_BERSAMA', 'PERUSAHAAN']) });
+export type HolidayInput = z.input<typeof holidayInputSchema>;
+/** One cell of the schedule editor (HR draft; employees see it only after "Terbitkan"). */
+export const scheduleSetSchema = z.object({ employeeId: z.uuid(), date: z.iso.date(), shiftId: z.uuid().nullable() });
+export type ScheduleSetInput = z.input<typeof scheduleSetSchema>;
+const isMonday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay() === 1;
+export const copyWeekSchema = z
+  .object({ fromMonday: z.iso.date(), toMonday: z.iso.date(), employeeIds: z.array(z.uuid()).min(1).max(500) })
+  .refine((v) => isMonday(v.fromMonday) && isMonday(v.toMonday), { message: 'Minggu dimulai hari Senin', path: ['fromMonday'] })
+  .refine((v) => v.fromMonday !== v.toMonday, { message: 'Pilih minggu lain', path: ['toMonday'] });
+export type CopyWeekInput = z.input<typeof copyWeekSchema>;
+/** Unpublished edits (from = what employees see now, to = the draft) and the last publish time. */
+export type ScheduleDraftDto = { changes: { employeeId: string; date: string; from: string | null; to: string | null }[]; publishedAt: string | null };
 
 // ── Attendance (H5) ──────────────────────────────────────────────────────────────────────────
 export type AttendanceSource = 'HP' | 'MESIN' | 'KOREKSI';

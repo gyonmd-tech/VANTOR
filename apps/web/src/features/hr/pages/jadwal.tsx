@@ -6,10 +6,12 @@ import { addDays, shiftWindow, weekday, type ShiftDto } from '@vantor/contracts'
 import { Button } from '@/components/ui';
 import { Dropdown } from '@/components/dropdown';
 import { useCopyWeek, useEmployees, useHrLookups, useHrRequests, usePublishSchedule, useSchedule, useScheduleDraft, useSetShift, type EmployeeRow } from '../data';
+import { useHrDataSource } from '../preview';
 import { avatarColor, dayName, fmtDate, initialsOf } from '../format';
 import { KpiTile, PreviewBanner } from '../ui';
 
-const NEED: Record<string, { P: number; S: number }> = { 'br-bks': { P: 3, S: 2 }, 'br-cbt': { P: 5, S: 5 } };
+/** Staffing need per store (by branch code) for the morning (P) and afternoon (S) shifts. */
+const NEED: Record<string, { P: number; S: number }> = { 'TK-BKS': { P: 3, S: 2 }, 'TK-CBT': { P: 5, S: 5 } };
 const HOURS = Array.from({ length: 15 }, (_, i) => 7 + i);
 
 type Conflict = { employeeId: string; date: string | null; kind: 'ISTIRAHAT' | 'JAM' | 'CUTI'; text: string };
@@ -18,7 +20,8 @@ export function JadwalView() {
   const lookups = useHrLookups();
   const L = lookups.data;
   const today = L?.today ?? '';
-  const [branch, setBranch] = useState('br-bks');
+  const fromApi = useHrDataSource() === 'api';
+  const [picked, setBranch] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
   const [openCell, setOpenCell] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -32,6 +35,9 @@ export function JadwalView() {
   const copy = useCopyWeek();
   const publish = usePublishSchedule();
 
+  // Default team: the first store (Toko Bekasi in the demo data), else the first branch.
+  const branchRow = (L?.branches ?? []).find((b) => b.id === picked) ?? (L?.branches ?? []).find((b) => b.code === 'TK-BKS') ?? L?.branches[0];
+  const branch = branchRow?.id ?? '';
   const team = useMemo(() => (employees.data ?? []).filter((e) => e.branchId === branch && e.positionName !== 'Direktur').sort((a, b) => (a.positionName === b.positionName ? a.name.localeCompare(b.name) : /Kepala|Manajer/.test(a.positionName) ? -1 : a.positionName.localeCompare(b.positionName))), [employees.data, branch]);
   const shiftBy = useMemo(() => new Map((L?.shifts ?? []).map((s) => [s.id, s])), [L]);
   const cell = useMemo(() => {
@@ -71,7 +77,7 @@ export function JadwalView() {
     if (mins > 40 * 60) conflicts.push({ employeeId: e.id, date: null, kind: 'JAM', text: `${Math.round(mins / 60)} jam minggu ini — melebihi 40 jam` });
   }
   const conflictAt = (id: string, d: string) => conflicts.find((c) => c.employeeId === id && c.date === d);
-  const need = NEED[branch];
+  const need = branchRow ? NEED[branchRow.code] : undefined;
   const count = (d: string, code: string) => team.filter((e) => shiftAt(e.id, d)?.code === code && !leaveAt(e.id, d)).length;
   const gaps = need ? days.reduce((a, d) => a + Math.max(0, need.P - count(d, 'P')) + Math.max(0, need.S - count(d, 'S')), 0) : 0;
   const slots = need ? 7 * (need.P + need.S) : 0;
@@ -96,7 +102,7 @@ export function JadwalView() {
           <p className="text-xs text-muted">HRD › Jadwal</p>
           <h1 className="text-[22px] leading-[30px] font-semibold">Jadwal shift</h1>
         </div>
-        <PreviewBanner />
+        {fromApi ? null : <PreviewBanner />}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Dropdown variant="filter" prefix="Tim" label="Pilih tim" value={branch} onChange={(v) => setBranch(v)} options={(L?.branches ?? []).map((b) => ({ value: b.id, label: b.name }))} />

@@ -1,6 +1,7 @@
 /**
  * M10 B3: demo HRD data for the seeded company — departments, positions and ~60 employees with
- * sealed (fake) sensitive data. Idempotent: does nothing if the company already has HR departments.
+ * sealed (fake) sensitive data; B4 adds shifts, holidays and a published schedule. Each part is
+ * idempotent: skipped when that data already exists.
  * Run: pnpm --filter @vantor/api db:seed:hr
  */
 import path from 'node:path';
@@ -65,7 +66,8 @@ async function main() {
   const company = await prisma.company.findFirst({ orderBy: { createdAt: 'asc' } });
   if (!company) throw new Error('Run the main seed first (pnpm db:seed)');
   if (await prisma.hrDepartment.count({ where: { companyId: company.id } })) {
-    console.log('HR demo data already present — nothing to do.');
+    console.log('HR demo employees already present.');
+    await seedSchedule(company.id);
     return;
   }
   const crypto = new HrCrypto(new AppConfig());
@@ -153,6 +155,71 @@ async function main() {
   await prisma.hrDepartment.update({ where: { id: deps.get('DIREKSI')! }, data: { headEmployeeId: ids.get('Hartono Wijaya')! } });
   await prisma.hrDepartment.update({ where: { id: deps.get('GUDANG')! }, data: { headEmployeeId: ids.get('Agus Salim')! } });
   console.log(`HR demo data: ${DEPS.length} departments, ${poss.size} positions, ${people.length} employees.`);
+  await seedSchedule(company.id);
+}
+
+// ── B4: shifts, holiday calendar, published schedule (60 days back, 45 ahead) ───────────────
+const SHIFTS = [
+  ['P', 'Pagi', '07:00', '15:00', '11:30', 60, '#7DB213', false],
+  ['S', 'Siang', '14:00', '22:00', '18:00', 60, '#2F6FE4', false],
+  ['M', 'Middle', '10:00', '18:00', '13:00', 60, '#A16207', false],
+  ['K', 'Kantor', '08:00', '17:00', '12:00', 60, '#6447B5', false],
+  ['G', 'Gudang', '08:00', '17:00', '12:00', 60, '#1F7A4D', false],
+  ['N', 'Malam', '22:00', '06:00', '02:00', 60, '#0F141B', false],
+  ['O', 'Opname', '17:00', '21:00', null, 0, '#4338CA', true],
+] as const;
+const HOLIDAYS: [string, string, string?][] = [
+  ['01-01', 'Tahun Baru'],
+  ['05-01', 'Hari Buruh'],
+  ['06-01', 'Hari Lahir Pancasila'],
+  ['08-17', 'Hari Kemerdekaan'],
+  ['12-24', 'Cuti bersama Natal', 'CUTI_BERSAMA'],
+  ['12-25', 'Natal'],
+];
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const plus = (s: string, n: number) => ymd(new Date(Date.parse(`${s}T00:00:00Z`) + n * 86_400_000));
+
+async function seedSchedule(companyId: string) {
+  if (await prisma.hrShift.count({ where: { companyId } })) {
+    console.log('HR schedule already present — nothing to do.');
+    return;
+  }
+  const code = new Map<string, string>();
+  for (const [c, name, start, end, breakStart, breakMinutes, color, overtime] of SHIFTS) {
+    const id = uuidv7();
+    code.set(c, id);
+    await prisma.hrShift.create({ data: { id, companyId, code: c, name, start, end, breakStart, breakMinutes, color, overtime } });
+  }
+  const today = ymd(new Date(Date.now() + 7 * 3_600_000));
+  const year = Number(today.slice(0, 4));
+  const holidays = new Set<string>();
+  for (const y of [year - 1, year, year + 1])
+    for (const [md, name, kind] of HOLIDAYS) {
+      holidays.add(`${y}-${md}`);
+      await prisma.hrHoliday.create({ data: { companyId, date: new Date(`${y}-${md}`), name, kind: kind ?? 'NASIONAL' } });
+    }
+  const people = await prisma.hrEmployee.findMany({ where: { companyId, active: true }, orderBy: { code: 'asc' }, });
+  const positions = new Map((await prisma.hrPosition.findMany({ where: { companyId } })).map((p) => [p.id, p.name]));
+  const rows: { employeeId: string; date: Date; companyId: string; shiftId: string | null }[] = [];
+  people.forEach((e, idx) => {
+    const pos = positions.get(e.positionId) ?? '';
+    for (let d = plus(today, -60); d <= plus(today, 45); d = plus(d, 1)) {
+      const w = (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 = Monday
+      const n = Math.round((Date.parse(d) - Date.parse('2026-01-05')) / 86_400_000);
+      let c: string | null;
+      if (holidays.has(d)) c = null;
+      else if (pos === 'Satpam') c = (n + idx) % 7 === 3 ? null : Math.floor((n + idx) / 7) % 2 === 0 ? 'P' : 'N';
+      else if (e.workPatternId === 'toko' && pos !== 'Kepala Toko') {
+        const off = (n + idx * 3) % 7;
+        c = off >= 5 ? null : Math.floor((n + idx) / 7) % 2 === 0 ? (idx % 2 ? 'S' : 'P') : idx % 2 ? 'P' : 'S';
+      } else if (pos.includes('Gudang') || pos === 'Sopir' || pos === 'Kenek') c = w <= 5 ? 'G' : null;
+      else c = w <= 4 ? 'K' : null;
+      rows.push({ employeeId: e.id, date: new Date(d), companyId, shiftId: c ? code.get(c)! : null });
+    }
+  });
+  for (let i = 0; i < rows.length; i += 1000) await prisma.hrScheduleEntry.createMany({ data: rows.slice(i, i + 1000) });
+  await prisma.hrSchedulePublication.create({ data: { id: uuidv7(), companyId, publishedBy: (await prisma.user.findFirstOrThrow({ where: { username: 'admin' } })).id, changes: rows.length } });
+  console.log(`HR schedule: ${SHIFTS.length} shifts, ${holidays.size} holidays, ${rows.length} schedule days.`);
 }
 
 main()
