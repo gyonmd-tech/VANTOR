@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { NarratorQueue, OFFICE_ROLES, OFFICE_ROOMS, OFFICE_SIZE, narrate, officeDayTag, officeEventSchema, roomAt, shortRupiah, type OfficeEvent } from './office';
+import { NarratorQueue, OFFICE_ANCHORS, OFFICE_ROLES, OFFICE_ROOMS, OFFICE_SIZE, OFFICE_WALLS, narrate, officeDayTag, officeEventSchema, roomAt, shortRupiah, type OfficeEvent } from './office';
 import { P } from './permissions';
+import { OFFICE_ACCESSORIES, OFFICE_BOTTOMS, OFFICE_HAIR_COLORS, OFFICE_HAIR_STYLES, OFFICE_LOOK_PRESETS, OFFICE_OUTFITS, OFFICE_SHOES, OFFICE_SKIN_TONES, OFFICE_THEMES, officeCrowdLook, officeLookColors, officeLookCombinations, type OfficeLook } from './office-look';
 import { workspacesFor } from './workspaces';
 
 const ev = (kind: OfficeEvent['kind'], over: Partial<OfficeEvent> = {}): OfficeEvent => ({
@@ -29,13 +30,21 @@ describe('Kantor 3D — tata letak & peran (ADR-033)', () => {
   });
 
   it('setiap peran berdiri di ruangannya sendiri dan menautkan modul berizin', () => {
-    expect(OFFICE_ROLES).toHaveLength(10);
+    expect(OFFICE_ROLES).toHaveLength(11);
     const perms = new Set<string>(Object.values(P).flatMap((g) => Object.values(g) as string[]));
     for (const r of OFFICE_ROLES) {
       expect(roomAt(r.home.x, r.home.z)?.id, r.id).toBe(r.home.room);
       expect(perms.has(r.link.permission), r.id).toBe(true);
       expect(r.link.path.startsWith('/')).toBe(true);
     }
+  });
+
+  it('denah 64×32 tertutup penuh oleh ruangan; dinding & titik penting di dalam denah', () => {
+    expect(OFFICE_ROOMS.reduce((a, r) => a + r.w * r.d, 0)).toBe(OFFICE_SIZE.w * OFFICE_SIZE.d);
+    for (const w of OFFICE_WALLS) expect(w.x >= -0.5 && w.z >= -0.5 && w.x + w.w <= OFFICE_SIZE.w + 0.01 && w.z + w.d <= OFFICE_SIZE.d + 0.01, JSON.stringify(w)).toBe(true);
+    for (const [k, a] of Object.entries(OFFICE_ANCHORS)) if (k !== 'gate') expect(roomAt(a.x, a.z), k).not.toBeNull();
+    expect(roomAt(OFFICE_ANCHORS['attendance-1'].x, OFFICE_ANCHORS['attendance-1'].z)?.id).toBe('lobi');
+    expect(OFFICE_ROOMS.filter((r) => r.isNew).map((r) => r.id).sort()).toEqual(['gym', 'hrd', 'kantin', 'kerja', 'lobi', 'toilet', 'wawancara']);
   });
 
   it('ruang kerja Kantor 3D dibuka oleh office.view saja', () => {
@@ -94,5 +103,28 @@ describe('Kantor 3D — hari penting & faktur', () => {
 
   it('faktur diceritakan Admin Penjualan', () => {
     expect(narrate(ev('INVOICE_POSTED', { docNo: 'INV/2026/03/0101', amount: '4400000.00' }))).toMatchObject({ text: '10:20 Faktur INV/2026/03/0101 terbit (Rp 4,4 jt).', role: 'adp', priority: 1 });
+  });
+});
+
+describe('Kantor 3D — skin & tema', () => {
+  const valid = (l: OfficeLook) =>
+    l.skin >= 0 && l.skin < OFFICE_SKIN_TONES.length && l.hairColor >= 0 && l.hairColor < OFFICE_HAIR_COLORS.length && l.hair in OFFICE_HAIR_STYLES && l.outfit in OFFICE_OUTFITS && l.bottom in OFFICE_BOTTOMS && l.shoes in OFFICE_SHOES && l.acc.every((a) => a in OFFICE_ACCESSORIES);
+
+  it('setiap preset, peran, dan kerumunan memakai pilihan yang ada', () => {
+    for (const [k, l] of Object.entries(OFFICE_LOOK_PRESETS)) expect(valid(l), k).toBe(true);
+    for (const r of OFFICE_ROLES) expect(valid(r.look), r.id).toBe(true);
+    for (let n = 0; n < 40; n++) for (const kind of ['office', 'sport', 'guest'] as const) expect(valid(officeCrowdLook(n, kind)), `${kind} ${n}`).toBe(true);
+  });
+
+  it('kerumunan beragam dan tetap sama untuk nomor yang sama', () => {
+    expect(officeCrowdLook(3)).toEqual(officeCrowdLook(3));
+    expect(new Set(Array.from({ length: 12 }, (_, n) => JSON.stringify(officeCrowdLook(n)))).size).toBeGreaterThan(8);
+  });
+
+  it('warna potret, jumlah kombinasi, dan lima tema', () => {
+    expect(officeLookColors(OFFICE_LOOK_PRESETS.sop).hair).toBe('#2E3A5C');
+    expect(officeLookColors(OFFICE_LOOK_PRESETS.kas).shirt).toBe('#1F7A4D');
+    expect(officeLookCombinations()).toBeGreaterThan(1e9);
+    expect(Object.keys(OFFICE_THEMES)).toEqual(['modern', 'kayu', 'industrial', 'tropis', 'malam']);
   });
 });

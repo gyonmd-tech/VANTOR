@@ -20,7 +20,8 @@ function draw(kind: Kind, x: CanvasRenderingContext2D) {
   };
   const speck = (base: string, cols: string[], n: number) => {
     px(0, 0, 16, 16, base);
-    for (let i = 0; i < n; i++) px(Math.floor(rn() * 16), Math.floor(rn() * 16), 1, 1, cols[i % cols.length]!);
+    for (let i = 0; i < n; i++)
+      px(Math.floor(rn() * 16), Math.floor(rn() * 16), 1, 1, cols[i % cols.length]!);
   };
   switch (kind) {
     case 'concrete':
@@ -66,9 +67,31 @@ function draw(kind: Kind, x: CanvasRenderingContext2D) {
       px(0, 15, 16, 1, '#e9d38a');
       px(7, 2, 2, 3, '#2a8a73');
       break;
+    case 'rubber':
+      for (let a = 0; a < 2; a++)
+        for (let b = 0; b < 2; b++) px(a * 8, b * 8, 8, 8, (a + b) % 2 ? '#3a4a44' : '#33423c');
+      for (let i = 0; i < 18; i++)
+        px(Math.floor(rn() * 16), Math.floor(rn() * 16), 1, 1, i % 2 ? '#2b3833' : '#46574f');
+      break;
+    case 'cream':
+      px(0, 0, 16, 16, '#efe7d6');
+      px(0, 0, 8, 8, '#e6dcc7');
+      px(8, 8, 8, 8, '#e6dcc7');
+      px(0, 0, 16, 1, '#d6cab2');
+      px(0, 0, 1, 16, '#d6cab2');
+      break;
+    case 'smalltiles':
+      for (let a = 0; a < 4; a++)
+        for (let b = 0; b < 4; b++) px(a * 4, b * 4, 4, 4, (a + b) % 2 ? '#dfe8f0' : '#eef3f8');
+      for (let a = 0; a < 16; a += 4) {
+        px(a, 0, 1, 16, '#c3d0dc');
+        px(0, a, 16, 1, '#c3d0dc');
+      }
+      break;
     case 'hazard':
       px(0, 0, 16, 16, '#f2c230');
-      for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) if ((a + b) % 8 < 4) px(a, b, 1, 1, '#22252a');
+      for (let a = 0; a < 16; a++)
+        for (let b = 0; b < 16; b++) if ((a + b) % 8 < 4) px(a, b, 1, 1, '#22252a');
       break;
     case 'goods': {
       px(0, 0, 16, 16, '#b9c1ca');

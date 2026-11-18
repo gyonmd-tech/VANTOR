@@ -5,18 +5,39 @@ import { useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { OFFICE_ROLES, OFFICE_SIZE, type OfficeRoleId, type OfficeRoom, type OfficeSceneState } from '@vantor/contracts';
+import {
+  OFFICE_ROLES,
+  OFFICE_SIZE,
+  OFFICE_THEMES,
+  wibHour,
+  type OfficeRoleId,
+  type OfficeRoom,
+  type OfficeSceneState,
+  type OfficeThemeId,
+} from '@vantor/contracts';
 import type { Positions } from './positions';
 import { World } from './world';
 
 export type OfficeQuality = 'hd' | 'halus' | 'retro';
-const DPR: Record<OfficeQuality, number | [number, number]> = { hd: [1, 2], halus: 1 / 1.6, retro: 1 / 3 };
+const DPR: Record<OfficeQuality, number | [number, number]> = {
+  hd: [1, 2],
+  halus: 1 / 1.6,
+  retro: 1 / 3,
+};
 const HOME = new THREE.Vector3(OFFICE_SIZE.w / 2, 0, OFFICE_SIZE.d / 2);
 const FOCUS_ZOOM = 2.2;
 const SETTLE_MS = 1400;
 
 /** Isometric orthographic camera that fits the office, with rotate + zoom (no pan); follows a role. */
-function Rig({ reduced, focusRef, positionsRef }: { reduced: boolean; focusRef: RefObject<OfficeRoleId | null>; positionsRef: RefObject<Positions> }) {
+function Rig({
+  reduced,
+  focusRef,
+  positionsRef,
+}: {
+  reduced: boolean;
+  focusRef: RefObject<OfficeRoleId | null>;
+  positionsRef: RefObject<Positions>;
+}) {
   const { camera, gl, size } = useThree();
   const get = useThree((s) => s.get);
   const dpr = useThree((s) => s.viewport.dpr);
@@ -62,7 +83,11 @@ function Rig({ reduced, focusRef, positionsRef }: { reduced: boolean; focusRef: 
     if (id) {
       // Follow the role (or the truck it drives).
       const s = positionsRef.current[id];
-      const t = s?.on ? s.p : id === 'sop' && positionsRef.current.truck?.on ? positionsRef.current.truck.p : null;
+      const t = s?.on
+        ? s.p
+        : id === 'sop' && positionsRef.current.truck?.on
+          ? positionsRef.current.truck.p
+          : null;
       if (t) c.target.lerp(new THREE.Vector3(t.x, 1, t.z), k);
       if (settling) {
         cam.zoom += (FOCUS_ZOOM - cam.zoom) * k;
@@ -79,7 +104,13 @@ function Rig({ reduced, focusRef, positionsRef }: { reduced: boolean; focusRef: 
 }
 
 /** Name tags: each frame, project every role's head to screen pixels and move its DOM tag there. */
-function TagProjector({ tagEls, positionsRef }: { tagEls: RefObject<Record<string, HTMLElement | null>>; positionsRef: RefObject<Positions> }) {
+function TagProjector({
+  tagEls,
+  positionsRef,
+}: {
+  tagEls: RefObject<Record<string, HTMLElement | null>>;
+  positionsRef: RefObject<Positions>;
+}) {
   const { camera, size } = useThree();
   const v = useRef(new THREE.Vector3());
   useFrame(() => {
@@ -128,9 +159,54 @@ function ShadowPacer() {
 }
 
 /** Late-afternoon sun from the front right; its target sits in the scene so the direction holds. */
-function Sun() {
+/**
+ * Daylight follows the replay clock: warm morning, white noon, orange late afternoon, blue night
+ * (desk screens and lamps glow on their own). The hemisphere light dims with it.
+ */
+const DAY: [number, string, number, string, number][] = [
+  // hour, sun colour, sun intensity, sky colour, sky intensity
+  [0, '#5a6fa8', 0.35, '#2a3a66', 0.9],
+  [5.5, '#ffb070', 1.2, '#7a88b0', 1.5],
+  [8, '#fff1dc', 2.4, '#ffffff', 2.1],
+  [12, '#ffffff', 2.8, '#ffffff', 2.3],
+  [15.5, '#fff1dc', 2.6, '#ffffff', 2.2],
+  [17.5, '#ff9a55', 1.8, '#c9a58a', 1.7],
+  [19, '#4a5a90', 0.5, '#33416e', 1.0],
+  [24, '#5a6fa8', 0.35, '#2a3a66', 0.9],
+];
+const ca = new THREE.Color();
+const cb = new THREE.Color();
+function daylight(h: number) {
+  let i = 0;
+  while (i < DAY.length - 2 && h >= DAY[i + 1]![0]) i += 1;
+  const [h0, s0, i0, k0, j0] = DAY[i]!;
+  const [h1, s1, i1, k1, j1] = DAY[i + 1]!;
+  const u = Math.min(1, Math.max(0, (h - h0) / (h1 - h0)));
+  return {
+    sun: ca.set(s0).lerp(cb.set(s1), u).getHex(),
+    sunI: i0 + (i1 - i0) * u,
+    sky: ca.set(k0).lerp(cb.set(k1), u).getHex(),
+    skyI: j0 + (j1 - j0) * u,
+  };
+}
+
+function Sun({ stateRef, night }: { stateRef: RefObject<OfficeSceneState>; night: boolean }) {
   const scene = useThree((s) => s.scene);
   const ref = useRef<THREE.DirectionalLight>(null);
+  const hemi = useRef<THREE.HemisphereLight>(null);
+  useFrame(() => {
+    const at = stateRef.current?.at;
+    const d = daylight(at ? wibHour(at) : 15);
+    const k = night ? 0.6 : 1;
+    if (ref.current) {
+      ref.current.color.setHex(d.sun);
+      ref.current.intensity = d.sunI * k;
+    }
+    if (hemi.current) {
+      hemi.current.color.setHex(d.sky);
+      hemi.current.intensity = d.skyI * k;
+    }
+  });
   useEffect(() => {
     const l = ref.current;
     if (!l) return;
@@ -139,20 +215,23 @@ function Sun() {
     return () => void scene.remove(l.target);
   }, [scene]);
   return (
-    <directionalLight
-      ref={ref}
-      position={[HOME.x + 26, 56, HOME.z + 20]}
-      intensity={2.6}
-      color="#fff1dc"
-      castShadow
-      shadow-mapSize={[2048, 2048]}
-      shadow-camera-left={-42}
-      shadow-camera-right={42}
-      shadow-camera-top={42}
-      shadow-camera-bottom={-42}
-      shadow-camera-near={1}
-      shadow-camera-far={180}
-    />
+    <>
+      <hemisphereLight ref={hemi} args={['#ffffff', '#4a5570', 2.2]} />
+      <directionalLight
+        ref={ref}
+        position={[HOME.x + 26, 56, HOME.z + 20]}
+        intensity={2.6}
+        color="#fff1dc"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-48}
+        shadow-camera-right={48}
+        shadow-camera-top={48}
+        shadow-camera-bottom={-48}
+        shadow-camera-near={1}
+        shadow-camera-far={180}
+      />
+    </>
   );
 }
 
@@ -166,7 +245,9 @@ export function OfficeCanvas({
   positionsRef,
   focusRef,
   tagEls,
+  theme,
 }: {
+  theme: OfficeThemeId;
   quality: OfficeQuality;
   levels: Record<'A' | 'B' | 'C', number>;
   hover: string | null;
@@ -184,15 +265,25 @@ export function OfficeCanvas({
       dpr={DPR[quality]}
       camera={{ near: 0.1, far: 500, zoom: 1 }}
       gl={{ antialias: true }}
-      style={{ imageRendering: quality === 'hd' ? 'auto' : 'pixelated', cursor: hover ? 'pointer' : 'grab' }}
+      style={{
+        imageRendering: quality === 'hd' ? 'auto' : 'pixelated',
+        cursor: hover ? 'pointer' : 'grab',
+      }}
       onPointerMissed={() => onRoom(null, false)}
     >
-      <color attach="background" args={['#1a2030']} />
-      <hemisphereLight args={['#ffffff', '#4a5570', 2.2]} />
-      <Sun />
+      <color attach="background" args={[OFFICE_THEMES[theme].sky]} />
+      <Sun stateRef={stateRef} night={theme === 'malam'} />
       <ShadowPacer />
       <Rig reduced={reduced} focusRef={focusRef} positionsRef={positionsRef} />
-      <World levels={levels} hover={hover} onRoom={onRoom} reduced={reduced} stateRef={stateRef} positionsRef={positionsRef} />
+      <World
+        theme={theme}
+        levels={levels}
+        hover={hover}
+        onRoom={onRoom}
+        reduced={reduced}
+        stateRef={stateRef}
+        positionsRef={positionsRef}
+      />
       <TagProjector tagEls={tagEls} positionsRef={positionsRef} />
     </Canvas>
   );
