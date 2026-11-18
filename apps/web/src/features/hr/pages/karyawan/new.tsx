@@ -9,6 +9,7 @@ import { Button, Input } from '@/components/ui';
 import { Dropdown } from '@/components/dropdown';
 import { DateInput } from '@/components/date-picker';
 import { useHydrated } from '@/features/auth/use-me';
+import type { EmployeeCreateInput } from '@vantor/contracts';
 import { useCreateEmployee, useEmployees, useFindByNik, useHrLookups } from '../../data';
 import { avatarColor, fmtDate, initialsOf } from '../../format';
 import { PreviewBanner, Ring, Stepper, Switch, type Step } from '../../ui';
@@ -177,7 +178,7 @@ function Wizard() {
     const parsed = employeeDraftSchema.safeParse(draft);
     if (!parsed.success) return;
     create.mutate(
-      { ...draft, custom: d.custom },
+      { ...draft, custom: d.custom, address: d.address, npwp: d.npwp, ptkp: d.ptkp as EmployeeCreateInput['ptkp'], bankName: d.bank, bankAccount: d.account.replace(/\D/g, '') },
       {
         onSuccess: (row) => {
           try {

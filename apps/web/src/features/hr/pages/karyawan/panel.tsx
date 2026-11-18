@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { useMemo, useState } from 'react';
 import { ATTENDANCE_METHODS, EMPLOYMENT_TYPES, LEDGER_KINDS, REQUEST_KINDS, sensitiveAccess, type HrDayStatus } from '@vantor/contracts';
 import { Badge } from '@/components/ui';
-import { useAttendanceRange, useEmployee, useHrLookups, useHrRequests, useLeaveLedger, useReveal, useViewerRole } from '../../data';
+import { useAttendanceRange, useCreateAccount, useEmployee, useHrLookups, useHrRequests, useLeaveLedger, useReveal, useViewerRole } from '../../data';
 import { avatarColor, dayName, daysBetween, fmtDate, initialsOf, monthName, tenureLabel } from '../../format';
 import { DayStatusPill, RequestStatusPill, SidePanel } from '../../ui';
 
@@ -33,6 +33,7 @@ const HEAT: Partial<Record<HrDayStatus, string>> = {
 
 export function EmployeePanel({ id, position, onPrev, onNext, onClose, onAction }: { id: string; position: string; onPrev?: () => void; onNext?: () => void; onClose: () => void; onAction: (m: string) => void }) {
   const [tab, setTab] = useState<Tab>('ringkasan');
+  const account = useCreateAccount();
   const lookups = useHrLookups();
   const today = lookups.data?.today ?? '';
   const emp = useEmployee(id);
@@ -98,11 +99,27 @@ export function EmployeePanel({ id, position, onPrev, onNext, onClose, onAction 
               Mutasi
             </button>
             {!e.hasAccount ? (
-              <button type="button" onClick={() => onAction(`Undangan akun untuk ${e.name} dikirim lewat WhatsApp saat backend siap.`)} className="h-[34px] rounded-full bg-surface px-3 text-[13px]">
+              <button type="button" disabled={account.isPending} onClick={() => account.mutate({ employeeId: e.id, username: usernameFor(e.name) })} className="h-[34px] rounded-full bg-surface px-3 text-[13px] disabled:opacity-50">
                 Buatkan akun
               </button>
             ) : null}
           </div>
+          {account.data ? (
+            <p role="status" className="mt-2 rounded-xl bg-success-soft px-3 py-2 text-[12.5px] leading-[18px] text-success" data-testid="account-created">
+              Akun dibuat: <b className="font-mono">{account.data.username}</b>
+              {account.data.temporaryPassword ? (
+                <>
+                  {' '}
+                  · kata sandi sementara <b className="font-mono">{account.data.temporaryPassword}</b>. Berikan ke {e.name.split(' ')[0]}; kata sandi ini hanya tampil sekali.
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          {account.error ? (
+            <p role="alert" className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
+              {(account.error as Error).message}
+            </p>
+          ) : null}
         </>
       ) : (
         <p className="py-6 text-sm text-muted">Memuat…</p>
@@ -431,4 +448,10 @@ function endOfMonth(iso: string): string {
   const m = Number(iso.slice(5, 7));
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${iso.slice(0, 7)}-${String(last).padStart(2, '0')}`;
+}
+
+/** A username suggestion from a name: "Dewi Santika" → "dewi.santika". */
+function usernameFor(name: string): string {
+  const parts = name.toLowerCase().normalize('NFKD').replace(/[^a-z\s]/g, '').trim().split(/\s+/);
+  return (parts.length > 1 ? `${parts[0]}.${parts[parts.length - 1]}` : (parts[0] ?? 'karyawan')).slice(0, 60);
 }

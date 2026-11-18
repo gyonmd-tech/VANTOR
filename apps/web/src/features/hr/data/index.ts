@@ -1,17 +1,20 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CorrectionRequestInput, CustomFieldDto, EmployeeDraftInput, HolidayDto, HrBranchDto, HrRole, LeaveTypeDto, ShiftDto, DecisionInput, LeaveRequestInput, OvertimeRequestInput, SwapRequestInput } from '@vantor/contracts';
+import type { CorrectionRequestInput, CustomFieldDto, EmployeeCreateInput, HolidayDto, HrBranchDto, HrRole, LeaveTypeDto, ShiftDto, DecisionInput, LeaveRequestInput, OvertimeRequestInput, SwapRequestInput } from '@vantor/contracts';
 import { mockAbsensi, mockHrd } from './mock';
+import { apiHrd } from './api';
+import { HR_DATA_SOURCE } from '../preview';
 import type { AbsensiData, AccessResolution, HrdData, HrRequestFilter, HrSettingsPatch, TapContext } from './types';
 
 export * from './types';
 
 /**
- * The data source behind HRD & Absensi pages (ADR-039). Only the sample source exists in the
- * frontend phase; the API source plugs in here later without touching any page.
+ * The data source behind HRD & Absensi pages (ADR-039). `NEXT_PUBLIC_HR_DATA=api` switches the
+ * parts the API already serves (B3: organisation, employees, sensitive data, access log); the rest
+ * stays on the sample source until its backend task lands.
  */
-export const hrd: HrdData = mockHrd;
+export const hrd: HrdData = HR_DATA_SOURCE === 'api' ? { ...mockHrd, ...apiHrd } : mockHrd;
 export const absensi: AbsensiData = mockAbsensi;
 
 const K = {
@@ -81,7 +84,8 @@ function useHrMutation<A, R>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: K.all, predicate: (q) => q.queryKey[1] !== 'lookups' }) });
 }
-export const useCreateEmployee = () => useHrMutation((d: EmployeeDraftInput & { custom?: Record<string, string | number | boolean | null> }) => hrd.createEmployee(d));
+export const useCreateEmployee = () => useHrMutation((d: EmployeeCreateInput) => hrd.createEmployee(d));
+export const useCreateAccount = () => useHrMutation(({ employeeId, username }: { employeeId: string; username: string }) => hrd.createAccount(employeeId, username));
 export const useReveal = () => useHrMutation(({ employeeId, kind, reason }: { employeeId: string; kind: 'NIK' | 'REKENING' | 'ALAMAT'; reason: string }) => hrd.reveal(employeeId, kind, reason));
 export const useSetShift = () => useHrMutation(({ employeeId, date, shiftId }: { employeeId: string; date: string; shiftId: string | null }) => hrd.setShift(employeeId, date, shiftId));
 export const useCopyWeek = () => useHrMutation(({ from, to, ids }: { from: string; to: string; ids: string[] }) => hrd.copyWeek(from, to, ids));

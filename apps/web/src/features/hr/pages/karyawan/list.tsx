@@ -12,6 +12,7 @@ import { useEmployees, useHrLookups, useHrRequests, useSetViewerRole, useViewerR
 import { avatarColor, daysBetween, fmtDate, initialsOf, tenureLabel } from '../../format';
 import { KpiTile, MiniBars, PreviewBanner, Ring, Segmented, Sparkline, StackBar } from '../../ui';
 import { EmployeePanel } from './panel';
+import { useHrDataSource } from '../../preview';
 
 type View = 'semua' | 'pkwt' | 'percobaan' | 'tanpa-akun' | 'kontrak-habis';
 type SortKey = 'name' | 'contract' | 'attendance';
@@ -32,6 +33,7 @@ export function KaryawanView() {
   const dataReq = useHrRequests({ status: 'MENUNGGU' });
   const role = useViewerRole();
   const setRole = useSetViewerRole();
+  const fromApi = useHrDataSource() === 'api';
 
   const [view, setView] = useState<View>('semua');
   const [q, setQ] = useState('');
@@ -105,16 +107,29 @@ export function KaryawanView() {
             <p className="text-xs text-muted">HRD › Karyawan</p>
             <h1 className="text-[22px] leading-[30px] font-semibold">Karyawan</h1>
           </div>
-          <PreviewBanner />
-          <Segmented<HrRole>
-            label="Lihat sebagai"
-            value={role.data ?? 'MANAJER_HRD'}
-            onChange={(r) => setRole.mutate(r)}
-            options={(['MANAJER_HRD', 'STAF_HRD'] as const).map((k) => ({ key: k, label: HR_ROLES[k] }))}
-          />
-          <Button variant="secondary" size="sm" onClick={() => flash('Impor & ekspor tersambung ke Data Hub saat backend siap.')}>
-            Impor / Ekspor
-          </Button>
+          {fromApi ? (
+            <>
+              <span data-testid="hr-viewer-role">
+                <Badge tone="neutral">Dilihat sebagai {HR_ROLES[role.data ?? 'KARYAWAN']}</Badge>
+              </span>
+              <Link href="/admin/data-hub" className="inline-flex h-8 items-center rounded-full border border-surface-2 px-3 text-xs font-semibold">
+                Impor / Ekspor
+              </Link>
+            </>
+          ) : (
+            <>
+              <PreviewBanner />
+              <Segmented<HrRole>
+                label="Lihat sebagai"
+                value={role.data ?? 'MANAJER_HRD'}
+                onChange={(r) => setRole.mutate(r)}
+                options={(['MANAJER_HRD', 'STAF_HRD'] as const).map((k) => ({ key: k, label: HR_ROLES[k] }))}
+              />
+              <Button variant="secondary" size="sm" onClick={() => flash('Impor & ekspor tersambung ke Data Hub saat backend siap.')}>
+                Impor / Ekspor
+              </Button>
+            </>
+          )}
           <Link href="/hrd/karyawan/baru" className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground">
             + Karyawan
           </Link>

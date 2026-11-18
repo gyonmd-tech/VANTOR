@@ -1,15 +1,14 @@
 import type { ApprovalRule } from '@vantor/contracts';
+import type { AccountCreatedDto, EmployeeCreateInput, HrEmployeeRowDto } from '@vantor/contracts';
 import type {
   AccessLogDto,
   AttendanceDayDto,
   AttendanceEventDto,
   CorrectionRequestInput,
-  EmployeeDraftInput,
   CustomFieldDto,
   DecisionInput,
   DepartmentDto,
   DeviceDto,
-  HrEmployeeDto,
   HolidayDto,
   HrBranchDto,
   HrRole,
@@ -42,18 +41,7 @@ export type HrLookups = {
 };
 
 /** A list row: the employee (sensitive fields already masked for the viewer) plus derived facts. */
-export type EmployeeRow = HrEmployeeDto & {
-  positionName: string;
-  level: string;
-  departmentName: string;
-  branchCode: string;
-  supervisorName: string | null;
-  tenureMonths: number;
-  /** Share of scheduled days attended this month (0–100), null when nothing was scheduled yet. */
-  attendancePct: number | null;
-  annualLeft: number | null;
-  hasAccount: boolean;
-};
+export type EmployeeRow = HrEmployeeRowDto;
 
 export type LeaveBalanceView = { entries: LeaveLedgerEntryDto[]; balance: number; pending: number; afterPending: number };
 
@@ -102,7 +90,9 @@ export interface HrdData {
   employees(): Promise<EmployeeRow[]>;
   employee(id: string): Promise<EmployeeRow>;
   /** Saves a new employee (HR-only). Returns the row; NIK duplicates are refused. */
-  createEmployee(draft: EmployeeDraftInput & { custom?: Record<string, string | number | boolean | null> }): Promise<EmployeeRow>;
+  createEmployee(draft: EmployeeCreateInput): Promise<EmployeeRow>;
+  /** "Buatkan akun": a login for the employee; the temporary password is shown once. */
+  createAccount(employeeId: string, username: string): Promise<AccountCreatedDto>;
   /** Former employees with this KTP number (re-hire detection on the new-employee form). */
   findByNik(nik: string): Promise<{ id: string; name: string; positionName: string; branchCode: string; active: boolean; leftOn: string | null } | null>;
   /** Preview only: whose eyes the HR pages use (masking differs per role, HR-R01). */

@@ -7,7 +7,9 @@ import { useHrLookups, useMyDays, useMyEmployee, useMyRequests, useSubmitCorrect
 import { dayName, fmtDate, monthName } from '../../format';
 import { BackHeader, PhoneScreen } from './shell';
 
-const COLOR: Partial<Record<AttendanceDayDto['status'], string>> = { HADIR: '#7DB213', BERLANGSUNG: '#7DB213', TERLAMBAT: '#F2B93B', PULANG_CEPAT: '#F2B93B', CUTI: '#2F6FE4', SAKIT: '#2F6FE4', IZIN: '#2F6FE4', ALPA: '#D93A3A', LIBUR: 'var(--color-surface-2)' };
+const COLOR: Partial<Record<AttendanceDayDto['status'], string>> = { HADIR: '#7DB213', BERLANGSUNG: '#7DB213', TERLAMBAT: '#F2B93B', PULANG_CEPAT: '#F2B93B', CUTI: '#2F6FE4', SAKIT: '#2F6FE4', IZIN: '#2F6FE4', ALPA: '#C0392B', LIBUR: 'var(--color-surface-2)' };
+/** Day numbers on the blue and red cells need light text to stay readable (WCAG AA). */
+const LIGHT_TEXT = new Set<AttendanceDayDto['status']>(['CUTI', 'SAKIT', 'IZIN', 'ALPA']);
 const REASONS = ['Lupa', 'HP mati', 'Sinyal hilang', 'Mesin rusak'];
 
 export function RiwayatView() {
@@ -80,7 +82,7 @@ export function RiwayatView() {
             const fix = d.status === 'LUPA_PULANG' && !pendingFix(d.date);
             const waiting = !!pendingFix(d.date);
             return (
-              <span key={d.date} title={`${Number(d.date.slice(8))} · ${d.status.toLowerCase().replace('_', ' ')}`} className={clsx('flex h-[26px] items-center justify-center rounded-md text-[10px] font-bold', d.date === today && 'ring-2 ring-primary', fix && 'text-danger shadow-[inset_0_0_0_1.5px_var(--color-danger)]', waiting && 'bg-ai-soft text-ai-ink')} style={future || fix || waiting ? { background: future ? 'var(--color-background)' : undefined, color: future ? 'var(--color-muted)' : undefined, fontWeight: future ? 500 : undefined } : { background: COLOR[d.status] ?? 'var(--color-surface-2)' }}>
+              <span key={d.date} title={`${Number(d.date.slice(8))} · ${d.status.toLowerCase().replace('_', ' ')}`} className={clsx('flex h-[26px] items-center justify-center rounded-md text-[10px] font-bold', d.date === today && 'ring-2 ring-primary', fix && 'text-danger shadow-[inset_0_0_0_1.5px_var(--color-danger)]', waiting && 'bg-ai-soft text-ai-ink')} style={future || fix || waiting ? { background: future ? 'var(--color-background)' : undefined, color: future ? 'var(--color-muted)' : undefined, fontWeight: future ? 500 : undefined } : { background: COLOR[d.status] ?? 'var(--color-surface-2)', color: LIGHT_TEXT.has(d.status) ? '#fff' : undefined }}>
                 {fix ? '!' : waiting ? '…' : Number(d.date.slice(8))}
               </span>
             );
