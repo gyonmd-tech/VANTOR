@@ -1,3 +1,4 @@
+import type { ModuleId } from './modules';
 import { z } from 'zod';
 
 export const loginSchema = z.object({
@@ -13,4 +14,6 @@ export type MeResponse = {
   roles: string[];
   permissions: string[];
   branchIds: string[];
+  /** Company modules switched off (ADR-037); their permissions are already removed. */
+  modulesOff?: ModuleId[];
 };

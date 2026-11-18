@@ -7,6 +7,7 @@ import { SETTINGS_PERMISSIONS } from './core/settings/public/index.js';
 import { NUMBERING_PERMISSIONS } from './core/numbering/public/permissions.js';
 import { APPROVAL_PERMISSIONS } from './core/approvals/public/permissions.js';
 import { SYSTEM_PERMISSIONS } from './core/system/public/permissions.js';
+import { COMPANY_MODULE_PERMISSIONS } from './core/company-modules/company-modules.module.js';
 import { PRICING_PERMISSIONS } from './core/pricing/public/permissions.js';
 import { PARTNER_PERMISSIONS } from './core/partners/public/permissions.js';
 import { DATAHUB_PERMISSIONS } from './core/datahub/public/permissions.js';
@@ -19,6 +20,7 @@ import { POS_PERMISSIONS } from './pos/public/permissions.js';
 import { ANALYTICS_PERMISSIONS } from './analytics/analytics.module.js';
 import { OFFICE_PERMISSIONS } from './office/office.module.js';
 import { ASSISTANT_PERMISSIONS } from './assistant/assistant.permissions.js';
+import { HR_PERMISSIONS } from './hr/hr.module.js';
 
 /** Every permission in the system. Add each new module's list here. */
 export const ALL_PERMISSIONS = collectPermissions(
@@ -30,6 +32,7 @@ export const ALL_PERMISSIONS = collectPermissions(
   NUMBERING_PERMISSIONS,
   APPROVAL_PERMISSIONS,
   SYSTEM_PERMISSIONS,
+  COMPANY_MODULE_PERMISSIONS,
   PRICING_PERMISSIONS,
   PARTNER_PERMISSIONS,
   DATAHUB_PERMISSIONS,
@@ -42,4 +45,5 @@ export const ALL_PERMISSIONS = collectPermissions(
   ANALYTICS_PERMISSIONS,
   OFFICE_PERMISSIONS,
   ASSISTANT_PERMISSIONS,
+  HR_PERMISSIONS,
 );

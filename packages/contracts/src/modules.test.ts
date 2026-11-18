@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeDependents, effectivePermissions, missingRequirements, MODULES, moduleOfPermission, type ModuleId } from './modules';
+import { activeDependents, applyModuleChange, effectivePermissions, setModulesSchema, missingRequirements, MODULES, moduleOfPermission, type ModuleId } from './modules';
 import { P } from './permissions';
 import { workspacesFor } from './workspaces';
 
@@ -45,5 +45,23 @@ describe('company modules (ADR-037)', () => {
     expect(activeDependents('hrd', allOn)).toEqual(['absensi']);
     expect(activeDependents('hrd', without('absensi'))).toEqual([]);
     expect(missingRequirements('absensi', without('hrd'))).toEqual(['hrd']);
+  });
+});
+
+describe('module switch on the server (B1)', () => {
+  it('turning off a needed module is refused with both names; together is fine', () => {
+    expect(applyModuleChange([], [], ['hrd'])).toEqual({ error: 'HRD tidak bisa dimatikan selama Absensi menyala. Matikan Absensi dulu, atau matikan keduanya sekaligus.' });
+    expect(applyModuleChange([], [], ['hrd', 'absensi'])).toEqual({ off: ['hrd', 'absensi'] });
+    expect(applyModuleChange(['hrd', 'absensi'], ['absensi'], [])).toEqual({ error: 'Absensi butuh HRD. Nyalakan HRD juga.' });
+    expect(applyModuleChange(['hrd', 'absensi'], ['absensi', 'hrd'], [])).toEqual({ off: [] });
+    expect(applyModuleChange([], [], ['gudang'])).toHaveProperty('error');
+    expect(applyModuleChange([], [], ['kantor'])).toEqual({ off: ['kantor'] });
+  });
+
+  it('request schema', () => {
+    expect(setModulesSchema.safeParse({ off: ['kantor'] }).success).toBe(true);
+    expect(setModulesSchema.safeParse({ on: ['hrd'], off: ['hrd'] }).success).toBe(false);
+    expect(setModulesSchema.safeParse({}).success).toBe(false);
+    expect(setModulesSchema.safeParse({ off: ['bukan-modul'] }).success).toBe(false);
   });
 });

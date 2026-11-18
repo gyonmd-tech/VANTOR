@@ -10,7 +10,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["core", "inventory", "purchasing", "accounting", "sales", "distribution", "pos"]
+  schemas  = ["core", "inventory", "purchasing", "accounting", "sales", "distribution", "pos", "hr"]
 }
 
 model Company {
@@ -24,6 +24,19 @@ model Company {
   products Product[]
 
   @@map("companies")
+  @@schema("core")
+}
+
+/// Company modules switched on/off (ADR-037). No row = on, so existing companies are unchanged.
+model CompanyModule {
+  companyId String   @map("company_id") @db.Uuid
+  module    String   @db.VarChar(24)
+  enabled   Boolean
+  changedAt DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+  changedBy String?  @map("changed_by") @db.Uuid
+
+  @@id([companyId, module])
+  @@map("company_modules")
   @@schema("core")
 }
 
@@ -1639,32 +1652,32 @@ model SalesReturnLine {
 
 /// Personal profile & identity (profile design 07–09): banner motif × color, photo, motto, skills.
 model UserProfile {
-  userId         String    @id @map("user_id") @db.Uuid
-  motif          String?   @db.VarChar(16) // RAK | JALUR | KONTUR | TITIK | KEMASAN | GELOMBANG (null = from id)
-  color          String?   @db.VarChar(16) // LIMAU | LANGIT | PASIR | BATA | DAUN | LILA | MALAM
-  motto          String?   @db.VarChar(160)
-  skills         String[]  @default([])
-  phone          String?   @db.VarChar(32)
-  workStatus     String    @default("ON_DUTY") @map("work_status") @db.VarChar(12) // ON_DUTY | BREAK | LEAVE
-  statusUntil    DateTime? @map("status_until") @db.Date
-  joinedAt       DateTime? @map("joined_at") @db.Date
-  photo          Bytes?
-  photoType      String?   @map("photo_type") @db.VarChar(32)
-  photoVersion   Int       @default(0) @map("photo_version")
-  banner         Bytes?
-  bannerType     String?   @map("banner_type") @db.VarChar(32)
-  bannerVersion  Int       @default(0) @map("banner_version")
-  notify         Json?
+  userId          String    @id @map("user_id") @db.Uuid
+  motif           String?   @db.VarChar(16) // RAK | JALUR | KONTUR | TITIK | KEMASAN | GELOMBANG (null = from id)
+  color           String?   @db.VarChar(16) // LIMAU | LANGIT | PASIR | BATA | DAUN | LILA | MALAM
+  motto           String?   @db.VarChar(160)
+  skills          String[]  @default([])
+  phone           String?   @db.VarChar(32)
+  workStatus      String    @default("ON_DUTY") @map("work_status") @db.VarChar(12) // ON_DUTY | BREAK | LEAVE
+  statusUntil     DateTime? @map("status_until") @db.Date
+  joinedAt        DateTime? @map("joined_at") @db.Date
+  photo           Bytes?
+  photoType       String?   @map("photo_type") @db.VarChar(32)
+  photoVersion    Int       @default(0) @map("photo_version")
+  banner          Bytes?
+  bannerType      String?   @map("banner_type") @db.VarChar(32)
+  bannerVersion   Int       @default(0) @map("banner_version")
+  notify          Json?
   /// M7: store head's 6-digit PIN for cashier overrides (argon2), locked 15 min after 5 misses.
-  pinHash        String?   @map("pin_hash") @db.VarChar(200)
-  pinFailed      Int       @default(0) @map("pin_failed")
-  pinLockedUntil DateTime? @map("pin_locked_until") @db.Timestamptz(6)
-  pinSetAt       DateTime? @map("pin_set_at") @db.Timestamptz(6)
+  pinHash         String?   @map("pin_hash") @db.VarChar(200)
+  pinFailed       Int       @default(0) @map("pin_failed")
+  pinLockedUntil  DateTime? @map("pin_locked_until") @db.Timestamptz(6)
+  pinSetAt        DateTime? @map("pin_set_at") @db.Timestamptz(6)
   /// M8 (ADR-032): the workspace opened last and whether to go straight there after signing in.
-  lastWorkspace   String?  @map("last_workspace") @db.VarChar(24)
-  openLastOnLogin Boolean  @default(true) @map("open_last_on_login")
-  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastWorkspace   String?   @map("last_workspace") @db.VarChar(24)
+  openLastOnLogin Boolean   @default(true) @map("open_last_on_login")
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_profiles")
   @@schema("core")
@@ -2514,4 +2527,131 @@ model AiMessage {
   @@index([companyId, userId, createdAt])
   @@map("ai_messages")
   @@schema("core")
+}
+
+// ── HRD (M10, ADR-038 · ADR-040): employees are separate from user accounts; sensitive data in its
+// own table, encrypted at rest; every full view is logged. ──────────────────────────────────────
+
+model HrDepartment {
+  id             String   @id @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  parentId       String?  @map("parent_id") @db.Uuid
+  code           String   @db.VarChar(24)
+  name           String   @db.VarChar(120)
+  headEmployeeId String?  @map("head_employee_id") @db.Uuid
+  color          String   @default("#A16207") @db.VarChar(9)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("departments")
+  @@schema("hr")
+}
+
+model HrPosition {
+  id           String   @id @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  departmentId String   @map("department_id") @db.Uuid
+  name         String   @db.VarChar(120)
+  level        String   @db.VarChar(24)
+  seats        Int      @default(1)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([companyId, departmentId])
+  @@map("positions")
+  @@schema("hr")
+}
+
+model HrEmployee {
+  id             String    @id @db.Uuid
+  companyId      String    @map("company_id") @db.Uuid
+  code           String    @db.VarChar(24)
+  name           String    @db.VarChar(120)
+  gender         String    @db.VarChar(1) // L | P
+  birthDate      DateTime  @map("birth_date") @db.Date
+  phone          String    @db.VarChar(32)
+  email          String?   @db.VarChar(150)
+  branchId       String    @map("branch_id") @db.Uuid
+  departmentId   String    @map("department_id") @db.Uuid
+  positionId     String    @map("position_id") @db.Uuid
+  supervisorId   String?   @map("supervisor_id") @db.Uuid
+  employmentType String    @map("employment_type") @db.VarChar(12) // PKWTT | PKWT | HARIAN | MAGANG
+  joinDate       DateTime  @map("join_date") @db.Date
+  contractNo     Int?      @map("contract_no")
+  contractStart  DateTime? @map("contract_start") @db.Date
+  contractEnd    DateTime? @map("contract_end") @db.Date
+  probationEnd   DateTime? @map("probation_end") @db.Date
+  active         Boolean   @default(true)
+  userId         String?   @unique @map("user_id") @db.Uuid
+  methods        String[]  @default([]) @db.VarChar(8)
+  machinePin     String?   @map("machine_pin") @db.VarChar(16)
+  workPatternId  String    @default("kantor") @map("work_pattern_id") @db.VarChar(24)
+  leftOn         DateTime? @map("left_on") @db.Date
+  custom         Json      @default("{}")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@index([companyId, departmentId])
+  @@index([supervisorId])
+  @@map("employees")
+  @@schema("hr")
+}
+
+/// ADR-040: one row per employee; *_enc are secret-box sealed; nik_hash = HMAC for "NIK already used?".
+model HrEmployeeSensitive {
+  employeeId     String   @id @map("employee_id") @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  nikEnc         String   @map("nik_enc")
+  nikHash        String   @map("nik_hash") @db.VarChar(64)
+  npwpEnc        String?  @map("npwp_enc")
+  bankName       String   @map("bank_name") @db.VarChar(60)
+  bankAccountEnc String   @map("bank_account_enc")
+  addressEnc     String   @map("address_enc")
+  ptkp           String   @db.VarChar(8)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([companyId, nikHash])
+  @@map("employee_sensitive")
+  @@schema("hr")
+}
+
+model HrCustomField {
+  id          String   @id @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  key         String   @db.VarChar(48)
+  label       String   @db.VarChar(80)
+  type        String   @db.VarChar(12)
+  options     Json?
+  required    Boolean  @default(false)
+  sensitive   Boolean  @default(false)
+  archived    Boolean  @default(false)
+  description String   @default("") @db.VarChar(200)
+  section     String   @default("DIRI") @db.VarChar(12)
+  selfService Boolean  @default(false) @map("self_service")
+  positionIds String[] @default([]) @map("position_ids") @db.Uuid
+  remindDays  Int?     @map("remind_days")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, key])
+  @@map("custom_fields")
+  @@schema("hr")
+}
+
+/// HR-R01: every full view of sensitive data. Append-only.
+model HrSensitiveAccessLog {
+  id         String   @id @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  actorId    String   @map("actor_id") @db.Uuid
+  actorRole  String   @map("actor_role") @db.VarChar(16)
+  employeeId String   @map("employee_id") @db.Uuid
+  field      String   @db.VarChar(16)
+  kind       String   @db.VarChar(16)
+  reason     String?  @db.VarChar(300)
+  ip         String?  @db.VarChar(64)
+  at         DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([companyId, at(sort: Desc)])
+  @@index([employeeId])
+  @@map("sensitive_access_log")
+  @@schema("hr")
 }

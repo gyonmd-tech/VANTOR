@@ -67,6 +67,91 @@ export const employeeDraftSchema = z.object({
 });
 export type EmployeeDraftInput = z.input<typeof employeeDraftSchema>;
 
+// ── B3: employees & organisation over the API ─────────────────────────────────────────────────
+const customValue = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
+/** The new-employee form: the draft plus the sensitive & custom data it collects (all optional). */
+export const employeeCreateSchema = employeeDraftSchema.extend({
+  address: z.string().trim().max(300).default(''),
+  npwp: z.union([z.string().trim().regex(/^[0-9.\-]{15,20}$/, 'NPWP 15–16 angka'), z.literal('')]).default(''),
+  ptkp: z.enum(PTKP_CODES).default('TK/0'),
+  bankName: z.string().trim().max(60).default(''),
+  bankAccount: z.union([z.string().trim().regex(/^\d{6,30}$/, 'Nomor rekening 6–30 angka'), z.literal('')]).default(''),
+  custom: z.record(z.string().max(48), customValue).default({}),
+});
+export type EmployeeCreateInput = z.input<typeof employeeCreateSchema>;
+export const employeeUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  phone: z.string().trim().regex(/^[0-9+\-\s]{8,20}$/, 'Nomor HP tidak valid').optional(),
+  email: z.union([z.email('Email tidak valid'), z.literal('')]).optional(),
+  branchId: z.uuid().optional(),
+  departmentId: z.uuid().optional(),
+  positionId: z.uuid().optional(),
+  supervisorId: z.uuid().nullable().optional(),
+  employmentType: z.enum(['PKWTT', 'PKWT', 'HARIAN', 'MAGANG']).optional(),
+  contractEnd: z.iso.date().nullable().optional(),
+  probationEnd: z.iso.date().nullable().optional(),
+  methods: z.array(z.enum(['HP', 'MESIN'])).min(1).optional(),
+  machinePin: z.string().regex(/^\d{1,8}$/).nullable().optional(),
+  active: z.boolean().optional(),
+  leftOn: z.iso.date().nullable().optional(),
+  custom: z.record(z.string().max(48), customValue).optional(),
+});
+export type EmployeeUpdateInput = z.input<typeof employeeUpdateSchema>;
+export const departmentInputSchema = z.object({
+  code: z.string().trim().min(1).max(24).regex(/^[A-Za-z0-9-]+$/, 'Huruf, angka, dan tanda minus'),
+  name: z.string().trim().min(2, 'Nama minimal 2 huruf').max(120),
+  parentId: z.uuid().nullable().default(null),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#A16207'),
+  headEmployeeId: z.uuid().nullable().default(null),
+});
+export type DepartmentInput = z.input<typeof departmentInputSchema>;
+export const departmentUpdateSchema = departmentInputSchema.partial();
+export const positionInputSchema = z.object({
+  name: z.string().trim().min(2, 'Nama minimal 2 huruf').max(120),
+  level: z.string().trim().min(1).max(24),
+  departmentId: z.uuid(),
+  seats: z.number().int().min(0).max(999).default(1),
+});
+export type PositionInput = z.input<typeof positionInputSchema>;
+export const positionUpdateSchema = positionInputSchema.partial();
+export const customFieldInputSchema = z
+  .object({
+    label: z.string().trim().min(2, 'Nama kolom minimal 2 huruf').max(80),
+    description: z.string().trim().max(200).default(''),
+    type: z.enum(['TEXT', 'NUMBER', 'DATE', 'CHOICE', 'DOC', 'BOOL']),
+    options: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
+    section: z.enum(['DIRI', 'PEKERJAAN']).default('DIRI'),
+    required: z.boolean().default(false),
+    sensitive: z.boolean().default(false),
+    selfService: z.boolean().default(false),
+    positionIds: z.array(z.uuid()).max(100).default([]),
+    remindDays: z.number().int().min(1).max(365).nullable().default(null),
+  })
+  .refine((v) => v.type !== 'CHOICE' || v.options.length >= 2, { message: 'Pilihan butuh minimal 2 isian', path: ['options'] });
+export type CustomFieldInput = z.input<typeof customFieldInputSchema>;
+/** "Buatkan akun": a new username (temporary password returned once) or link an existing user. */
+export const createAccountSchema = z.union([z.object({ username: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9._-]{2,63}$/, 'Huruf kecil, angka, titik, garis bawah (3–64 karakter)') }), z.object({ userId: z.uuid() })]);
+export type CreateAccountInput = z.input<typeof createAccountSchema>;
+export type AccountCreatedDto = { userId: string; username: string; temporaryPassword: string | null };
+/** A list row: the employee (sensitive fields masked) plus derived facts. */
+export type HrEmployeeRowDto = HrEmployeeDto & {
+  positionName: string;
+  level: string;
+  departmentName: string;
+  branchCode: string;
+  supervisorName: string | null;
+  tenureMonths: number;
+  /** Share of scheduled days attended this month (0–100); null until attendance runs on the API (B5). */
+  attendancePct: number | null;
+  /** Annual leave left; null until the leave ledger runs on the API (B6). */
+  annualLeft: number | null;
+  hasAccount: boolean;
+};
+export type NikMatchDto = { id: string; name: string; positionName: string; branchCode: string; active: boolean; leftOn: string | null };
+/** Organisation lookups served by the API (shifts, leave types and holidays follow in B4/B6). */
+export type HrOrgLookupsDto = { today: string; branches: HrBranchDto[]; departments: DepartmentDto[]; positions: PositionDto[]; customFields: CustomFieldDto[] };
+
+
 // ── Custom fields (H2) ───────────────────────────────────────────────────────────────────────
 export const CUSTOM_FIELD_TYPES = { TEXT: 'Teks', NUMBER: 'Angka', DATE: 'Tanggal', CHOICE: 'Pilihan', DOC: 'Dokumen', BOOL: 'Ya / Tidak' } as const;
 export type CustomFieldType = keyof typeof CUSTOM_FIELD_TYPES;
@@ -225,4 +310,20 @@ export const SENSITIVE_KINDS = { NIK: 'NIK', REKENING: 'Rekening', GAJI: 'Gaji',
 export type SensitiveKind = keyof typeof SENSITIVE_KINDS;
 export const HR_ROLES = { MANAJER_HRD: 'Manajer HRD', STAF_HRD: 'Staf HRD', KEUANGAN: 'Staf Keuangan', ATASAN: 'Atasan', ADMIN: 'Administrator', KARYAWAN: 'Karyawan' } as const;
 export type HrRole = keyof typeof HR_ROLES;
+/** Fields that can be opened in full one at a time (ADR-040), and the access kind each falls under. */
+export const SENSITIVE_FIELDS = { NIK: 'NIK', NPWP: 'NIK', ALAMAT: 'NIK', REKENING: 'REKENING' } as const satisfies Record<string, SensitiveKind>;
+export type SensitiveField = keyof typeof SENSITIVE_FIELDS;
+export const revealSchema = z.object({
+  field: z.enum(['NIK', 'NPWP', 'ALAMAT', 'REKENING']),
+  reason: z.string().trim().max(300).optional(),
+});
+export type RevealInput = z.input<typeof revealSchema>;
+export type RevealDto = { field: SensitiveField; value: string };
+/** Built-in HR roles (created at startup when missing, ADR-040 §5). */
+export const HR_ROLE_DEFS = [
+  { code: 'MANAJER_HRD', name: 'Manajer HRD', description: 'Mengelola seluruh data HRD, membuka data sensitif, mengatur HRD', permissions: ['hr.employee.view', 'hr.employee.manage', 'hr.sensitive.view', 'hr.schedule.manage', 'hr.attendance.view', 'hr.request.decide', 'hr.settings.manage', 'hr.access_log.view', 'attendance.self.use', 'attendance.team.view', 'assistant.chat.use'] },
+  { code: 'STAF_HRD', name: 'Staf HRD', description: 'Mengelola karyawan, jadwal, kehadiran, cuti; data sensitif dengan alasan', permissions: ['hr.employee.view', 'hr.employee.manage', 'hr.sensitive.view', 'hr.schedule.manage', 'hr.attendance.view', 'hr.request.decide', 'attendance.self.use', 'assistant.chat.use'] },
+  { code: 'ATASAN', name: 'Atasan', description: 'Melihat tim dalam cakupannya dan menyetujui pengajuan tahap atasan', permissions: ['attendance.self.use', 'attendance.team.view', 'assistant.chat.use'] },
+  { code: 'KARYAWAN', name: 'Karyawan', description: 'Absen, jadwal, dan pengajuan sendiri dari ruang kerja Absensi', permissions: ['attendance.self.use', 'assistant.chat.use'] },
+] as const;
 export type AccessLogDto = { id: string; at: string; actorName: string; actorRole: HrRole; kind: SensitiveKind; subject: string; reason: string | null; from: string; unusual: string | null };

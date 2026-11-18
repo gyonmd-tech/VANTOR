@@ -23,6 +23,10 @@ test('modul: ketergantungan dijaga, mematikan menyembunyikan, menyalakan memulih
   await login(page);
   await page.goto('/admin/modules');
   await expect(page.getByRole('heading', { name: 'Modul perusahaan' })).toBeVisible();
+  await expect(page.getByTestId('modules-count')).toContainText(/\d+ dari 12 aktif/);
+  // The switch is company-wide now (B1): a run that stopped half-way may have left modules off.
+  await expect(page.getByRole('group', { name: 'Kantor 3D', exact: true }).getByRole('switch')).toBeEnabled({ timeout: 30_000 });
+  if (await page.getByRole('button', { name: 'Nyalakan semua' }).isVisible()) await page.getByRole('button', { name: 'Nyalakan semua' }).click();
   await expect(page.getByTestId('modules-count')).toContainText('12 dari 12 aktif');
 
   // HRD cannot be switched off while Absensi is on.
@@ -39,7 +43,7 @@ test('modul: ketergantungan dijaga, mematikan menyembunyikan, menyalakan memulih
   await expect(hrd.getByRole('switch')).toBeEnabled();
   await hrd.getByRole('switch').click();
   await expect(page.getByTestId('modules-count')).toContainText('10 dari 12 aktif');
-  await expect(page.getByTestId('modules-count')).toContainText('mati: Absensi, HRD');
+  await expect(page.getByTestId('modules-count')).toContainText('mati: HRD, Absensi');
 
   // Absensi now needs HRD first; one button turns both on.
   const absensi = page.getByRole('group', { name: 'Absensi', exact: true });
@@ -48,7 +52,7 @@ test('modul: ketergantungan dijaga, mematikan menyembunyikan, menyalakan memulih
   await expect(page.getByTestId('impact')).toContainText('Nyalakan HRD dulu');
   if (shots) await page.screenshot({ path: `${shots}/m10-f9-modul-mati.png` });
 
-  // The menu and pages follow (the switch survives a reload in the preview).
+  // The menu and pages follow; the switch is stored on the server, so it survives a reload.
   await page.goto('/hrd');
   await expect(page.getByTestId('module-off')).toContainText('Modul HRD sedang dimatikan');
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Karyawan', exact: true })).toHaveCount(0);
@@ -57,7 +61,7 @@ test('modul: ketergantungan dijaga, mematikan menyembunyikan, menyalakan memulih
   await page.getByRole('group', { name: 'Absensi', exact: true }).click();
   await page.getByRole('button', { name: 'Nyalakan HRD, Absensi sekaligus' }).click();
   await expect(page.getByTestId('modules-count')).toContainText('12 dari 12 aktif');
-  await expect(page.getByTestId('impact')).toContainText('Dinyalakan oleh kamu');
+  await expect(page.getByTestId('impact')).toContainText('Dinyalakan oleh Administrator');
   await page.goto('/hrd');
   await expect(page.getByTestId('kpi-active')).toContainText('128');
 

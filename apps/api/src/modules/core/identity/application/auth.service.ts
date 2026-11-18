@@ -97,6 +97,7 @@ export class AuthService {
       roles: actor.roles,
       permissions: [...actor.permissions].sort(),
       branchIds: actor.branchIds,
+      modulesOff: actor.modulesOff ?? [],
     };
   }
 }

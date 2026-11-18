@@ -315,6 +315,14 @@ export const mockHrd: HrdData = {
     s.f.employees.push(e);
     return s.row(e, s.viewerRole);
   },
+  createAccount: async (employeeId, username) => {
+    const s = hrStore();
+    const e = s.emp(employeeId);
+    if (e.userId) throw new Error(`${e.name} sudah punya akun.`);
+    if (!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(username)) throw new Error('Username: huruf kecil, angka, titik, garis bawah (3–64 karakter).');
+    e.userId = `u-${employeeId}`;
+    return { userId: e.userId, username, temporaryPassword: 'Vt0123456789ab7' };
+  },
   findByNik: async (nik) => {
     const s = hrStore();
     if (nik === '3275016508990003') return { id: 'em-old', name: 'Andini P.', positionName: 'Pramuniaga', branchCode: 'TK-CBT', active: false, leftOn: '2024-03-31' };
