@@ -74,6 +74,20 @@ export class HrSensitiveService {
     await tx.hrEmployeeSensitive.upsert({ where: { employeeId }, create: { employeeId, ...data }, update: data });
   }
 
+  sealValue(plain: string): string {
+    return this.crypto.seal(plain);
+  }
+  openValue(sealed: string): string {
+    return this.crypto.open(sealed);
+  }
+
+  /** One approved personal-data change (Data saya → HR): address or salary account. */
+  async updateField(tx: Tx, employeeId: string, field: 'address' | 'bankAccount', value: string): Promise<void> {
+    const data = field === 'address' ? { addressEnc: this.crypto.seal(value) } : { bankAccountEnc: this.crypto.seal(value) };
+    const r = await tx.hrEmployeeSensitive.updateMany({ where: { employeeId }, data: { ...data, updatedAt: new Date() } });
+    if (!r.count) throw new DomainError('HR_SENSITIVE_MISSING', 'Data pribadi karyawan ini belum lengkap — minta HR melengkapinya dulu.');
+  }
+
   /** Employees in the company whose NIK matches (re-hire check), without opening any value. */
   async findByNik(companyId: string, nik: string): Promise<string[]> {
     const rows = await this.prisma.hrEmployeeSensitive.findMany({ where: { companyId, nikHash: this.crypto.nikHash(nik) }, select: { employeeId: true } });

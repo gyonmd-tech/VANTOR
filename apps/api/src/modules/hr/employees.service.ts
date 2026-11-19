@@ -20,6 +20,7 @@ import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js'
 import { AuditService } from '../../platform/audit/audit.service.js';
 import type { Actor } from '../../platform/auth/actor.js';
 import { UsersFacade } from '../core/users/public/users.facade.js';
+import { HrLeaveService } from './leave.service.js';
 import { HrSensitiveService } from './sensitive.js';
 import { toCustomField, todayWib } from './org.service.js';
 
@@ -67,6 +68,7 @@ export class HrEmployeesService {
     private readonly audit: AuditService,
     private readonly sensitive: HrSensitiveService,
     private readonly users: UsersFacade,
+    private readonly leave: HrLeaveService,
   ) {}
 
   private async rows(actor: Actor, list: EmpRow[]): Promise<HrEmployeeRowDto[]> {
@@ -132,6 +134,15 @@ export class HrEmployeesService {
     return this.rows(actor, await this.prisma.hrEmployee.findMany({ where: { companyId: actor.companyId, id: { in: ids } }, orderBy: { name: 'asc' } }));
   }
 
+  /**
+   * Rekan (Absensi): active people in my branch for picking a swap partner — name and job only;
+   * contact details, birth date, sensitive and custom data are left out.
+   */
+  async colleagues(actor: Actor, branchId: string): Promise<HrEmployeeRowDto[]> {
+    const list = await this.prisma.hrEmployee.findMany({ where: { companyId: actor.companyId, branchId, active: true }, orderBy: { name: 'asc' } });
+    return (await this.rows(actor, list)).map((r) => ({ ...r, phone: '', email: null, birthDate: '', sensitive: EMPTY_SENSITIVE, custom: {}, machinePin: null, contract: null, probationEnd: null, userId: null }));
+  }
+
   /** Data saya: my own row; I always see my own address (NIK and account stay masked on the phone). */
   async self(actor: Actor, id: string): Promise<HrEmployeeRowDto> {
     const row = await this.get(actor, id);
@@ -142,7 +153,10 @@ export class HrEmployeesService {
   async get(actor: Actor, id: string): Promise<HrEmployeeRowDto> {
     const e = await this.prisma.hrEmployee.findFirst({ where: { id, companyId: actor.companyId } });
     if (!e) throw new DomainError('HR_EMPLOYEE_NOT_FOUND', 'Karyawan tidak ditemukan.');
-    return (await this.rows(actor, [e]))[0]!;
+    const row = (await this.rows(actor, [e]))[0]!;
+    // One person: the annual balance from the ledger (lists leave it empty — it is per-person work).
+    const annual = await this.leave.annualType(this.prisma, actor.companyId);
+    return annual ? { ...row, annualLeft: (await this.leave.balance(actor.companyId, id, annual.id)).afterPending } : row;
   }
 
   private async assertRefs(tx: Tx, companyId: string, r: { branchId?: string; departmentId?: string; positionId?: string; supervisorId?: string | null }, selfId?: string): Promise<void> {

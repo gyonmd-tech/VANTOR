@@ -149,7 +149,7 @@ export type HrEmployeeRowDto = HrEmployeeDto & {
 };
 export type NikMatchDto = { id: string; name: string; positionName: string; branchCode: string; active: boolean; leftOn: string | null };
 /** Organisation lookups served by the API (shifts, leave types and holidays follow in B4/B6). */
-export type HrOrgLookupsDto = { today: string; branches: HrBranchDto[]; departments: DepartmentDto[]; positions: PositionDto[]; customFields: CustomFieldDto[]; shifts: ShiftDto[]; holidays: HolidayDto[] };
+export type HrOrgLookupsDto = { today: string; branches: HrBranchDto[]; departments: DepartmentDto[]; positions: PositionDto[]; customFields: CustomFieldDto[]; shifts: ShiftDto[]; holidays: HolidayDto[]; leaveTypes?: LeaveTypeDto[] };
 
 
 // ── Custom fields (H2) ───────────────────────────────────────────────────────────────────────

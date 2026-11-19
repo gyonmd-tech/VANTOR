@@ -7,6 +7,8 @@ import {
   type HrBranchDto,
   type HrRequestDto,
   type HrSettingsDto,
+  type LeaveBalanceDto,
+  type LeaveTypeDto,
   type MachinePinDto,
   type MonthRowDto,
   type PeriodStateDto,
@@ -14,7 +16,7 @@ import {
   type AccessLogDto, type AccountCreatedDto, type CustomFieldDto, type HolidayDto, type ScheduleDraftDto, type ScheduleEntryDto, type ShiftDto, type HrEmployeeRowDto, type HrOrgLookupsDto, type MeResponse, type NikMatchDto, type RevealDto } from '@vantor/contracts';
 import { api } from '@/lib/api';
 import { mockHrd } from './mock';
-import type { AbsensiData, HrdData, HrRequestRow } from './types';
+import type { AbsensiData, HrdData, HrNotification, HrRequestRow } from './types';
 
 /**
  * HRD over the API: organisation, employees, sensitive data, access log (B3); schedule, shifts and
@@ -27,7 +29,6 @@ export const apiHrd: Partial<HrdData> = {
     const sample = await mockHrd.lookups();
     return { ...sample, ...org };
   },
-  employees: () => api<HrEmployeeRowDto[]>('/hr/employees'),
   employee: (id) => api<HrEmployeeRowDto>(`/hr/employees/${id}`),
   createEmployee: (draft) => api<HrEmployeeRowDto>('/hr/employees', { method: 'POST', body: draft }),
   createAccount: (employeeId, username) => api<AccountCreatedDto>(`/hr/employees/${employeeId}/account`, { method: 'POST', body: { username } }),
@@ -72,16 +73,46 @@ export const apiHrd: Partial<HrdData> = {
     if (!p) throw new Error('ID mesin tidak ditemukan');
     return api<MachinePinDto>('/hr/machine-pins', { method: 'PUT', body: { deviceId: p.deviceId, pin, employeeId } });
   },
+  // B6: leave & overtime. HR staff read the HR routes; an employee falls back to the Absensi ones.
+  employees: () => api<HrEmployeeRowDto[]>('/hr/employees').catch(() => api<HrEmployeeRowDto[]>('/absensi/colleagues')),
+  ledger: (employeeId, leaveTypeId) =>
+    api<LeaveBalanceDto>('/hr/leave/ledger', { query: { employeeId, ...(leaveTypeId ? { leaveTypeId } : {}) } }).catch(() => api<LeaveBalanceDto>('/absensi/leave/balance', { query: leaveTypeId ? { leaveTypeId } : {} })),
+  adjustLeave: (employeeId, leaveTypeId, amount, note) => api<LeaveBalanceDto>('/hr/leave/adjust', { method: 'POST', body: { employeeId, leaveTypeId, amount, note } }),
+  recordLeave: async (employeeId, input) => toRow(await api<HrRequestDto>('/hr/leave/record', { method: 'POST', body: { ...input, employeeId } })),
+  remind: async (requestId) => {
+    await api<void>(`/hr/requests/${requestId}/remind`, { method: 'POST' });
+  },
+  updateLeaveType: (id, patch) => api<LeaveTypeDto>(`/hr/leave-types/${id}`, { method: 'PATCH', body: patch }),
+  requests: async (f = {}) => {
+    const rows = await api<HrRequestDto[]>('/hr/requests', { query: f.status ? { status: f.status } : {} }).catch(async () => [...(await api<HrRequestDto[]>('/absensi/requests')), ...(await api<HrRequestDto[]>('/absensi/approvals'))]);
+    return rows
+      .map(toRow)
+      .filter((q) => (!f.employeeId || q.employeeId === f.employeeId) && (!f.waitingRole || q.waitingFor?.role === f.waitingRole) && (!f.approverId || q.waitingFor?.approverId === f.approverId))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  },
+  decide: async (requestId, as, input) => toRow(await api<HrRequestDto>(as === 'HR' ? `/hr/requests/${requestId}/decide` : `/absensi/requests/${requestId}/decide`, { method: 'POST', body: input })),
 };
 
 const toRow = (q: HrRequestDto): HrRequestRow => ({ ...q, employeeName: q.employeeName ?? '—', employeeJob: q.employeeJob ?? '—', waitingFor: q.status === 'MENUNGGU' ? (q.steps.find((s) => s.decision === null) ?? null) : null });
-const notYet = (what: string) => async (): Promise<never> => {
-  throw new Error(`${what} lewat server menyusul di tahap berikutnya (B6). Coba di mode data contoh.`);
-};
+const LABEL: Record<string, string> = { CUTI: 'Cuti', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Perubahan data' };
+/** In-app notifications derived from my requests (same wording as the sample source). */
+function notificationsFrom(reqs: HrRequestDto[], me: HrEmployeeRowDto, bal: LeaveBalanceDto): HrNotification[] {
+  const out: HrNotification[] = [];
+  for (const q of reqs.map(toRow)) {
+    const decided = q.steps.filter((x) => x.decision && x.at);
+    const last = decided[decided.length - 1];
+    if (q.status === 'DISETUJUI') out.push({ id: `n-${q.id}`, at: last?.at ?? q.createdAt, title: `${LABEL[q.kind]} disetujui 🎉`, body: q.leave ? `${q.leave.days} hari · sisa cuti kamu ${bal.balance} hari.` : 'Sudah berlaku.', tone: 'ok', href: '/absensi/ajukan' });
+    else if (q.status === 'DITOLAK') out.push({ id: `n-${q.id}`, at: last?.at ?? q.createdAt, title: `${LABEL[q.kind]} belum bisa disetujui`, body: last?.note ? `“${last.note}” — mau pilih tanggal lain?` : 'Hubungi atasanmu untuk detailnya.', tone: 'bad', href: '/absensi/ajukan' });
+    else if (q.waitingFor) out.push({ id: `n-${q.id}`, at: last?.at ?? q.createdAt, title: last ? `${q.waitingFor.role === 'HR' ? 'Atasan sudah setuju' : 'Rekan sudah setuju'} — ${LABEL[q.kind].toLowerCase()}` : `${LABEL[q.kind]} terkirim`, body: `Menunggu ${q.waitingFor.role === 'HR' ? 'HR' : q.waitingFor.role === 'REKAN' ? 'rekanmu' : 'atasanmu'}. Biasanya dijawab dalam 1 hari.`, tone: 'info', href: '/absensi/ajukan' });
+  }
+  const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+  if (me.contract && me.contract.end >= today) out.push({ id: 'n-kontrak', at: `${today}T08:00:00+07:00`, title: `Kontrak kamu berakhir ${me.contract.end.slice(8)}/${me.contract.end.slice(5, 7)}`, body: 'HR akan menghubungi kamu minggu ini untuk membicarakan kelanjutannya.', tone: 'warn', href: null });
+  return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
 
 /**
- * Absensi over the API (B4–B5): my day, taps, schedule, history, swap & correction requests and
- * Tim saya. Leave, overtime and data-change requests arrive with B6.
+ * Absensi over the API (B4–B6): my day, taps, schedule, history, every request (leave, overtime,
+ * swap, correction, data change), notifications and Tim saya.
  */
 export const apiAbsensi: Partial<AbsensiData> = {
   me: () => api<HrEmployeeRowDto>('/absensi/me'),
@@ -92,9 +123,11 @@ export const apiAbsensi: Partial<AbsensiData> = {
   myRequests: async () => (await api<HrRequestDto[]>('/absensi/requests')).map(toRow),
   submitSwap: async (input) => toRow(await api<HrRequestDto>('/absensi/requests/swap', { method: 'POST', body: input })),
   submitCorrection: async (input) => toRow(await api<HrRequestDto>('/absensi/requests/correction', { method: 'POST', body: input })),
-  submitLeave: notYet('Pengajuan cuti'),
-  submitOvertime: notYet('Pengajuan lembur'),
-  submitDataChange: notYet('Perubahan data'),
+  submitLeave: async (input) => toRow(await api<HrRequestDto>('/absensi/requests/leave', { method: 'POST', body: input })),
+  submitOvertime: async (input) => toRow(await api<HrRequestDto>('/absensi/requests/overtime', { method: 'POST', body: input })),
+  submitDataChange: async (field, from, to) => toRow(await api<HrRequestDto>('/absensi/requests/data', { method: 'POST', body: { field, from, to } })),
+  colleagueDecide: async (requestId, decision) => toRow(await api<HrRequestDto>(`/absensi/requests/${requestId}/decide`, { method: 'POST', body: decision === 'TOLAK' ? { decision, note: 'Rekan tidak bisa' } : { decision } })),
+  myNotifications: async () => notificationsFrom(await api<HrRequestDto[]>('/absensi/requests'), await api<HrEmployeeRowDto>('/absensi/me'), await api<LeaveBalanceDto>('/absensi/leave/balance')),
   team: async () => {
     const t = await api<{ members: HrEmployeeRowDto[]; today: AttendanceDayDto[]; waiting: HrRequestDto[] }>('/absensi/team');
     return { members: t.members, today: t.today, waiting: t.waiting.map(toRow) };

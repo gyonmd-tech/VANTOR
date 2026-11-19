@@ -88,6 +88,17 @@ export class UsersFacade {
     return db.user.findFirst({ where: { id: userId, companyId }, select: { id: true, username: true, fullName: true } });
   }
 
+  /**
+   * M10 B6: HR sets the profile to "Cuti" while approved leave covers today and back to "Bertugas"
+   * when it ends. A status the person chose themselves (e.g. BREAK) is not overwritten by the reset.
+   */
+  async setLeaveStatus(db: Db, userId: string, until: string | null): Promise<void> {
+    if (until) {
+      const statusUntil = new Date(`${until}T00:00:00Z`);
+      await db.userProfile.upsert({ where: { userId }, create: { userId, workStatus: 'LEAVE', statusUntil }, update: { workStatus: 'LEAVE', statusUntil } });
+    } else await db.userProfile.updateMany({ where: { userId, workStatus: 'LEAVE' }, data: { workStatus: 'ON_DUTY', statusUntil: null } });
+  }
+
   /** Active users holding a role (e.g. SALESMAN for customer assignment). */
   async withRole(db: Db, companyId: string, roleCode: string): Promise<{ id: string; username: string; fullName: string }[]> {
     return db.user.findMany({ where: { companyId, isActive: true, roles: { some: { role: { code: roleCode } } } }, select: { id: true, username: true, fullName: true }, orderBy: { fullName: 'asc' } });

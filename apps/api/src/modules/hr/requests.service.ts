@@ -1,6 +1,22 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { DomainError, uuidv7 } from '@vantor/domain-kit';
-import { approvalSteps, P, type ApprovalStep, type CorrectionRequestInput, type DecisionInput, type HrRequestDto, type HrRequestKind, type HrRequestStatus, type SwapRequestInput } from '@vantor/contracts';
+import {
+  approvalSteps,
+  hm,
+  maskTail,
+  P,
+  type ApprovalStep,
+  type CorrectionRequestInput,
+  type DataChangeInput,
+  type DecisionInput,
+  type HrRequestDto,
+  type HrRequestKind,
+  type HrRequestStatus,
+  type LeaveRequestInput,
+  type OvertimeRequestInput,
+  type RecordLeaveInput,
+  type SwapRequestInput,
+} from '@vantor/contracts';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../platform/audit/audit.service.js';
@@ -10,6 +26,9 @@ import { addDays, day } from './schedule.service.js';
 import { HrAttendanceService } from './attendance.service.js';
 import { HrSettingsService } from './settings.service.js';
 import { selfEmployee, toRequest, type ReqRow } from './self.js';
+import { HrLeaveService } from './leave.service.js';
+import { HrSensitiveService } from './sensitive.js';
+import { UsersFacade } from '../core/users/public/users.facade.js';
 
 export { toRequest } from './self.js';
 type SwapPayload = { swap: NonNullable<HrRequestDto['swap']> };
@@ -20,13 +39,60 @@ const waiting = (steps: ApprovalStep[]) => steps.find((s) => s.decision === null
  * and "koreksi absen" (B5: supervisor, HR when the rule asks); leave, overtime and data changes join in B6.
  */
 @Injectable()
-export class HrRequestsService {
+export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger('HrRequests');
+  private timer: NodeJS.Timeout | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly attendance: HrAttendanceService,
     private readonly settings: HrSettingsService,
+    private readonly leave: HrLeaveService,
+    private readonly sensitive: HrSensitiveService,
+    private readonly users: UsersFacade,
   ) {}
+
+  onModuleInit(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    // Leave starting or ending today flips the profile status without anyone touching the request.
+    this.timer = setInterval(() => void this.syncLeaveStatus().catch((e: unknown) => this.logger.warn(`leave status: ${String(e)}`)), 3_600_000);
+    this.timer.unref();
+  }
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /**
+   * Profile "Cuti" (H11): on while approved leave covers today, back to "Bertugas" after. Runs for
+   * one employee after a decision, or for everyone hourly.
+   */
+  async syncLeaveStatus(db: Tx | PrismaService = this.prisma, employeeId?: string): Promise<void> {
+    const today = day(todayWib());
+    const covering = await db.hrRequest.findMany({ where: { kind: 'CUTI', status: 'DISETUJUI', dateFrom: { lte: today }, dateTo: { gte: today }, employeeId }, select: { employeeId: true, dateTo: true } });
+    const until = new Map<string, Date>();
+    for (const r of covering) if (r.dateTo && (!until.has(r.employeeId) || r.dateTo > until.get(r.employeeId)!)) until.set(r.employeeId, r.dateTo);
+    const people = await db.hrEmployee.findMany({ where: { userId: { not: null }, ...(employeeId ? { id: employeeId } : { OR: [{ id: { in: [...until.keys()] } }, { userId: { in: (await db.userProfile.findMany({ where: { workStatus: 'LEAVE' }, select: { userId: true } })).map((x) => x.userId) } }] }) }, select: { id: true, userId: true } });
+    for (const e of people) {
+      const u = until.get(e.id);
+      await this.users.setLeaveStatus(db, e.userId!, u ? u.toISOString().slice(0, 10) : null);
+    }
+  }
+
+  private async steps(db: Tx, companyId: string, kind: 'CUTI' | 'LEMBUR' | 'DATA', supervisorId: string | null, days?: number): Promise<ApprovalStep[]> {
+    const rule = (await this.settings.get(companyId)).approval;
+    void db;
+    // The HR step belongs to nobody in particular: anyone with hr.request.decide may take it.
+    return approvalSteps(kind, { days, rule }).map((role) => ({ role, approverId: role === 'ATASAN' ? supervisorId : null, decision: null, at: null, note: null }));
+  }
+
+  private async create(tx: Tx, actor: Actor, a: { kind: HrRequestKind; employeeId: string; steps: ApprovalStep[]; reason: string | null; payload: object; from: string; to: string }) {
+    const first = a.steps[0] ?? null;
+    const row = await tx.hrRequest.create({
+      data: { id: uuidv7(), companyId: actor.companyId, kind: a.kind, employeeId: a.employeeId, status: first ? 'MENUNGGU' : 'DISETUJUI', reason: a.reason, payload: a.payload as Prisma.InputJsonValue, steps: a.steps as unknown as Prisma.InputJsonValue, waitingRole: first?.role ?? null, waitingApproverId: first?.approverId ?? null, dateFrom: day(a.from), dateTo: day(a.to), closedAt: first ? null : new Date() },
+    });
+    return { row, first };
+  }
 
   me(actor: Actor, tx: Tx | PrismaService = this.prisma) {
     return selfEmployee(tx, actor);
@@ -75,7 +141,7 @@ export class HrRequestsService {
       const first = steps[0] ?? null;
       const payload = { correction: { date: b.date, kind: b.kind, time: b.time, why: b.why } };
       const row = await tx.hrRequest.create({
-        data: { id: uuidv7(), companyId: actor.companyId, kind: 'KOREKSI', employeeId: me.id, status: first ? 'MENUNGGU' : 'DISETUJUI', reason: b.why, payload, steps: steps as unknown as Prisma.InputJsonValue, waitingRole: first?.role ?? null, waitingApproverId: first?.approverId ?? null, closedAt: first ? null : new Date() },
+        data: { id: uuidv7(), companyId: actor.companyId, kind: 'KOREKSI', employeeId: me.id, status: first ? 'MENUNGGU' : 'DISETUJUI', reason: b.why, payload, steps: steps as unknown as Prisma.InputJsonValue, waitingRole: first?.role ?? null, waitingApproverId: first?.approverId ?? null, dateFrom: day(b.date), dateTo: day(b.date), closedAt: first ? null : new Date() },
       });
       if (!first) await this.apply(tx, actor, toRequest(row));
       await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: 'KOREKSI', ...payload } });
@@ -102,11 +168,99 @@ export class HrRequestsService {
       ];
       const payload: SwapPayload = { swap: { date: b.date, withEmployeeId: other.id, myShiftId: mine, theirShiftId: theirs } };
       const row = await tx.hrRequest.create({
-        data: { id: uuidv7(), companyId: actor.companyId, kind: 'TUKAR', employeeId: me.id, status: 'MENUNGGU', reason: b.reason || null, payload, steps: steps as unknown as Prisma.InputJsonValue, waitingRole: 'REKAN', waitingApproverId: other.id },
+        data: { id: uuidv7(), companyId: actor.companyId, kind: 'TUKAR', employeeId: me.id, status: 'MENUNGGU', reason: b.reason || null, payload, steps: steps as unknown as Prisma.InputJsonValue, waitingRole: 'REKAN', waitingApproverId: other.id, dateFrom: day(b.date), dateTo: day(b.date) },
       });
       await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: 'TUKAR', ...payload } });
       return toRequest(row);
     });
+  }
+
+  /** Cuti & izin from Absensi: rules of the type, balance (held as PENDING), supervisor → HR by rule. */
+  async submitLeave(actor: Actor, b: LeaveRequestInput): Promise<HrRequestDto> {
+    return this.prisma.tx(async (tx) => {
+      const me = await this.me(actor, tx);
+      for (const m of new Set([b.from.slice(0, 7), b.to.slice(0, 7)])) await this.attendance.assertOpen(tx, actor.companyId, `${m}-01`);
+      const { type, days } = await this.leave.check(tx, actor.companyId, me.id, b, { byHr: false });
+      const steps = await this.steps(tx, actor.companyId, 'CUTI', me.supervisorId, days);
+      const payload = { leave: { leaveTypeId: type.id, from: b.from, to: b.to, days, halfDay: b.halfDay ?? false, attachment: null } };
+      const { row, first } = await this.create(tx, actor, { kind: 'CUTI', employeeId: me.id, steps, reason: b.reason || null, payload, from: b.from, to: b.to });
+      if (first) await this.leave.hold(tx, actor, me.id, row.id, type, b.from, b.to, days, me.name);
+      else await this.apply(tx, actor, toRequest(row));
+      await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: 'CUTI', ...payload } });
+      return toRequest(row);
+    });
+  }
+
+  /** Pengajuan lembur (HRD-1 records and approves it; pay comes with payroll in HRD-2). */
+  async submitOvertime(actor: Actor, b: OvertimeRequestInput): Promise<HrRequestDto> {
+    return this.prisma.tx(async (tx) => {
+      const me = await this.me(actor, tx);
+      const today = todayWib();
+      if (b.date < addDays(today, -7) || b.date > addDays(today, 31)) throw new DomainError('HR_OVERTIME_INVALID', 'Tanggal lembur paling lama 7 hari ke belakang atau 31 hari ke depan.');
+      await this.attendance.assertOpen(tx, actor.companyId, b.date);
+      let minutes = hm(b.end) - hm(b.start);
+      if (minutes <= 0) minutes += 1440;
+      const rules = (await this.settings.get(actor.companyId)).overtime;
+      if (minutes > rules.maxPerDay * 60) throw new DomainError('HR_OVERTIME_INVALID', `Lembur paling lama ${rules.maxPerDay} jam sehari.`);
+      const open = await tx.hrRequest.findFirst({ where: { employeeId: me.id, kind: 'LEMBUR', status: { in: ['MENUNGGU', 'DISETUJUI'] }, dateFrom: day(b.date) } });
+      if (open) throw new DomainError('HR_OVERTIME_CONFLICT', 'Sudah ada pengajuan lembur di tanggal itu.');
+      const steps = await this.steps(tx, actor.companyId, 'LEMBUR', me.supervisorId);
+      const payload = { overtime: { date: b.date, start: b.start, end: b.end, minutes } };
+      const { row } = await this.create(tx, actor, { kind: 'LEMBUR', employeeId: me.id, steps, reason: b.reason, payload, from: b.date, to: b.date });
+      await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: 'LEMBUR', ...payload } });
+      return toRequest(row);
+    });
+  }
+
+  /**
+   * Ubah data diri (HR-R03): phone & email in the clear; address and salary account are sealed in the
+   * request until HR approves, and shown masked meanwhile.
+   */
+  async submitDataChange(actor: Actor, b: DataChangeInput): Promise<HrRequestDto> {
+    return this.prisma.tx(async (tx) => {
+      const me = await this.me(actor, tx);
+      const sensitive = b.field === 'Alamat' || b.field === 'Rekening gaji';
+      const to = b.field === 'Rekening gaji' ? b.to.replace(/\D/g, '') : b.to;
+      if (b.field === 'Rekening gaji' && !/^\d{6,20}$/.test(to)) throw new DomainError('HR_DATA_INVALID', 'Nomor rekening 6–20 angka.');
+      if (b.field === 'Email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new DomainError('HR_DATA_INVALID', 'Alamat email belum benar.');
+      if (b.field === 'Nomor HP' && !/^\+?\d[\d\s-]{7,18}$/.test(to)) throw new DomainError('HR_DATA_INVALID', 'Nomor HP belum benar.');
+      const open = await tx.hrRequest.findFirst({ where: { employeeId: me.id, kind: 'DATA', status: 'MENUNGGU', payload: { path: ['data', 'field'], equals: b.field } } });
+      if (open) throw new DomainError('HR_DATA_CONFLICT', `Perubahan ${b.field.toLowerCase()} masih menunggu HR.`);
+      const shown = sensitive ? (b.field === 'Alamat' ? `${to.split(',').pop()?.trim() ?? ''} (disamarkan)` : maskTail(to)) : to;
+      const payload = { data: { field: b.field, from: sensitive ? '(disamarkan)' : (b.from ?? ''), to: shown }, ...(sensitive ? { sealed: this.sensitive.sealValue(to) } : { plain: to }) };
+      const steps = await this.steps(tx, actor.companyId, 'DATA', me.supervisorId);
+      const today = todayWib();
+      const { row, first } = await this.create(tx, actor, { kind: 'DATA', employeeId: me.id, steps, reason: null, payload, from: today, to: today });
+      if (!first) await this.apply(tx, actor, toRequest(row), row.payload);
+      await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: 'DATA', field: b.field } });
+      return toRequest(row);
+    });
+  }
+
+  /** HR records leave for someone (sick leave phoned in); approved at once, posted to the ledger. */
+  async recordLeave(actor: Actor, b: RecordLeaveInput): Promise<HrRequestDto> {
+    return this.prisma.tx(async (tx) => {
+      for (const m of new Set([b.from.slice(0, 7), b.to.slice(0, 7)])) await this.attendance.assertOpen(tx, actor.companyId, `${m}-01`);
+      const { type, days } = await this.leave.check(tx, actor.companyId, b.employeeId, b, { byHr: true });
+      const at = new Date().toISOString();
+      const steps: ApprovalStep[] = [{ role: 'HR', approverId: null, decision: 'SETUJU', at, note: `dicatat HR (${actor.fullName})` }];
+      const payload = { leave: { leaveTypeId: type.id, from: b.from, to: b.to, days, halfDay: b.halfDay ?? false, attachment: null } };
+      const row = await tx.hrRequest.create({
+        data: { id: uuidv7(), companyId: actor.companyId, kind: 'CUTI', employeeId: b.employeeId, status: 'DISETUJUI', reason: b.reason || null, payload, steps: steps as unknown as Prisma.InputJsonValue, dateFrom: day(b.from), dateTo: day(b.to), closedAt: new Date() },
+      });
+      await this.leave.post(tx, actor, b.employeeId, row.id, type, b.from, b.to, days, `${type.name} ${b.from} – ${b.to} (dicatat HR)`);
+      await this.syncLeaveStatus(tx, b.employeeId);
+      await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: 'CUTI', recordedByHr: true, ...payload } });
+      return (await this.named([row]))[0]!;
+    });
+  }
+
+  /** Reminder to the supervisor of a request waiting at their step (recorded; delivery follows notifications). */
+  async remind(actor: Actor, id: string): Promise<void> {
+    const q = await this.prisma.hrRequest.findFirst({ where: { id, companyId: actor.companyId } });
+    if (!q) throw new DomainError('HR_REQUEST_NOT_FOUND', 'Pengajuan tidak ditemukan.');
+    if (q.status !== 'MENUNGGU' || q.waitingRole !== 'ATASAN') throw new DomainError('HR_REQUEST_CONFLICT', 'Pengajuan ini tidak sedang menunggu atasan.');
+    await this.prisma.tx((tx) => this.audit.record(tx, actor, { action: 'REMIND', entity: 'hr.request', entityId: id, after: { approverId: q.waitingApproverId } }));
   }
 
   /**
@@ -130,7 +284,8 @@ export class HrRequestsService {
       Object.assign(step, { decision: input.decision, at: new Date().toISOString(), note: input.note || null });
       const next = input.decision === 'SETUJU' ? waiting(steps) : null;
       const status: HrRequestStatus = input.decision === 'TOLAK' ? 'DITOLAK' : next ? 'MENUNGGU' : 'DISETUJUI';
-      if (status === 'DISETUJUI') await this.apply(tx, actor, toRequest({ ...q, steps: steps as unknown as Prisma.JsonValue }));
+      if (status === 'DISETUJUI') await this.apply(tx, actor, toRequest({ ...q, steps: steps as unknown as Prisma.JsonValue }), q.payload);
+      if (status === 'DITOLAK') await this.leave.release(tx, id);
       const row = await tx.hrRequest.update({
         where: { id },
         data: { steps: steps as unknown as Prisma.InputJsonValue, status, waitingRole: next?.role ?? null, waitingApproverId: next?.approverId ?? null, closedAt: status === 'MENUNGGU' ? null : new Date() },
@@ -147,13 +302,33 @@ export class HrRequestsService {
       if (!q) throw new DomainError('HR_REQUEST_NOT_FOUND', 'Pengajuan tidak ditemukan.');
       if (q.status !== 'MENUNGGU') throw new DomainError('HR_REQUEST_CONFLICT', 'Pengajuan ini sudah selesai.');
       const row = await tx.hrRequest.update({ where: { id }, data: { status: 'DIBATALKAN', waitingRole: null, waitingApproverId: null, closedAt: new Date() } });
+      await this.leave.release(tx, id);
       await this.audit.record(tx, actor, { action: 'CANCEL', entity: 'hr.request', entityId: id });
       return toRequest(row);
     });
   }
 
-  /** What an approved request changes. Tukar shift: the two published shifts trade places. */
-  private async apply(tx: Tx, actor: Actor, q: HrRequestDto): Promise<void> {
+  /**
+   * What an approved request changes: leave → ledger USE + profile status; correction → a KOREKSI tap;
+   * data change → the employee record; swap → the two published shifts trade places; overtime → nothing
+   * yet (payroll reads approved overtime in HRD-2).
+   */
+  private async apply(tx: Tx, actor: Actor, q: HrRequestDto, payload?: Prisma.JsonValue): Promise<void> {
+    if (q.leave) {
+      const l = q.leave;
+      const t = await this.leave.type(tx, actor.companyId, l.leaveTypeId);
+      await this.leave.post(tx, actor, q.employeeId, q.id, t, l.from, l.to, l.days);
+      await this.syncLeaveStatus(tx, q.employeeId);
+      return;
+    }
+    if (q.data) {
+      const raw = (payload ?? {}) as { sealed?: string; plain?: string };
+      if (q.data.field === 'Nomor HP') await tx.hrEmployee.update({ where: { id: q.employeeId }, data: { phone: raw.plain!, updatedAt: new Date() } });
+      else if (q.data.field === 'Email') await tx.hrEmployee.update({ where: { id: q.employeeId }, data: { email: raw.plain!, updatedAt: new Date() } });
+      else await this.sensitive.updateField(tx, q.employeeId, q.data.field === 'Alamat' ? 'address' : 'bankAccount', this.sensitive.openValue(raw.sealed!));
+      return;
+    }
+    if (q.overtime) return;
     if (q.correction) {
       const c = q.correction;
       await this.attendance.addCorrection(tx, actor, q.employeeId, c.date, c.kind, c.time, `Koreksi disetujui: ${c.why}`.slice(0, 200));

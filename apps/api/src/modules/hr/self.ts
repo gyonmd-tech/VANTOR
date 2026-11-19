@@ -13,7 +13,10 @@ export async function selfEmployee(db: Tx | PrismaService, actor: Actor) {
 
 export type ReqRow = { id: string; kind: string; employeeId: string; status: string; reason: string | null; payload: Prisma.JsonValue; steps: Prisma.JsonValue; createdAt: Date };
 
-export const toRequest = (r: ReqRow, who?: { name: string; job: string }): HrRequestDto => ({
+export const toRequest = (r: ReqRow, who?: { name: string; job: string }): HrRequestDto => {
+  // A data change keeps the new value sealed (or plain for phone/email) out of every response.
+  const { sealed: _s, plain: _p, ...payload } = (r.payload ?? {}) as Record<string, unknown>;
+  return {
   id: r.id,
   kind: r.kind as HrRequestKind,
   employeeId: r.employeeId,
@@ -21,6 +24,7 @@ export const toRequest = (r: ReqRow, who?: { name: string; job: string }): HrReq
   status: r.status as HrRequestStatus,
   steps: r.steps as unknown as ApprovalStep[],
   reason: r.reason,
-  ...(r.payload as object),
+  ...payload,
   ...(who ? { employeeName: who.name, employeeJob: who.job } : {}),
-});
+  };
+};

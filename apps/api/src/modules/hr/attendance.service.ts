@@ -22,6 +22,7 @@ import type { Actor } from '../../platform/auth/actor.js';
 import { addDays, day as dbDate, toShift, ymd } from './schedule.service.js';
 import { HrSettingsService } from './settings.service.js';
 import { selfEmployee } from './self.js';
+import { dayStatusOf } from './leave.service.js';
 
 const WIB_MS = 7 * 3_600_000;
 /** Date and minute-of-day in WIB for an instant. */
@@ -48,6 +49,8 @@ type Ctx = {
   holidays: Set<string>;
   events: Map<string, { ev: EventRow; date: string; minute: number }[]>;
   grace: number;
+  /** `employeeId|date` → leave status from approved leave. */
+  leave: Map<string, 'CUTI' | 'SAKIT' | 'IZIN'>;
   today: string;
   nowMinute: number;
 };
@@ -86,13 +89,21 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
 
   // ── Daily status ──────────────────────────────────────────────────────────────────────────
   private async ctx(companyId: string, employeeIds: string[], from: string, to: string): Promise<Ctx> {
-    const [shifts, sched, holidays, events, settings] = await Promise.all([
+    const [shifts, sched, holidays, events, settings, leaves, types] = await Promise.all([
       this.prisma.hrShift.findMany({ where: { companyId } }),
       this.prisma.hrScheduleEntry.findMany({ where: { companyId, employeeId: { in: employeeIds }, date: { gte: dbDate(addDays(from, -1)), lte: dbDate(to) } }, select: { employeeId: true, date: true, shiftId: true } }),
       this.prisma.hrHoliday.findMany({ where: { companyId, date: { gte: dbDate(from), lte: dbDate(to) } }, select: { date: true } }),
       this.prisma.hrAttendanceEvent.findMany({ where: { companyId, employeeId: { in: employeeIds }, at: { gte: instant(from, 0), lt: instant(addDays(to, 2), 0) } }, orderBy: { at: 'asc' } }),
       this.settings.get(companyId),
+      this.prisma.hrRequest.findMany({ where: { companyId, kind: 'CUTI', status: 'DISETUJUI', employeeId: { in: employeeIds }, dateFrom: { lte: dbDate(to) }, dateTo: { gte: dbDate(from) } }, select: { employeeId: true, dateFrom: true, dateTo: true, payload: true } }),
+      this.prisma.hrLeaveType.findMany({ where: { companyId }, select: { id: true, code: true, deductsAnnual: true } }),
     ]);
+    const leave = new Map<string, 'CUTI' | 'SAKIT' | 'IZIN'>();
+    for (const r of leaves) {
+      const t = types.find((x) => x.id === (r.payload as { leave?: { leaveTypeId?: string } }).leave?.leaveTypeId);
+      const status = t ? dayStatusOf(t) : 'IZIN';
+      for (let d = ymd(r.dateFrom!); d <= ymd(r.dateTo!); d = addDays(d, 1)) if (d >= from && d <= to) leave.set(`${r.employeeId}|${d}`, status);
+    }
     const evs = new Map<string, { ev: EventRow; date: string; minute: number }[]>();
     for (const ev of events) {
       const list = evs.get(ev.employeeId) ?? [];
@@ -106,6 +117,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
       holidays: new Set(holidays.map((h) => ymd(h.date))),
       events: evs,
       grace: settings.attendance.graceMinutes,
+      leave,
       today: now.date,
       nowMinute: now.minute,
     };
@@ -143,7 +155,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
     const r = computeAttendanceDay({
       shift,
       events: this.eventsFor(c, employeeId, date),
-      leave: null, // approved leave joins in B6 (leave ledger)
+      leave: c.leave.get(`${employeeId}|${date}`) ?? null,
       holiday: c.holidays.has(date),
       now: date === c.today ? c.nowMinute : date > c.today ? -1 : undefined,
       graceMinutes: c.grace,

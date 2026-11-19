@@ -71,10 +71,13 @@ function CutiTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) 
   const [why, setWhy] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
-  const [rec, setRec] = useState({ employeeId: '', leaveTypeId: 'lt-sakit', from: '', to: '', reason: '' });
+  const [rec0, setRec] = useState({ employeeId: '', leaveTypeId: '', from: '', to: '', reason: '' });
 
   const emp = useMemo(() => new Map((employees.data ?? []).map((e) => [e.id, e])), [employees.data]);
   const lt = useMemo(() => new Map((L?.leaveTypes ?? []).map((t) => [t.id, t])), [L]);
+  // Leave types are matched by code (sample ids and server ids differ).
+  const codeOf = (id: string) => lt.get(id)?.code ?? '';
+  const rec = { ...rec0, leaveTypeId: rec0.leaveTypeId || (L?.leaveTypes.find((t) => t.code === 'SAKIT')?.id ?? '') };
   const leaves = (all.data ?? []).filter((r) => r.kind === 'CUTI' && r.leave && (!dept || emp.get(r.employeeId)?.departmentId === dept));
   const waiting = leaves.filter((r) => r.status === 'MENUNGGU');
   const atHr = waiting.filter((r) => r.waitingFor?.role === 'HR');
@@ -93,7 +96,7 @@ function CutiTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) 
   const warn = (r: HrRequestRow): [string, 'red' | 'amber' | 'muted'] => {
     const e = emp.get(r.employeeId);
     const t = lt.get(r.leave!.leaveTypeId);
-    if (t?.id === 'lt-tahunan' && e && e.tenureMonths < 12) return ['masa kerja < 12 bln — belum berhak', 'red'];
+    if (t?.code === 'TAHUNAN' && e && e.tenureMonths < 12) return ['masa kerja < 12 bln — belum berhak', 'red'];
     if (t?.deductsAnnual && e && (e.annualLeft ?? 0) - r.leave!.days < 0) return [`saldo kurang (${e.annualLeft ?? 0} hari)`, 'red'];
     const overlap = leaves.filter((o) => o.id !== r.id && o.status !== 'DITOLAK' && emp.get(o.employeeId)?.branchId === e?.branchId && o.leave!.from <= r.leave!.to && o.leave!.to >= r.leave!.from).length;
     if (overlap) return [`${overlap} rekan di ${e?.branchCode} juga libur di tanggal itu`, 'amber'];
@@ -134,7 +137,7 @@ function CutiTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) 
 
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1.2fr_1.15fr]">
           <KpiTile tone="ink" label="Menunggu persetujuan" value={waiting.length} testId="kpi-waiting" aside={stale.length ? <span className="font-semibold text-[#F2B93B]">{stale.length} lewat 2 hari</span> : null} footer={<span className="flex gap-1"><span className="rounded-full bg-white/12 px-2">{waiting.length - atHr.length} di atasan</span><span className="rounded-full bg-white/12 px-2">{atHr.length} di HR</span></span>} />
-          <KpiTile tone="blue" label="Sedang cuti hari ini" value={onLeaveToday.length} footer={`${onLeaveToday.filter((r) => r.leave!.leaveTypeId === 'lt-tahunan').length} tahunan · ${onLeaveToday.filter((r) => r.leave!.leaveTypeId === 'lt-sakit').length} sakit · ${onLeaveToday.filter((r) => !['lt-tahunan', 'lt-sakit'].includes(r.leave!.leaveTypeId)).length} izin`} />
+          <KpiTile tone="blue" label="Sedang cuti hari ini" value={onLeaveToday.length} footer={`${onLeaveToday.filter((r) => codeOf(r.leave!.leaveTypeId) === 'TAHUNAN').length} tahunan · ${onLeaveToday.filter((r) => codeOf(r.leave!.leaveTypeId) === 'SAKIT').length} sakit · ${onLeaveToday.filter((r) => !['TAHUNAN', 'SAKIT'].includes(codeOf(r.leave!.leaveTypeId))).length} izin`} />
           <KpiTile
             tone="green"
             label="Cuti 5 minggu ke depan"
@@ -252,7 +255,7 @@ function CutiTab({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) 
                       const b = r.leave!.to > dates[dates.length - 1]! ? dates[dates.length - 1]! : r.leave!.to;
                       const i = dates.indexOf(a);
                       const n = daysBetween(a, b) + 1;
-                      const c = r.leave!.leaveTypeId === 'lt-tahunan' || r.leave!.leaveTypeId === 'lt-bersama' ? '#7DB213' : r.leave!.leaveTypeId === 'lt-sakit' ? '#2F6FE4' : '#A16207';
+                      const c = ['TAHUNAN', 'BERSAMA'].includes(codeOf(r.leave!.leaveTypeId)) ? '#7DB213' : codeOf(r.leave!.leaveTypeId) === 'SAKIT' ? '#2F6FE4' : '#A16207';
                       const pending = r.status === 'MENUNGGU';
                       return (
                         <span key={r.id} title={`${e!.name} · ${lt.get(r.leave!.leaveTypeId)?.name} · ${fmtDate(r.leave!.from)} – ${fmtDate(r.leave!.to)}${pending ? ' · menunggu' : ''}`} className="absolute top-[5px] box-border h-4 overflow-hidden rounded-[5px] px-1 text-[10px] leading-[14px] font-semibold whitespace-nowrap" style={{ left: `calc(${(i / dates.length) * 100}% + 1px)`, width: `calc(${(n / dates.length) * 100}% - 2px)`, ...(pending ? { border: `1.5px dashed ${c}`, background: `${c}1A`, color: 'var(--color-foreground)' } : { background: c, color: inkOn(c) }) }}>
@@ -518,7 +521,7 @@ function LedgerPanel({ e, today, requests, auto, onClose }: { e: EmployeeRow; to
             className="flex flex-col gap-2"
             onSubmit={(ev) => {
               ev.preventDefault();
-              adjust.mutate({ employeeId: e.id, leaveTypeId: 'lt-tahunan', amount, note }, { onSuccess: () => (setOpen(false), setNote('')) });
+              adjust.mutate({ employeeId: e.id, leaveTypeId: lookups.data?.leaveTypes.find((t) => t.code === 'TAHUNAN')?.id ?? '', amount, note }, { onSuccess: () => (setOpen(false), setNote('')) });
             }}
           >
             <span className="flex items-center gap-2 text-xs">

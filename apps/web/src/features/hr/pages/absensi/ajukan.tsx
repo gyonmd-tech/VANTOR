@@ -80,7 +80,7 @@ function LeaveForm({ lead, onSent }: { lead: string; onSent: (r: HrRequestRow) =
   const all = useHrRequests({});
   const employees = useEmployees();
   const today = lookups.data?.today ?? '';
-  const [type, setType] = useState('lt-tahunan');
+  const [picked, setType] = useState<string | null>(null);
   const [offset, setOffset] = useState(1);
   const month = today ? addMonths(today.slice(0, 7), offset) : '';
   const first = month ? `${month}-01` : '';
@@ -90,6 +90,9 @@ function LeaveForm({ lead, onSent }: { lead: string; onSent: (r: HrRequestRow) =
   const [to, setTo] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const L = lookups.data;
+  // Leave types are matched by code (sample ids and server ids differ).
+  const idOf = (code: string) => L?.leaveTypes.find((t) => t.code === code)?.id ?? code;
+  const type = picked ?? idOf('TAHUNAN');
   const lt = L?.leaveTypes.find((t) => t.id === type);
   const red = new Map((L?.holidays ?? []).filter((h) => h.kind !== 'PERUSAHAAN').map((h) => [h.date, h]));
   const schedOf = (d: string) => (sched.data ?? []).find((x) => x.date === d);
@@ -116,18 +119,18 @@ function LeaveForm({ lead, onSent }: { lead: string; onSent: (r: HrRequestRow) =
       ? ''
       : lt.deductsAnnual
         ? `Kamu libur ${count!.calendarDays} hari, tapi jatah cuti yang terpakai cuma ${count!.workDays} hari${count!.calendarDays > count!.workDays ? ' — tanggal merah & hari libur shift tidak dihitung' : ''}.`
-        : lt.id === 'lt-sakit'
+        : lt.code === 'SAKIT'
           ? `Kamu izin sakit ${count!.workDays} hari kerja. Tidak memotong cuti tahunan. Foto surat dokter bisa dikirim belakangan.`
           : `${lt.name}: ${count!.workDays} hari kerja${lt.quotaDays ? ` (jatah ${lt.quotaLabel})` : ''}. Tidak memotong cuti tahunan.`;
   const offsetCells = first ? weekday(first) : 0;
-  const others = (L?.leaveTypes ?? []).filter((t) => t.active && !['lt-tahunan', 'lt-sakit', 'lt-bersama'].includes(t.id) && (t.appliesTo === 'SEMUA' || t.appliesTo === me.data?.gender));
+  const others = (L?.leaveTypes ?? []).filter((t) => t.active && !['TAHUNAN', 'SAKIT', 'BERSAMA'].includes(t.code) && (t.appliesTo === 'SEMUA' || t.appliesTo === me.data?.gender));
   return (
     <div className="flex flex-col gap-3.5">
       <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Jenis cuti">
         {[
-          { id: 'lt-tahunan', icon: '☀', name: 'Cuti tahunan', sub: `sisa ${left} hari`, c: '#7DB213' },
-          { id: 'lt-sakit', icon: '✚', name: 'Sakit', sub: 'surat bisa nyusul', c: '#2F6FE4' },
-          { id: others.some((o) => o.id === type) ? type : (others[0]?.id ?? 'lt-nikah'), icon: '✉', name: 'Izin', sub: 'nikah, duka, dll.', c: '#A16207' },
+          { id: idOf('TAHUNAN'), icon: '☀', name: 'Cuti tahunan', sub: `sisa ${left} hari`, c: '#7DB213' },
+          { id: idOf('SAKIT'), icon: '✚', name: 'Sakit', sub: 'surat bisa nyusul', c: '#2F6FE4' },
+          { id: others.some((o) => o.id === type) ? type : (others[0]?.id ?? idOf('NIKAH')), icon: '✉', name: 'Izin', sub: 'nikah, duka, dll.', c: '#A16207' },
         ].map((o, i) => {
           const on = i === 2 ? others.some((x) => x.id === type) : type === o.id;
           return (

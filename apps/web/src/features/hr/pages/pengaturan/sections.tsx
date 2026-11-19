@@ -17,12 +17,12 @@ const Loading = () => <p className="text-sm text-muted">Memuat…</p>;
 // ── 1. Jenis cuti & izin ────────────────────────────────────────────────────────────────────
 export function JenisCuti() {
   const lookups = useHrLookups();
-  const [sel, setSel] = useState('lt-tahunan');
+  const [sel, setSel] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const update = useUpdateLeaveType();
   if (!lookups.data) return <Loading />;
   const types = lookups.data.leaveTypes;
-  const t = types.find((x) => x.id === sel) ?? types[0]!;
+  const t = types.find((x) => x.id === sel) ?? types.find((x) => x.code === 'TAHUNAN') ?? types[0]!;
   return (
     <div className="flex flex-col gap-3">
       <SectionHead title="Jenis cuti & izin" desc="Atur jatah, siapa yang berhak, dan apakah memotong cuti tahunan. Perubahan berlaku untuk pengajuan berikutnya." />
@@ -84,7 +84,7 @@ function LeaveTypeEditor({ t, saved, setSaved }: { t: LeaveTypeDto; saved: boole
   const [d, setD] = useState(t);
   const set = <K extends keyof LeaveTypeDto>(k: K, v: LeaveTypeDto[K]) => (setD({ ...d, [k]: v }), setSaved(false));
   const dirty = countDiff(d, t);
-  const annual = t.id === 'lt-tahunan';
+  const annual = t.code === 'TAHUNAN';
   const ex = (() => {
     if (!annual || d.quotaDays === null) return [];
     const join = '2026-02-12';

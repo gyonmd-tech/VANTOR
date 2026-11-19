@@ -20,6 +20,7 @@ import { AuditService } from '../../platform/audit/audit.service.js';
 import type { Actor } from '../../platform/auth/actor.js';
 import { toHoliday, toShift } from './schedule.service.js';
 import { HrSettingsService } from './settings.service.js';
+import { toLeaveType } from './leave.service.js';
 
 type DepRow = { id: string; name: string; parentId: string | null; color: string; headEmployeeId: string | null };
 type PosRow = { id: string; name: string; level: string; departmentId: string; seats: number };
@@ -64,7 +65,7 @@ export class HrOrgService {
 
   async lookups(actor: Actor): Promise<HrOrgLookupsDto> {
     const year = Number(todayWib().slice(0, 4));
-    const [branches, departments, positions, fields, shifts, holidays] = await Promise.all([
+    const [branches, departments, positions, fields, shifts, holidays, leaveTypes] = await Promise.all([
       this.settings.branches(actor.companyId),
       this.prisma.hrDepartment.findMany({ where: { companyId: actor.companyId }, orderBy: { code: 'asc' } }),
       this.prisma.hrPosition.findMany({ where: { companyId: actor.companyId }, orderBy: { name: 'asc' } }),
@@ -72,8 +73,9 @@ export class HrOrgService {
       this.prisma.hrShift.findMany({ where: { companyId: actor.companyId }, orderBy: { code: 'asc' } }),
       // Last, this and next year — enough for every calendar the pages show.
       this.prisma.hrHoliday.findMany({ where: { companyId: actor.companyId, date: { gte: new Date(`${year - 1}-01-01`), lte: new Date(`${year + 1}-12-31`) } }, orderBy: { date: 'asc' } }),
+      this.prisma.hrLeaveType.findMany({ where: { companyId: actor.companyId }, orderBy: [{ active: 'desc' }, { createdAt: 'asc' }] }),
     ]);
-    return { today: todayWib(), branches, departments: departments.map(toDepartment), positions: positions.map(toPosition), customFields: fields.map(toCustomField), shifts: shifts.map(toShift), holidays: holidays.map(toHoliday) };
+    return { today: todayWib(), branches, departments: departments.map(toDepartment), positions: positions.map(toPosition), customFields: fields.map(toCustomField), shifts: shifts.map(toShift), holidays: holidays.map(toHoliday), leaveTypes: leaveTypes.map(toLeaveType) };
   }
 
   private async assertParent(tx: Tx, companyId: string, id: string | null, parentId: string | null): Promise<void> {

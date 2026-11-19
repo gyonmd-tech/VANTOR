@@ -69,6 +69,7 @@ async function main() {
     console.log('HR demo employees already present.');
     await seedSchedule(company.id);
     await seedAttendance(company.id);
+    await seedLeave(company.id);
     return;
   }
   const crypto = new HrCrypto(new AppConfig());
@@ -158,6 +159,7 @@ async function main() {
   console.log(`HR demo data: ${DEPS.length} departments, ${poss.size} positions, ${people.length} employees.`);
   await seedSchedule(company.id);
   await seedAttendance(company.id);
+  await seedLeave(company.id);
 }
 
 // ── B4: shifts, holiday calendar, published schedule (60 days back, 45 ahead) ───────────────
@@ -288,4 +290,58 @@ async function seedAttendance(companyId: string) {
     await prisma.hrMachinePin.create({ data: { deviceId: id, pin: '199', companyId, employeeId: null, nameOnDevice: 'TAMU' } });
   }
   console.log(`HR attendance: ${rows.length} taps, ${Object.keys(LOCATIONS).length} branch locations, 1 machine.`);
+}
+
+
+// ── B6: leave types (HR edits them; the demo starts from these) and a few requests ─────────────
+type LT = [code: string, name: string, color: string, quota: number | null, label: string, deducts: boolean, proof: string, applies: 'SEMUA' | 'L' | 'P', eligible: number, prorata: boolean, carry: number, carryExp: string | null, neg: boolean, half: boolean, notice: number, maxC: number | null, active: boolean, note: string];
+const LEAVE_TYPES: LT[] = [
+  ['TAHUNAN', 'Cuti tahunan', '#7DB213', 12, '12 hari / tahun', true, 'tidak', 'SEMUA', 12, true, 6, '03-31', false, true, 3, 6, true, 'prorata · sisa dibawa 6 hari'],
+  ['SAKIT', 'Sakit', '#2F6FE4', null, 'sesuai surat', false, 'surat dokter > 1 hari', 'SEMUA', 0, false, 0, null, false, false, 0, null, true, 'surat boleh menyusul 3 hari'],
+  ['NIKAH', 'Menikah', '#A16207', 3, '3 hari', false, 'undangan / buku nikah', 'SEMUA', 0, false, 0, null, false, false, 7, 3, true, 'UU 13/2003 ps. 93'],
+  ['NIKAH_ANAK', 'Menikahkan anak', '#A16207', 2, '2 hari', false, 'undangan', 'SEMUA', 0, false, 0, null, false, false, 7, 2, true, ''],
+  ['ISTRI_MELAHIRKAN', 'Istri melahirkan / keguguran', '#A16207', 2, '2 hari', false, 'surat bidan / RS', 'L', 0, false, 0, null, false, false, 0, 2, true, ''],
+  ['DUKA', 'Duka keluarga inti', '#A16207', 2, '2 hari', false, 'tidak wajib', 'SEMUA', 0, false, 0, null, false, false, 0, 2, true, 'suami/istri, orang tua, mertua, anak'],
+  ['MELAHIRKAN', 'Melahirkan', '#BE185D', 90, '3 bulan', false, 'surat dokter / bidan', 'P', 0, false, 0, null, false, false, 30, 90, true, '1,5 bln sebelum & sesudah'],
+  ['BERSAMA', 'Cuti bersama', '#5B6270', null, 'ikut kalender', true, '—', 'SEMUA', 0, false, 0, null, true, false, 0, null, true, 'diambil dari kalender libur'],
+  ['TANPA_UPAH', 'Izin tanpa upah', '#5B6270', 5, 'maks 5 hari', false, 'alasan', 'SEMUA', 0, false, 0, null, false, false, 1, 5, true, 'dipotong di penggajian (HRD-2)'],
+];
+
+async function seedLeave(companyId: string) {
+  if (await prisma.hrLeaveType.count({ where: { companyId } })) {
+    console.log('HR leave already present — nothing to do.');
+    return;
+  }
+  const ids = new Map<string, string>();
+  for (const [code, name, color, quota, label, deducts, proof, applies, eligible, prorata, carry, carryExp, neg, half, notice, maxC, active, note] of LEAVE_TYPES) {
+    const id = uuidv7();
+    ids.set(code, id);
+    await prisma.hrLeaveType.create({ data: { id, companyId, code, name, color, quotaDays: quota, quotaLabel: label, deductsAnnual: deducts, proof, appliesTo: applies, eligibleAfterMonths: eligible, prorata, carryMax: carry, carryExpires: carryExp, allowNegative: neg, allowHalfDay: half, noticeDays: notice, maxConsecutive: maxC, active, note } });
+  }
+  const today = ymd(new Date(Date.now() + 7 * 3_600_000));
+  const emp = async (name: string) => prisma.hrEmployee.findFirst({ where: { companyId, name } });
+  const req = async (employeeId: string, typeCode: string, from: string, to: string, days: number, status: 'MENUNGGU' | 'DISETUJUI', steps: object[], reason: string) => {
+    const id = uuidv7();
+    await prisma.hrRequest.create({
+      data: { id, companyId, kind: 'CUTI', employeeId, status, reason, payload: { leave: { leaveTypeId: ids.get(typeCode)!, from, to, days, halfDay: false, attachment: null } }, steps, waitingRole: status === 'MENUNGGU' ? 'ATASAN' : null, waitingApproverId: status === 'MENUNGGU' ? ((steps[0] as { approverId: string | null }).approverId ?? null) : null, dateFrom: new Date(from), dateTo: new Date(to), closedAt: status === 'DISETUJUI' ? new Date() : null },
+    });
+    return id;
+  };
+  const at = new Date().toISOString();
+  const dewi = await emp('Dewi Santika');
+  if (dewi) {
+    const from = plus(today, 8);
+    const to = plus(today, 9);
+    const id = await req(dewi.id, 'TAHUNAN', from, to, 2, 'MENUNGGU', [{ role: 'ATASAN', approverId: dewi.supervisorId, decision: null, at: null, note: null }], 'Acara keluarga di Bandung');
+    await prisma.hrLeaveLedger.create({ data: { id: uuidv7(), companyId, employeeId: dewi.id, leaveTypeId: ids.get('TAHUNAN')!, date: new Date(today), amount: -2, kind: 'PENDING', note: `Cuti tahunan ${from} – ${to} (menunggu)`, byName: dewi.name, requestId: id } });
+  }
+  const others = await prisma.hrEmployee.findMany({ where: { companyId, active: true, name: { not: 'Dewi Santika' } }, orderBy: { code: 'asc' }, skip: 5, take: 2 });
+  if (others[0]) await req(others[0].id, 'SAKIT', today, plus(today, 1), 2, 'DISETUJUI', [{ role: 'ATASAN', approverId: others[0].supervisorId, decision: 'SETUJU', at, note: null }], 'Demam, surat dokter menyusul');
+  if (others[1]) {
+    const from = plus(today, -20);
+    const to = plus(today, -19);
+    const id = await req(others[1].id, 'TAHUNAN', from, to, 2, 'DISETUJUI', [{ role: 'ATASAN', approverId: others[1].supervisorId, decision: 'SETUJU', at, note: null }], 'Pulang kampung');
+    await prisma.hrLeaveLedger.create({ data: { id: uuidv7(), companyId, employeeId: others[1].id, leaveTypeId: ids.get('TAHUNAN')!, date: new Date(from), amount: -2, kind: 'USE', note: `Cuti tahunan ${from} – ${to}`, byName: 'Sistem', requestId: id } });
+  }
+  console.log(`HR leave: ${LEAVE_TYPES.length} leave types, 3 requests.`);
 }

@@ -2733,9 +2733,13 @@ model HrRequest {
   steps             Json
   waitingRole       String?   @map("waiting_role") @db.VarChar(8)
   waitingApproverId String?   @map("waiting_approver_id") @db.Uuid
+  /// Dates the request covers (leave from–to, overtime/correction/swap day) for range lookups.
+  dateFrom          DateTime? @map("date_from") @db.Date
+  dateTo            DateTime? @map("date_to") @db.Date
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   closedAt          DateTime? @map("closed_at") @db.Timestamptz(6)
 
+  @@index([companyId, kind, status, dateFrom])
   @@index([companyId, status])
   @@index([employeeId, createdAt(sort: Desc)])
   @@index([waitingApproverId])
@@ -2865,5 +2869,59 @@ model HrPeriod {
 
   @@id([companyId, month])
   @@map("periods")
+  @@schema("hr")
+}
+
+// ── M10 B6: leave types & ledger (H6) ────────────────────────────────────────────────────────
+
+model HrLeaveType {
+  id                  String   @id @db.Uuid
+  companyId           String   @map("company_id") @db.Uuid
+  code                String   @db.VarChar(24)
+  name                String   @db.VarChar(60)
+  color               String   @default("#5B6270") @db.VarChar(9)
+  quotaDays           Decimal? @map("quota_days") @db.Decimal(5, 1)
+  quotaLabel          String   @default("") @map("quota_label") @db.VarChar(40)
+  deductsAnnual       Boolean  @default(false) @map("deducts_annual")
+  proof               String   @default("tidak wajib") @db.VarChar(80)
+  appliesTo           String   @default("SEMUA") @map("applies_to") @db.VarChar(6)
+  eligibleAfterMonths Int      @default(0) @map("eligible_after_months")
+  prorata             Boolean  @default(false)
+  carryMax            Decimal  @default(0) @map("carry_max") @db.Decimal(5, 1)
+  carryExpires        String?  @map("carry_expires") @db.VarChar(5)
+  allowNegative       Boolean  @default(false) @map("allow_negative")
+  allowHalfDay        Boolean  @default(false) @map("allow_half_day")
+  noticeDays          Int      @default(0) @map("notice_days")
+  maxConsecutive      Int?     @map("max_consecutive")
+  active              Boolean  @default(true)
+  note                String   @default("") @db.VarChar(120)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("leave_types")
+  @@schema("hr")
+}
+
+/// HR-R06 / ADR-038 §5: a balance is the sum of these rows. GRANT/CARRY/EXPIRE are made once per
+/// year (ref = e.g. GRANT:2026); PENDING rows belong to a waiting request and become USE on approval.
+model HrLeaveLedger {
+  id          String   @id @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  employeeId  String   @map("employee_id") @db.Uuid
+  leaveTypeId String   @map("leave_type_id") @db.Uuid
+  date        DateTime @db.Date
+  amount      Decimal  @db.Decimal(5, 1)
+  kind        String   @db.VarChar(8) // GRANT | CARRY | USE | EXPIRE | ADJUST | PENDING
+  note        String   @db.VarChar(200)
+  byName      String   @map("by_name") @db.VarChar(120)
+  createdBy   String?  @map("created_by") @db.Uuid
+  requestId   String?  @map("request_id") @db.Uuid
+  ref         String?  @db.VarChar(24)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([employeeId, leaveTypeId, ref])
+  @@index([employeeId, leaveTypeId, date])
+  @@index([requestId])
+  @@map("leave_ledger")
   @@schema("hr")
 }

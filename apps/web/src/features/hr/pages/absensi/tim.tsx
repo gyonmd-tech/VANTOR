@@ -129,6 +129,8 @@ function Approval({ r, today, onDone }: { r: HrRequestRow; today: string; onDone
           ? `${fmtDate(r.correction.date, { short: true, today })} · absen ${r.correction.kind === 'OUT' ? 'pulang' : 'masuk'} ${r.correction.time.replace(':', '.')}`
           : '';
   const next = r.steps.slice(r.steps.indexOf(r.waitingFor!) + 1).some((s) => s.role === 'HR');
+  // mutateAsync, not mutate's onSuccess: the card leaves the list (unmounts) once decided, and
+  // React Query skips a per-call onSuccess after unmount — the confirmation would never show.
   const done = (ok: boolean) => onDone(ok ? `${KIND[r.kind]} ${first} disetujui${next ? ' — diteruskan ke HR.' : '.'}` : `${KIND[r.kind]} ${first} ditolak. ${first} dapat pemberitahuan beserta alasannya.`);
   return (
     <article className="flex flex-col gap-2 rounded-[20px] bg-surface p-3.5 shadow-[0_8px_24px_rgb(15_20_27/0.05)]" data-testid="approval">
@@ -164,7 +166,7 @@ function Approval({ r, today, onDone }: { r: HrRequestRow; today: string; onDone
             <button type="button" onClick={() => setRejecting(false)} className="h-10 flex-1 rounded-full bg-background text-[13px]">
               Batal
             </button>
-            <button type="button" disabled={!note.trim() || decide.isPending} onClick={() => decide.mutate({ id: r.id, as: 'ATASAN', input: { decision: 'TOLAK', note } }, { onSuccess: () => done(false) })} className="h-10 flex-1 rounded-full bg-danger text-[13px] font-semibold text-white disabled:opacity-40">
+            <button type="button" disabled={!note.trim() || decide.isPending} onClick={() => void decide.mutateAsync({ id: r.id, as: 'ATASAN', input: { decision: 'TOLAK', note } }).then(() => done(false), () => undefined)} className="h-10 flex-1 rounded-full bg-danger text-[13px] font-semibold text-white disabled:opacity-40">
               Tolak
             </button>
           </div>
@@ -174,7 +176,7 @@ function Approval({ r, today, onDone }: { r: HrRequestRow; today: string; onDone
           <button type="button" onClick={() => setRejecting(true)} className={clsx('h-10 flex-1 rounded-full bg-background text-[13px] font-semibold')}>
             Tolak
           </button>
-          <button type="button" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, as: 'ATASAN', input: { decision: 'SETUJU' } }, { onSuccess: () => done(true) })} className="h-10 flex-[1.4] rounded-full bg-accent text-[13px] font-semibold text-accent-foreground">
+          <button type="button" disabled={decide.isPending} onClick={() => void decide.mutateAsync({ id: r.id, as: 'ATASAN', input: { decision: 'SETUJU' } }).then(() => done(true), () => undefined)} className="h-10 flex-[1.4] rounded-full bg-accent text-[13px] font-semibold text-accent-foreground">
             Setujui
           </button>
         </div>

@@ -59,6 +59,14 @@ export class AbsensiController {
     return this.employees.self(a, me.id);
   }
 
+  /** People in my branch (swap partner picker). */
+  @Get('colleagues')
+  @RequirePermission(P.attendance.self)
+  async colleagues(@CurrentActor() a: Actor): Promise<HrEmployeeRowDto[]> {
+    const me = await selfEmployee(this.prisma, a);
+    return this.employees.colleagues(a, me.branchId);
+  }
+
   @Get('today')
   @RequirePermission(P.attendance.self)
   today(@CurrentActor() a: Actor): Promise<{ day: AttendanceDayDto; events: AttendanceEventDto[]; shift: ShiftDto | null }> {

@@ -30,3 +30,4 @@ export * from './modules';
 export * from './hr';
 export * from './hr-logic';
 export * from './hr-attendance';
+export * from './hr-leave';
