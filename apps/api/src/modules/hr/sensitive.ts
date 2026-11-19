@@ -101,6 +101,12 @@ export class HrSensitiveService {
     return out;
   }
 
+  /** The employee's own address, for their own screen (not a reveal of someone else's data). */
+  async ownAddress(companyId: string, employeeId: string): Promise<string | null> {
+    const r = await this.prisma.hrEmployeeSensitive.findFirst({ where: { companyId, employeeId }, select: { addressEnc: true } });
+    return r ? this.crypto.open(r.addressEnc) : null;
+  }
+
   async masked(companyId: string, employeeId: string): Promise<{ nik: string; npwp: string | null; bankName: string; bankAccount: string; address: string; ptkp: string } | null> {
     const r = await this.prisma.hrEmployeeSensitive.findFirst({ where: { companyId, employeeId } });
     if (!r) return null;

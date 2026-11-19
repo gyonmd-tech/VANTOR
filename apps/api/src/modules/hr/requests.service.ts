@@ -1,60 +1,86 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError, uuidv7 } from '@vantor/domain-kit';
-import { P, type ApprovalStep, type DecisionInput, type HrRequestDto, type HrRequestKind, type HrRequestStatus, type SwapRequestInput } from '@vantor/contracts';
+import { approvalSteps, P, type ApprovalStep, type CorrectionRequestInput, type DecisionInput, type HrRequestDto, type HrRequestKind, type HrRequestStatus, type SwapRequestInput } from '@vantor/contracts';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../platform/audit/audit.service.js';
 import type { Actor } from '../../platform/auth/actor.js';
 import { todayWib } from './org.service.js';
-import { day } from './schedule.service.js';
+import { addDays, day } from './schedule.service.js';
+import { HrAttendanceService } from './attendance.service.js';
+import { HrSettingsService } from './settings.service.js';
+import { selfEmployee, toRequest, type ReqRow } from './self.js';
 
-type ReqRow = { id: string; kind: string; employeeId: string; status: string; reason: string | null; payload: Prisma.JsonValue; steps: Prisma.JsonValue; createdAt: Date };
+export { toRequest } from './self.js';
 type SwapPayload = { swap: NonNullable<HrRequestDto['swap']> };
-
-export const toRequest = (r: ReqRow): HrRequestDto => ({
-  id: r.id,
-  kind: r.kind as HrRequestKind,
-  employeeId: r.employeeId,
-  createdAt: r.createdAt.toISOString(),
-  status: r.status as HrRequestStatus,
-  steps: r.steps as unknown as ApprovalStep[],
-  reason: r.reason,
-  ...(r.payload as object),
-});
-
 const waiting = (steps: ApprovalStep[]) => steps.find((s) => s.decision === null) ?? null;
 
 /**
- * Absensi requests and their approval chain (H6–H8). B4 serves "tukar shift" (colleague, then
- * supervisor); leave, overtime, corrections and data changes join the same table in B5–B6.
+ * Absensi requests and their approval chain (H6–H8): "tukar shift" (B4: colleague, then supervisor)
+ * and "koreksi absen" (B5: supervisor, HR when the rule asks); leave, overtime and data changes join in B6.
  */
 @Injectable()
 export class HrRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly attendance: HrAttendanceService,
+    private readonly settings: HrSettingsService,
   ) {}
 
-  /** The employee record behind the signed-in account (Absensi works on "me"). */
-  async me(actor: Actor, tx: Tx | PrismaService = this.prisma) {
-    const e = await tx.hrEmployee.findFirst({ where: { companyId: actor.companyId, userId: actor.userId, active: true } });
-    if (!e) throw new DomainError('HR_SELF_NOT_LINKED_FORBIDDEN', 'Akunmu belum tersambung ke data karyawan. Hubungi HR.');
-    return e;
+  me(actor: Actor, tx: Tx | PrismaService = this.prisma) {
+    return selfEmployee(tx, actor);
+  }
+
+  /** Rows with who asked (name, job), for lists. */
+  async named(rows: ReqRow[]): Promise<HrRequestDto[]> {
+    const emps = await this.prisma.hrEmployee.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.employeeId))] } }, select: { id: true, name: true, positionId: true } });
+    const pos = await this.prisma.hrPosition.findMany({ where: { id: { in: [...new Set(emps.map((e) => e.positionId))] } }, select: { id: true, name: true } });
+    return rows.map((r) => {
+      const e = emps.find((x) => x.id === r.employeeId);
+      return toRequest(r, e ? { name: e.name, job: pos.find((p) => p.id === e.positionId)?.name ?? '—' } : undefined);
+    });
   }
 
   async mine(actor: Actor): Promise<HrRequestDto[]> {
     const me = await this.me(actor);
-    return (await this.prisma.hrRequest.findMany({ where: { employeeId: me.id }, orderBy: { createdAt: 'desc' }, take: 100 })).map(toRequest);
+    return this.named(await this.prisma.hrRequest.findMany({ where: { employeeId: me.id }, orderBy: { createdAt: 'desc' }, take: 100 }));
   }
 
   /** Requests whose open step is mine (as colleague or supervisor). */
   async waitingForMe(actor: Actor): Promise<HrRequestDto[]> {
     const me = await this.me(actor);
-    return (await this.prisma.hrRequest.findMany({ where: { companyId: actor.companyId, status: 'MENUNGGU', waitingApproverId: me.id }, orderBy: { createdAt: 'asc' }, take: 200 })).map(toRequest);
+    return this.named(await this.prisma.hrRequest.findMany({ where: { companyId: actor.companyId, status: 'MENUNGGU', waitingApproverId: me.id }, orderBy: { createdAt: 'asc' }, take: 200 }));
   }
 
   async list(actor: Actor, f: { status?: HrRequestStatus; kind?: HrRequestKind }): Promise<HrRequestDto[]> {
-    return (await this.prisma.hrRequest.findMany({ where: { companyId: actor.companyId, status: f.status, kind: f.kind }, orderBy: { createdAt: 'desc' }, take: 500 })).map(toRequest);
+    return this.named(await this.prisma.hrRequest.findMany({ where: { companyId: actor.companyId, status: f.status, kind: f.kind }, orderBy: { createdAt: 'desc' }, take: 500 }));
+  }
+
+  /** "Koreksi absen": a missing tap; the supervisor approves (and HR when the rule says so). */
+  async submitCorrection(actor: Actor, b: CorrectionRequestInput): Promise<HrRequestDto> {
+    return this.prisma.tx(async (tx) => {
+      const me = await this.me(actor, tx);
+      const today = todayWib();
+      if (b.date > today) throw new DomainError('HR_CORRECTION_INVALID', 'Tanggalnya belum terjadi.');
+      if (b.date < addDays(today, -31)) throw new DomainError('HR_CORRECTION_INVALID', 'Koreksi paling lama 31 hari ke belakang.');
+      await this.attendance.assertOpen(tx, actor.companyId, b.date);
+      const open = await tx.hrRequest.findFirst({
+        where: { employeeId: me.id, kind: 'KOREKSI', status: 'MENUNGGU', AND: [{ payload: { path: ['correction', 'date'], equals: b.date } }, { payload: { path: ['correction', 'kind'], equals: b.kind } }] },
+      });
+      if (open) throw new DomainError('HR_CORRECTION_CONFLICT', 'Koreksi untuk hari itu sudah diajukan.');
+      const rule = (await this.settings.get(actor.companyId)).approval;
+      // The HR step belongs to nobody in particular: anyone with hr.request.decide may take it.
+      const steps: ApprovalStep[] = approvalSteps('KOREKSI', { rule }).map((role) => ({ role, approverId: role === 'ATASAN' ? me.supervisorId : null, decision: null, at: null, note: null }));
+      const first = steps[0] ?? null;
+      const payload = { correction: { date: b.date, kind: b.kind, time: b.time, why: b.why } };
+      const row = await tx.hrRequest.create({
+        data: { id: uuidv7(), companyId: actor.companyId, kind: 'KOREKSI', employeeId: me.id, status: first ? 'MENUNGGU' : 'DISETUJUI', reason: b.why, payload, steps: steps as unknown as Prisma.InputJsonValue, waitingRole: first?.role ?? null, waitingApproverId: first?.approverId ?? null, closedAt: first ? null : new Date() },
+      });
+      if (!first) await this.apply(tx, actor, toRequest(row));
+      await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: 'KOREKSI', ...payload } });
+      return toRequest(row);
+    });
   }
 
   async submitSwap(actor: Actor, b: SwapRequestInput): Promise<HrRequestDto> {
@@ -128,6 +154,11 @@ export class HrRequestsService {
 
   /** What an approved request changes. Tukar shift: the two published shifts trade places. */
   private async apply(tx: Tx, actor: Actor, q: HrRequestDto): Promise<void> {
+    if (q.correction) {
+      const c = q.correction;
+      await this.attendance.addCorrection(tx, actor, q.employeeId, c.date, c.kind, c.time, `Koreksi disetujui: ${c.why}`.slice(0, 200));
+      return;
+    }
     if (!q.swap) return;
     const { date, withEmployeeId, myShiftId, theirShiftId } = q.swap;
     const cells = await tx.hrScheduleEntry.findMany({ where: { employeeId: { in: [q.employeeId, withEmployeeId] }, date: day(date) } });

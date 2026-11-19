@@ -309,6 +309,9 @@ export type HrRequestDto = {
   swap?: { date: string; withEmployeeId: string; myShiftId: string | null; theirShiftId: string | null };
   correction?: { date: string; kind: 'IN' | 'OUT'; time: string; why: string };
   data?: { field: string; from: string; to: string };
+  /** Filled by the API for lists (who asked, their job). */
+  employeeName?: string;
+  employeeJob?: string;
 };
 
 export const leaveRequestSchema = z

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CorrectionRequestInput, CustomFieldDto, EmployeeCreateInput, HolidayDto, HrBranchDto, HrRole, LeaveTypeDto, ShiftDto, DecisionInput, LeaveRequestInput, OvertimeRequestInput, SwapRequestInput } from '@vantor/contracts';
 import { mockAbsensi, mockHrd } from './mock';
-import { apiHrd } from './api';
+import { apiAbsensi, apiHrd } from './api';
 import { HR_DATA_SOURCE } from '../preview';
 import type { AbsensiData, AccessResolution, HrdData, HrRequestFilter, HrSettingsPatch, TapContext } from './types';
 
@@ -15,7 +15,7 @@ export * from './types';
  * stays on the sample source until its backend task lands.
  */
 export const hrd: HrdData = HR_DATA_SOURCE === 'api' ? { ...mockHrd, ...apiHrd } : mockHrd;
-export const absensi: AbsensiData = mockAbsensi;
+export const absensi: AbsensiData = HR_DATA_SOURCE === 'api' ? { ...mockAbsensi, ...apiAbsensi } : mockAbsensi;
 
 const K = {
   all: ['hr'] as const,

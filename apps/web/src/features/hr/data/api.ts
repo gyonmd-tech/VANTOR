@@ -1,7 +1,20 @@
-import { hrRoleFromCodes, type AccessLogDto, type AccountCreatedDto, type CustomFieldDto, type HolidayDto, type ScheduleDraftDto, type ScheduleEntryDto, type ShiftDto, type HrEmployeeRowDto, type HrOrgLookupsDto, type MeResponse, type NikMatchDto, type RevealDto } from '@vantor/contracts';
+import {
+  hrRoleFromCodes,
+  type AttendanceDayDto,
+  type AttendanceEventDto,
+  type AttendancePointDto,
+  type DeviceDto,
+  type HrBranchDto,
+  type HrRequestDto,
+  type HrSettingsDto,
+  type MachinePinDto,
+  type MonthRowDto,
+  type PeriodStateDto,
+  type TapResultDto,
+  type AccessLogDto, type AccountCreatedDto, type CustomFieldDto, type HolidayDto, type ScheduleDraftDto, type ScheduleEntryDto, type ShiftDto, type HrEmployeeRowDto, type HrOrgLookupsDto, type MeResponse, type NikMatchDto, type RevealDto } from '@vantor/contracts';
 import { api } from '@/lib/api';
 import { mockHrd } from './mock';
-import type { HrdData } from './types';
+import type { AbsensiData, HrdData, HrRequestRow } from './types';
 
 /**
  * HRD over the API: organisation, employees, sensitive data, access log (B3); schedule, shifts and
@@ -9,7 +22,9 @@ import type { HrdData } from './types';
  */
 export const apiHrd: Partial<HrdData> = {
   lookups: async () => {
-    const [org, sample] = await Promise.all([api<HrOrgLookupsDto>('/hr/lookups'), mockHrd.lookups()]);
+    // HR staff read /hr/lookups; an employee on the phone reads the Absensi subset.
+    const org = await api<HrOrgLookupsDto>('/hr/lookups').catch(() => api<HrOrgLookupsDto>('/absensi/lookups'));
+    const sample = await mockHrd.lookups();
     return { ...sample, ...org };
   },
   employees: () => api<HrEmployeeRowDto[]>('/hr/employees'),
@@ -33,4 +48,58 @@ export const apiHrd: Partial<HrdData> = {
   updateShift: (id, patch) => api<ShiftDto>(`/hr/shifts/${id}`, { method: 'PATCH', body: patch }),
   addHoliday: (h) => api<HolidayDto[]>('/hr/holidays', { method: 'POST', body: h }),
   removeHoliday: (date) => api<HolidayDto[]>(`/hr/holidays/${date}`, { method: 'DELETE' }),
+  // B5: attendance, recap, periods, settings, machines.
+  days: (date, employeeIds) => api<AttendanceDayDto[]>('/hr/attendance/days', { query: { date, ...(employeeIds?.length ? { employeeIds: employeeIds.join(',') } : {}) } }),
+  daysRange: (from, to, employeeId) => api<AttendanceDayDto[]>('/hr/attendance/range', { query: { from, to, employeeId } }),
+  events: (date) => api<AttendanceEventDto[]>('/hr/attendance/events', { query: { date } }),
+  attendanceSeries: (from, to) => api<AttendancePointDto[]>('/hr/attendance/series', { query: { from, to } }),
+  monthRecap: (month) => api<MonthRowDto[]>(`/hr/attendance/recap/${month}`),
+  fixDay: async (employeeId, date, kind, time, reason) => {
+    await api<AttendanceEventDto>('/hr/attendance/fix', { method: 'POST', body: { employeeId, date, kind, time, reason } });
+  },
+  period: (month) => api<PeriodStateDto>(`/hr/periods/${month}`),
+  setLeadChecked: (month, leadId, checked) => api<PeriodStateDto>(`/hr/periods/${month}/leads`, { method: 'PUT', body: { leadId, checked } }),
+  confirmAbsent: (month, keys) => api<PeriodStateDto>(`/hr/periods/${month}/confirm-absent`, { method: 'POST', body: { keys } }),
+  closePeriod: (month) => api<PeriodStateDto>(`/hr/periods/${month}/close`, { method: 'POST' }),
+  settings: () => api<HrSettingsDto>('/hr/settings'),
+  saveSettings: (patch) => api<HrSettingsDto>('/hr/settings', { method: 'PATCH', body: patch }),
+  updateBranch: (id, patch) => api<HrBranchDto>(`/hr/branches/${id}`, { method: 'PATCH', body: patch }),
+  devices: () => api<DeviceDto[]>('/hr/devices'),
+  machinePins: () => api<MachinePinDto[]>('/hr/machine-pins'),
+  mapPin: async (pin, employeeId) => {
+    // The page passes the PIN only; find which machine it belongs to.
+    const p = (await api<MachinePinDto[]>('/hr/machine-pins')).find((x) => x.pin === pin);
+    if (!p) throw new Error('ID mesin tidak ditemukan');
+    return api<MachinePinDto>('/hr/machine-pins', { method: 'PUT', body: { deviceId: p.deviceId, pin, employeeId } });
+  },
+};
+
+const toRow = (q: HrRequestDto): HrRequestRow => ({ ...q, employeeName: q.employeeName ?? '—', employeeJob: q.employeeJob ?? '—', waitingFor: q.status === 'MENUNGGU' ? (q.steps.find((s) => s.decision === null) ?? null) : null });
+const notYet = (what: string) => async (): Promise<never> => {
+  throw new Error(`${what} lewat server menyusul di tahap berikutnya (B6). Coba di mode data contoh.`);
+};
+
+/**
+ * Absensi over the API (B4–B5): my day, taps, schedule, history, swap & correction requests and
+ * Tim saya. Leave, overtime and data-change requests arrive with B6.
+ */
+export const apiAbsensi: Partial<AbsensiData> = {
+  me: () => api<HrEmployeeRowDto>('/absensi/me'),
+  mySchedule: (from, to) => api<ScheduleEntryDto[]>('/absensi/schedule', { query: { from, to } }),
+  myDays: (from, to) => api<AttendanceDayDto[]>('/absensi/days', { query: { from, to } }),
+  myToday: () => api<{ day: AttendanceDayDto; events: AttendanceEventDto[]; shift: ShiftDto | null }>('/absensi/today'),
+  tap: (kind, ctx) => api<TapResultDto>('/absensi/tap', { method: 'POST', body: { kind, position: ctx.position, faceScore: ctx.faceScore, online: ctx.online, attempt: ctx.attempt ?? 1, ...(ctx.outsideReason ? { outsideReason: ctx.outsideReason } : {}) } }),
+  myRequests: async () => (await api<HrRequestDto[]>('/absensi/requests')).map(toRow),
+  submitSwap: async (input) => toRow(await api<HrRequestDto>('/absensi/requests/swap', { method: 'POST', body: input })),
+  submitCorrection: async (input) => toRow(await api<HrRequestDto>('/absensi/requests/correction', { method: 'POST', body: input })),
+  submitLeave: notYet('Pengajuan cuti'),
+  submitOvertime: notYet('Pengajuan lembur'),
+  submitDataChange: notYet('Perubahan data'),
+  team: async () => {
+    const t = await api<{ members: HrEmployeeRowDto[]; today: AttendanceDayDto[]; waiting: HrRequestDto[] }>('/absensi/team');
+    return { members: t.members, today: t.today, waiting: t.waiting.map(toRow) };
+  },
+  // Saved taps are sent by the phone itself (tap with online=false); nothing waits on the server.
+  syncQueued: async () => 0,
+  resetToday: async () => undefined,
 };

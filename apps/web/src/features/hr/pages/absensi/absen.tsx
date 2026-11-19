@@ -57,7 +57,7 @@ export function AbsenView() {
     if (!branch || phase === 'libur' || phase === 'selesai') return;
     const position = sim.loc === 'toko' ? { lat: branch.lat + 0.0002, lng: branch.lng } : { lat: branch.lat + 0.00306, lng: branch.lng };
     tap.mutate(
-      { kind: phase === 'masuk' ? 'IN' : 'OUT', ctx: { position, faceScore: sim.face === 'cocok' ? 0.96 : 0.58, online: sim.net === 'ada', outsideReason } },
+      { kind: phase === 'masuk' ? 'IN' : 'OUT', ctx: { position, faceScore: sim.face === 'cocok' ? 0.96 : 0.58, online: sim.net === 'ada', outsideReason, attempt: result && !result.ok && result.problem === 'FACE' ? result.attempt : 1 } },
       { onSuccess: (r) => (setResult(r), setReasonOpen(false), setReason('')) },
     );
   };

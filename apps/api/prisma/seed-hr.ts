@@ -68,6 +68,7 @@ async function main() {
   if (await prisma.hrDepartment.count({ where: { companyId: company.id } })) {
     console.log('HR demo employees already present.');
     await seedSchedule(company.id);
+    await seedAttendance(company.id);
     return;
   }
   const crypto = new HrCrypto(new AppConfig());
@@ -156,6 +157,7 @@ async function main() {
   await prisma.hrDepartment.update({ where: { id: deps.get('GUDANG')! }, data: { headEmployeeId: ids.get('Agus Salim')! } });
   console.log(`HR demo data: ${DEPS.length} departments, ${poss.size} positions, ${people.length} employees.`);
   await seedSchedule(company.id);
+  await seedAttendance(company.id);
 }
 
 // ── B4: shifts, holiday calendar, published schedule (60 days back, 45 ahead) ───────────────
@@ -228,3 +230,62 @@ main()
     process.exitCode = 1;
   })
   .finally(() => void prisma.$disconnect());
+
+
+// ── B5: branch locations, taps for the past 60 days, one attendance machine ───────────────────
+const LOCATIONS: Record<string, [number, number, number, string[]]> = {
+  HO: [-6.2349, 106.9896, 120, ['HP']],
+  'DC-CKR': [-6.3059, 107.1531, 150, ['MESIN']],
+  'TK-BKS': [-6.2383, 106.9756, 100, ['HP', 'MESIN']],
+  'TK-CBT': [-6.2617, 107.0852, 100, ['HP', 'MESIN']],
+  'TK-TMB': [-6.2471, 107.0563, 100, ['HP', 'MESIN']],
+};
+const hm2 = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const at = (date: string, minute: number) => new Date(Date.parse(`${date}T00:00:00+07:00`) + minute * 60_000);
+
+async function seedAttendance(companyId: string) {
+  if (await prisma.hrAttendanceEvent.count({ where: { companyId } })) {
+    console.log('HR attendance already present — nothing to do.');
+    return;
+  }
+  const branches = await prisma.branch.findMany({ where: { companyId } });
+  for (const b of branches) {
+    const loc = LOCATIONS[b.code];
+    if (loc) await prisma.hrBranchAttendance.upsert({ where: { branchId: b.id }, create: { branchId: b.id, companyId, lat: loc[0], lng: loc[1], radiusM: loc[2], methods: loc[3] }, update: {} });
+  }
+  const now = new Date(Date.now() + 7 * 3_600_000);
+  const today = ymd(now);
+  const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const shifts = new Map((await prisma.hrShift.findMany({ where: { companyId } })).map((x) => [x.id, x]));
+  const entries = await prisma.hrScheduleEntry.findMany({ where: { companyId, date: { gte: new Date(plus(today, -60)), lte: new Date(today) }, shiftId: { not: null } } });
+  const rows: { id: string; companyId: string; employeeId: string; at: Date; kind: string; source: string; distanceM: number | null; faceScore: number | null }[] = [];
+  for (const e of entries) {
+    const d = ymd(e.date);
+    const sh = shifts.get(e.shiftId!)!;
+    const start = hm2(sh.start);
+    let end = hm2(sh.end);
+    if (end <= start) end += 1440;
+    const r = rnd();
+    if (r < 0.03) continue; // alpa
+    const inMin = start - 25 + Math.floor(rnd() * 25) + (r < 0.15 ? 8 + Math.floor(rnd() * 30) : 0); // ~12% late
+    if (d === today && inMin > nowMin) continue;
+    const phone = rnd() < 0.7;
+    rows.push({ id: uuidv7(), companyId, employeeId: e.employeeId, at: at(d, inMin), kind: 'IN', source: phone ? 'HP' : 'MESIN', distanceM: phone ? Math.floor(rnd() * 60) : null, faceScore: phone ? 0.85 + rnd() * 0.14 : null });
+    if (rnd() < 0.04) continue; // lupa absen pulang
+    const outMin = end + Math.floor(rnd() * 20) - (rnd() < 0.05 ? 40 : 0) + (rnd() < 0.08 ? 60 + Math.floor(rnd() * 90) : 0);
+    if (d === today || at(d, outMin) > new Date()) continue;
+    rows.push({ id: uuidv7(), companyId, employeeId: e.employeeId, at: at(d, outMin), kind: 'OUT', source: phone ? 'HP' : 'MESIN', distanceM: phone ? Math.floor(rnd() * 60) : null, faceScore: phone ? 0.85 + rnd() * 0.14 : null });
+  }
+  for (let i = 0; i < rows.length; i += 1000) await prisma.hrAttendanceEvent.createMany({ data: rows.slice(i, i + 1000) });
+
+  // One file-import machine at the warehouse with a mapped and an unmapped PIN.
+  const dc = branches.find((b) => b.code === 'DC-CKR');
+  if (dc) {
+    const id = uuidv7();
+    await prisma.hrDevice.create({ data: { id, companyId, code: 'MSN-CKR-01', model: 'ZKTeco K40', branchId: dc.id, method: 'FILE', lastSeenAt: new Date() } });
+    const staff = await prisma.hrEmployee.findMany({ where: { companyId, branchId: dc.id, active: true }, orderBy: { code: 'asc' }, take: 6 });
+    for (const [i, e] of staff.entries()) await prisma.hrMachinePin.create({ data: { deviceId: id, pin: String(101 + i), companyId, employeeId: e.id, nameOnDevice: e.name.split(' ')[0]!.toUpperCase() } });
+    await prisma.hrMachinePin.create({ data: { deviceId: id, pin: '199', companyId, employeeId: null, nameOnDevice: 'TAMU' } });
+  }
+  console.log(`HR attendance: ${rows.length} taps, ${Object.keys(LOCATIONS).length} branch locations, 1 machine.`);
+}

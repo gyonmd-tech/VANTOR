@@ -127,6 +127,18 @@ export class HrEmployeesService {
     return this.rows(actor, list);
   }
 
+  async rowsFor(actor: Actor, ids: string[]): Promise<HrEmployeeRowDto[]> {
+    if (!ids.length) return [];
+    return this.rows(actor, await this.prisma.hrEmployee.findMany({ where: { companyId: actor.companyId, id: { in: ids } }, orderBy: { name: 'asc' } }));
+  }
+
+  /** Data saya: my own row; I always see my own address (NIK and account stay masked on the phone). */
+  async self(actor: Actor, id: string): Promise<HrEmployeeRowDto> {
+    const row = await this.get(actor, id);
+    const address = await this.sensitive.ownAddress(actor.companyId, id);
+    return address === null ? row : { ...row, sensitive: { ...row.sensitive, address } };
+  }
+
   async get(actor: Actor, id: string): Promise<HrEmployeeRowDto> {
     const e = await this.prisma.hrEmployee.findFirst({ where: { id, companyId: actor.companyId } });
     if (!e) throw new DomainError('HR_EMPLOYEE_NOT_FOUND', 'Karyawan tidak ditemukan.');
