@@ -140,7 +140,7 @@ export class HrEmployeesService {
    */
   async colleagues(actor: Actor, branchId: string): Promise<HrEmployeeRowDto[]> {
     const list = await this.prisma.hrEmployee.findMany({ where: { companyId: actor.companyId, branchId, active: true }, orderBy: { name: 'asc' } });
-    return (await this.rows(actor, list)).map((r) => ({ ...r, phone: '', email: null, birthDate: '', sensitive: EMPTY_SENSITIVE, custom: {}, machinePin: null, contract: null, probationEnd: null, userId: null }));
+    return (await this.rows(actor, list)).map((r) => ({ ...r, phone: '', email: null, birthDate: '', joinDate: '', tenureMonths: 0, sensitive: EMPTY_SENSITIVE, custom: {}, machinePin: null, contract: null, probationEnd: null, userId: null, methods: [], workPatternId: '', annualLeft: null, attendancePct: null }));
   }
 
   /** Data saya: my own row; I always see my own address (NIK and account stay masked on the phone). */

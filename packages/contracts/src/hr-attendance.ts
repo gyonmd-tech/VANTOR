@@ -127,6 +127,7 @@ const punch = z.object({
 export const machinePushSchema = z.object({ records: z.array(punch).min(1).max(5000) });
 export type MachinePushInput = z.input<typeof machinePushSchema>;
 /** File import: CSV `pin,waktu[,status][,nama]` or ZKTeco `attlog.dat` (tab-separated). */
-export const machineImportSchema = z.object({ deviceId: z.uuid(), format: z.enum(['CSV', 'ZK_ATTLOG']), content: z.string().min(1).max(5_000_000) });
+/** Max ±1,9 MB so it fits the API's 2 MB request limit (~45.000 taps — a month for 100+ people). */
+export const machineImportSchema = z.object({ deviceId: z.uuid(), format: z.enum(['CSV', 'ZK_ATTLOG']), content: z.string().min(1).max(1_900_000, 'File terlalu besar (maks ±1,9 MB) — impor per bulan.') });
 export type MachineImportInput = z.input<typeof machineImportSchema>;
 export type MachineIngestDto = { received: number; added: number; duplicates: number; unmapped: number; rejected: { line: number; reason: string }[] };

@@ -125,6 +125,14 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
     return selfEmployee(tx, actor);
   }
 
+  /**
+   * Requests of one employee are checked one at a time (overlap, balance, one-per-date), so two
+   * submissions sent together cannot both pass. Held until the transaction ends.
+   */
+  private async lock(tx: Tx, employeeId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`hr-request:${employeeId}`}, 0))`;
+  }
+
   /** Rows with who asked (name, job), for lists. */
   async named(rows: ReqRow[]): Promise<HrRequestDto[]> {
     const emps = await this.prisma.hrEmployee.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.employeeId))] } }, select: { id: true, name: true, positionId: true } });
@@ -154,6 +162,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitCorrection(actor: Actor, b: CorrectionRequestInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       const today = todayWib();
       if (b.date > today) throw new DomainError('HR_CORRECTION_INVALID', 'Tanggalnya belum terjadi.');
       if (b.date < addDays(today, -31)) throw new DomainError('HR_CORRECTION_INVALID', 'Koreksi paling lama 31 hari ke belakang.');
@@ -179,6 +188,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitSwap(actor: Actor, b: SwapRequestInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       if (b.date < todayWib()) throw new DomainError('HR_SWAP_INVALID', 'Tanggalnya sudah lewat.');
       const other = await tx.hrEmployee.findFirst({ where: { id: b.withEmployeeId, companyId: actor.companyId, active: true } });
       if (!other || other.id === me.id) throw new DomainError('HR_SWAP_INVALID', 'Pilih rekan yang masih aktif.');
@@ -206,6 +216,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitLeave(actor: Actor, b: LeaveRequestInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       for (const m of new Set([b.from.slice(0, 7), b.to.slice(0, 7)])) await this.attendance.assertOpen(tx, actor.companyId, `${m}-01`);
       const { type, days } = await this.leave.check(tx, actor.companyId, me.id, b, { byHr: false });
       const steps = await this.steps(tx, actor.companyId, 'CUTI', me.supervisorId, days);
@@ -222,6 +233,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitOvertime(actor: Actor, b: OvertimeRequestInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       const today = todayWib();
       if (b.date < addDays(today, -7) || b.date > addDays(today, 31)) throw new DomainError('HR_OVERTIME_INVALID', 'Tanggal lembur paling lama 7 hari ke belakang atau 31 hari ke depan.');
       await this.attendance.assertOpen(tx, actor.companyId, b.date);
@@ -246,6 +258,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitDataChange(actor: Actor, b: DataChangeInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       const sensitive = b.field === 'Alamat' || b.field === 'Rekening gaji';
       const to = b.field === 'Rekening gaji' ? b.to.replace(/\D/g, '') : b.to;
       if (b.field === 'Rekening gaji' && !/^\d{6,20}$/.test(to)) throw new DomainError('HR_DATA_INVALID', 'Nomor rekening 6–20 angka.');
@@ -267,6 +280,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   /** HR records leave for someone (sick leave phoned in); approved at once, posted to the ledger. */
   async recordLeave(actor: Actor, b: RecordLeaveInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
+      await this.lock(tx, b.employeeId);
       for (const m of new Set([b.from.slice(0, 7), b.to.slice(0, 7)])) await this.attendance.assertOpen(tx, actor.companyId, `${m}-01`);
       const { type, days } = await this.leave.check(tx, actor.companyId, b.employeeId, b, { byHr: true });
       const at = new Date().toISOString();

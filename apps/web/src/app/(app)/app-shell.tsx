@@ -196,7 +196,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <MobileHeader onLogout={logout} />
         </Suspense>
         <main className="min-w-0 flex-1 space-y-4 px-4 pt-2 pb-6 md:px-1 md:pt-1">
-          <ModuleGate>{children}</ModuleGate>
+          {/* The gate reads the URL (usePathname): outside Suspense the production prerender stops. The
+              fallback is the page itself, so the static shell is what it was before the gate. */}
+          <Suspense fallback={children}>
+            <ModuleGate>{children}</ModuleGate>
+          </Suspense>
         </main>
       </div>
     </div>

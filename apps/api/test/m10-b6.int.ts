@@ -144,6 +144,11 @@ describe('HRD › Cuti & lembur di server (B6)', () => {
     await post(a, '/api/v1/hr/leave/adjust', { employeeId: emp.a, leaveTypeId: lt.annual, amount: 1.25, note: 'bukan kelipatan' }).expect(400);
     await post(k, '/api/v1/absensi/requests/leave', { leaveTypeId: lt.annual, from: plus(S0, 8), to: plus(S0, 8) }).expect(422);
     await post(a, '/api/v1/hr/leave/adjust', { employeeId: emp.a, leaveTypeId: lt.annual, amount: left, note: 'kembalikan saldo uji' }).expect(200);
+    // Two identical requests sent at the same moment: exactly one gets through (per-employee lock).
+    const twin = { leaveTypeId: lt.annual, from: plus(S0, 9), to: plus(S0, 9) };
+    const both = await Promise.all([post(k, '/api/v1/absensi/requests/leave', twin), post(k, '/api/v1/absensi/requests/leave', twin)]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    await post(k, `/api/v1/absensi/requests/${(both.find((r) => r.status === 201)!.body as HrRequestDto).id}/cancel`).expect(200);
     // A type with its own yearly quota (2 days): a third day is refused.
     await post(k, '/api/v1/absensi/requests/leave', { leaveTypeId: lt.izin, from: plus(S0, 9), to: plus(S0, 11) }).expect(422);
   });

@@ -4,6 +4,48 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-11-19 — M10 HRD & Absensi
+
+### Ditambahkan
+- **Ruang kerja HRD** (untuk HR):
+  - **Karyawan:** daftar dengan tampilan tersimpan, panel detail, dan karyawan baru dengan pemeriksaan rekrut ulang lewat NIK. Tombol **Buatkan akun** membuat login karyawan; kata sandi sementara hanya tampil sekali.
+  - **Organisasi:** departemen dan jabatan.
+  - **Jadwal shift:** perubahan HR jadi draf dulu, ada "Salin minggu lalu", lalu **Terbitkan**. Karyawan hanya melihat jadwal yang sudah terbit.
+  - **Kehadiran:** papan hari ini, mesin absensi, dan koreksi oleh HR dengan alasan.
+  - **Rekap & tutup periode:** atasan mencentang timnya, HR mengonfirmasi alpa, lalu bulan dikunci.
+  - **Cuti & lembur:** persetujuan tahap HR, catat cuti atas nama karyawan, buku saldo dan penyesuaian beralasan.
+  - **Pengaturan HRD:** jenis cuti, aturan absen, lokasi dan radius cabang, kalender libur, shift, lembur, alur persetujuan, kolom tambahan, mesin absensi.
+  - **Log akses data sensitif.**
+- **Ruang kerja Absensi** (HP karyawan):
+  - **Absen** dengan lokasi dalam radius cabang dan cek wajah 3 kali. Di luar lokasi wajib alasan. Absen tanpa sinyal disimpan lalu dikirim.
+  - **Jadwal saya** dan **Riwayat absen**.
+  - **Ajukan:** cuti dan izin dengan kalender dan sisa saldo, lembur, tukar shift dengan rekan, dan koreksi absen.
+  - **Data saya:** perubahan HP, email, alamat, atau rekening baru berlaku setelah dicek HR. Ada pemberitahuan.
+  - **Tim saya** untuk atasan: tim hari ini, lalu setujui atau tolak dengan alasan wajib.
+- **Alur persetujuan:** rekan (untuk tukar shift), lalu atasan, lalu HR bila aturan memintanya (misalnya cuti lebih dari 3 hari). Saldo cuti ditahan selama menunggu, terpakai saat disetujui, dan dikembalikan saat ditolak atau dibatalkan. Status profil berubah otomatis ke **Cuti** selama cuti berlaku.
+- **Mesin absensi:**
+  - API penerima dengan token per mesin; token tampil sekali dan bisa diganti.
+  - Impor file CSV atau ZKTeco `attlog`.
+  - Data ganda diabaikan. ID mesin yang belum dipetakan disimpan dulu dan masuk sebagai absen setelah dipetakan.
+- **Data sensitif terlindungi:**
+  - NIK, NPWP, rekening, dan alamat disimpan terenkripsi dan tampil tersamar.
+  - Membuka nilai utuh mengikuti peran, kadang wajib alasan, dan selalu tercatat di log akses.
+  - Foto selfie absen dihapus otomatis setelah 90 hari (bisa diatur).
+- **Administrasi › Modul:** nyalakan atau matikan modul perusahaan (termasuk HRD dan Absensi). Menu, halaman, API, dan alat Asisten AI ikut, dan ketergantungan antarmodul dijaga.
+- **Asisten AI:** pertanyaan baru tentang kehadiran hari ini, cuti tim, sisa cuti saya, jadwal saya, dan kontrak yang segera habis. Data karyawan tidak dikirim ke layanan AI; nama hanya tampil di tabel jawaban.
+- **Kantor 3D:**
+  - **Ruangan baru:** ruang kerja petak, ruang HRD dan wawancara, lobi dengan mesin absen, kantin, ruang olahraga, dan kamar mandi.
+  - **Skin karakter:** rambut dan hijab, baju, aksesori.
+  - **Lima tema** dengan cahaya yang mengikuti jam.
+  - **Staf HRD** bereaksi saat cuti disetujui, jadwal terbit, dan periode dikunci; meja karyawan yang cuti tampak kosong.
+- **Data demo HRD:** `pnpm db:seed` sekarang juga mengisi departemen, ±50 karyawan dengan data pribadi palsu, shift, jadwal, absen 60 hari, satu mesin absensi, jenis cuti, dan beberapa pengajuan.
+
+### Catatan upgrade
+- Jalankan migrasi (`pnpm db:migrate` / `db:deploy`); ada 7 migrasi baru (skema `hr` dan `core.company_modules`).
+- **Produksi wajib mengisi `HR_DATA_KEY`** (lihat `.env.example`). Tanpa kunci ini, data sensitif karyawan tidak bisa disimpan atau dibuka (`HR_KEY_MISSING`). Simpan cadangan kunci ini; kalau kunci hilang, data yang terenkripsi tidak bisa dibuka lagi.
+- Peran bawaan **Manajer HRD, Staf HRD, Atasan, Karyawan** dibuat otomatis saat API dinyalakan. Peran yang sudah ada tidak diubah.
+
+
 ## [0.10.2] — 2026-11-16 — Revisi tampilan
 
 ### Diubah
