@@ -664,7 +664,8 @@ export const mockAbsensi: AbsensiData = {
       }
     }
     if (m.contract && m.contract.end >= s.today) out.push({ id: 'n-kontrak', at: `${s.today}T08:00:00+07:00`, title: `Kontrak kamu berakhir ${m.contract.end.slice(8)}/${m.contract.end.slice(5, 7)}`, body: 'HR akan menghubungi kamu minggu ini untuk membicarakan kelanjutannya.', tone: 'warn', href: null });
-    return out.sort((a, b) => b.at.localeCompare(a.at));
+    // Compare instants, not strings: decisions are stored in UTC (Z), reminders in WIB (+07:00).
+    return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   },
   colleagueDecide: async (requestId, decision) => {
     const s = hrStore();

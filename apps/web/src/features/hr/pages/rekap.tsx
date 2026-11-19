@@ -371,7 +371,7 @@ function Blocker({ n, title, detail, tone, children }: { n: number; title: strin
   return (
     <div className="rounded-xl px-2.5 py-2" style={{ background: `${tone}12`, boxShadow: `inset 3px 0 0 ${tone}` }}>
       <div className="flex items-center gap-2.5">
-        <span className="w-7 text-center text-lg font-bold" style={{ color: tone }}>
+        <span className="w-7 text-center text-lg font-bold" style={{ color: `color-mix(in srgb, ${tone} 78%, black)` }}>
           {n}
         </span>
         <span className="min-w-0 flex-1">

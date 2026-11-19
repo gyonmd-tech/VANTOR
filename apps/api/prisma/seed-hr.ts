@@ -1,6 +1,7 @@
 /**
  * M10 B3: demo HRD data for the seeded company — departments, positions and ~60 employees with
- * sealed (fake) sensitive data. Idempotent: does nothing if the company already has HR departments.
+ * sealed (fake) sensitive data; B4 adds shifts, holidays and a published schedule. Each part is
+ * idempotent: skipped when that data already exists.
  * Run: pnpm --filter @vantor/api db:seed:hr
  */
 import path from 'node:path';
@@ -65,7 +66,10 @@ async function main() {
   const company = await prisma.company.findFirst({ orderBy: { createdAt: 'asc' } });
   if (!company) throw new Error('Run the main seed first (pnpm db:seed)');
   if (await prisma.hrDepartment.count({ where: { companyId: company.id } })) {
-    console.log('HR demo data already present — nothing to do.');
+    console.log('HR demo employees already present.');
+    await seedSchedule(company.id);
+    await seedAttendance(company.id);
+    await seedLeave(company.id);
     return;
   }
   const crypto = new HrCrypto(new AppConfig());
@@ -153,6 +157,73 @@ async function main() {
   await prisma.hrDepartment.update({ where: { id: deps.get('DIREKSI')! }, data: { headEmployeeId: ids.get('Hartono Wijaya')! } });
   await prisma.hrDepartment.update({ where: { id: deps.get('GUDANG')! }, data: { headEmployeeId: ids.get('Agus Salim')! } });
   console.log(`HR demo data: ${DEPS.length} departments, ${poss.size} positions, ${people.length} employees.`);
+  await seedSchedule(company.id);
+  await seedAttendance(company.id);
+  await seedLeave(company.id);
+}
+
+// ── B4: shifts, holiday calendar, published schedule (60 days back, 45 ahead) ───────────────
+const SHIFTS = [
+  ['P', 'Pagi', '07:00', '15:00', '11:30', 60, '#7DB213', false],
+  ['S', 'Siang', '14:00', '22:00', '18:00', 60, '#2F6FE4', false],
+  ['M', 'Middle', '10:00', '18:00', '13:00', 60, '#A16207', false],
+  ['K', 'Kantor', '08:00', '17:00', '12:00', 60, '#6447B5', false],
+  ['G', 'Gudang', '08:00', '17:00', '12:00', 60, '#1F7A4D', false],
+  ['N', 'Malam', '22:00', '06:00', '02:00', 60, '#0F141B', false],
+  ['O', 'Opname', '17:00', '21:00', null, 0, '#4338CA', true],
+] as const;
+const HOLIDAYS: [string, string, string?][] = [
+  ['01-01', 'Tahun Baru'],
+  ['05-01', 'Hari Buruh'],
+  ['06-01', 'Hari Lahir Pancasila'],
+  ['08-17', 'Hari Kemerdekaan'],
+  ['12-24', 'Cuti bersama Natal', 'CUTI_BERSAMA'],
+  ['12-25', 'Natal'],
+];
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const plus = (s: string, n: number) => ymd(new Date(Date.parse(`${s}T00:00:00Z`) + n * 86_400_000));
+
+async function seedSchedule(companyId: string) {
+  if (await prisma.hrShift.count({ where: { companyId } })) {
+    console.log('HR schedule already present — nothing to do.');
+    return;
+  }
+  const code = new Map<string, string>();
+  for (const [c, name, start, end, breakStart, breakMinutes, color, overtime] of SHIFTS) {
+    const id = uuidv7();
+    code.set(c, id);
+    await prisma.hrShift.create({ data: { id, companyId, code: c, name, start, end, breakStart, breakMinutes, color, overtime } });
+  }
+  const today = ymd(new Date(Date.now() + 7 * 3_600_000));
+  const year = Number(today.slice(0, 4));
+  const holidays = new Set<string>();
+  for (const y of [year - 1, year, year + 1])
+    for (const [md, name, kind] of HOLIDAYS) {
+      holidays.add(`${y}-${md}`);
+      await prisma.hrHoliday.create({ data: { companyId, date: new Date(`${y}-${md}`), name, kind: kind ?? 'NASIONAL' } });
+    }
+  const people = await prisma.hrEmployee.findMany({ where: { companyId, active: true }, orderBy: { code: 'asc' }, });
+  const positions = new Map((await prisma.hrPosition.findMany({ where: { companyId } })).map((p) => [p.id, p.name]));
+  const rows: { employeeId: string; date: Date; companyId: string; shiftId: string | null }[] = [];
+  people.forEach((e, idx) => {
+    const pos = positions.get(e.positionId) ?? '';
+    for (let d = plus(today, -60); d <= plus(today, 45); d = plus(d, 1)) {
+      const w = (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 = Monday
+      const n = Math.round((Date.parse(d) - Date.parse('2026-01-05')) / 86_400_000);
+      let c: string | null;
+      if (holidays.has(d)) c = null;
+      else if (pos === 'Satpam') c = (n + idx) % 7 === 3 ? null : Math.floor((n + idx) / 7) % 2 === 0 ? 'P' : 'N';
+      else if (e.workPatternId === 'toko' && pos !== 'Kepala Toko') {
+        const off = (n + idx * 3) % 7;
+        c = off >= 5 ? null : Math.floor((n + idx) / 7) % 2 === 0 ? (idx % 2 ? 'S' : 'P') : idx % 2 ? 'P' : 'S';
+      } else if (pos.includes('Gudang') || pos === 'Sopir' || pos === 'Kenek') c = w <= 5 ? 'G' : null;
+      else c = w <= 4 ? 'K' : null;
+      rows.push({ employeeId: e.id, date: new Date(d), companyId, shiftId: c ? code.get(c)! : null });
+    }
+  });
+  for (let i = 0; i < rows.length; i += 1000) await prisma.hrScheduleEntry.createMany({ data: rows.slice(i, i + 1000) });
+  await prisma.hrSchedulePublication.create({ data: { id: uuidv7(), companyId, publishedBy: (await prisma.user.findFirstOrThrow({ where: { username: 'admin' } })).id, changes: rows.length } });
+  console.log(`HR schedule: ${SHIFTS.length} shifts, ${holidays.size} holidays, ${rows.length} schedule days.`);
 }
 
 main()
@@ -161,3 +232,116 @@ main()
     process.exitCode = 1;
   })
   .finally(() => void prisma.$disconnect());
+
+
+// ── B5: branch locations, taps for the past 60 days, one attendance machine ───────────────────
+const LOCATIONS: Record<string, [number, number, number, string[]]> = {
+  HO: [-6.2349, 106.9896, 120, ['HP']],
+  'DC-CKR': [-6.3059, 107.1531, 150, ['MESIN']],
+  'TK-BKS': [-6.2383, 106.9756, 100, ['HP', 'MESIN']],
+  'TK-CBT': [-6.2617, 107.0852, 100, ['HP', 'MESIN']],
+  'TK-TMB': [-6.2471, 107.0563, 100, ['HP', 'MESIN']],
+};
+const hm2 = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const at = (date: string, minute: number) => new Date(Date.parse(`${date}T00:00:00+07:00`) + minute * 60_000);
+
+async function seedAttendance(companyId: string) {
+  if (await prisma.hrAttendanceEvent.count({ where: { companyId } })) {
+    console.log('HR attendance already present — nothing to do.');
+    return;
+  }
+  const branches = await prisma.branch.findMany({ where: { companyId } });
+  for (const b of branches) {
+    const loc = LOCATIONS[b.code];
+    if (loc) await prisma.hrBranchAttendance.upsert({ where: { branchId: b.id }, create: { branchId: b.id, companyId, lat: loc[0], lng: loc[1], radiusM: loc[2], methods: loc[3] }, update: {} });
+  }
+  const now = new Date(Date.now() + 7 * 3_600_000);
+  const today = ymd(now);
+  const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const shifts = new Map((await prisma.hrShift.findMany({ where: { companyId } })).map((x) => [x.id, x]));
+  const entries = await prisma.hrScheduleEntry.findMany({ where: { companyId, date: { gte: new Date(plus(today, -60)), lte: new Date(today) }, shiftId: { not: null } } });
+  const rows: { id: string; companyId: string; employeeId: string; at: Date; kind: string; source: string; distanceM: number | null; faceScore: number | null }[] = [];
+  for (const e of entries) {
+    const d = ymd(e.date);
+    const sh = shifts.get(e.shiftId!)!;
+    const start = hm2(sh.start);
+    let end = hm2(sh.end);
+    if (end <= start) end += 1440;
+    const r = rnd();
+    if (r < 0.03) continue; // alpa
+    const inMin = start - 25 + Math.floor(rnd() * 25) + (r < 0.15 ? 8 + Math.floor(rnd() * 30) : 0); // ~12% late
+    if (d === today && inMin > nowMin) continue;
+    const phone = rnd() < 0.7;
+    rows.push({ id: uuidv7(), companyId, employeeId: e.employeeId, at: at(d, inMin), kind: 'IN', source: phone ? 'HP' : 'MESIN', distanceM: phone ? Math.floor(rnd() * 60) : null, faceScore: phone ? 0.85 + rnd() * 0.14 : null });
+    if (rnd() < 0.04) continue; // lupa absen pulang
+    const outMin = end + Math.floor(rnd() * 20) - (rnd() < 0.05 ? 40 : 0) + (rnd() < 0.08 ? 60 + Math.floor(rnd() * 90) : 0);
+    if (d === today || at(d, outMin) > new Date()) continue;
+    rows.push({ id: uuidv7(), companyId, employeeId: e.employeeId, at: at(d, outMin), kind: 'OUT', source: phone ? 'HP' : 'MESIN', distanceM: phone ? Math.floor(rnd() * 60) : null, faceScore: phone ? 0.85 + rnd() * 0.14 : null });
+  }
+  for (let i = 0; i < rows.length; i += 1000) await prisma.hrAttendanceEvent.createMany({ data: rows.slice(i, i + 1000) });
+
+  // One file-import machine at the warehouse with a mapped and an unmapped PIN.
+  const dc = branches.find((b) => b.code === 'DC-CKR');
+  if (dc) {
+    const id = uuidv7();
+    await prisma.hrDevice.create({ data: { id, companyId, code: 'MSN-CKR-01', model: 'ZKTeco K40', branchId: dc.id, method: 'FILE', lastSeenAt: new Date() } });
+    const staff = await prisma.hrEmployee.findMany({ where: { companyId, branchId: dc.id, active: true }, orderBy: { code: 'asc' }, take: 6 });
+    for (const [i, e] of staff.entries()) await prisma.hrMachinePin.create({ data: { deviceId: id, pin: String(101 + i), companyId, employeeId: e.id, nameOnDevice: e.name.split(' ')[0]!.toUpperCase() } });
+    await prisma.hrMachinePin.create({ data: { deviceId: id, pin: '199', companyId, employeeId: null, nameOnDevice: 'TAMU' } });
+  }
+  console.log(`HR attendance: ${rows.length} taps, ${Object.keys(LOCATIONS).length} branch locations, 1 machine.`);
+}
+
+
+// ── B6: leave types (HR edits them; the demo starts from these) and a few requests ─────────────
+type LT = [code: string, name: string, color: string, quota: number | null, label: string, deducts: boolean, proof: string, applies: 'SEMUA' | 'L' | 'P', eligible: number, prorata: boolean, carry: number, carryExp: string | null, neg: boolean, half: boolean, notice: number, maxC: number | null, active: boolean, note: string];
+const LEAVE_TYPES: LT[] = [
+  ['TAHUNAN', 'Cuti tahunan', '#7DB213', 12, '12 hari / tahun', true, 'tidak', 'SEMUA', 12, true, 6, '03-31', false, true, 3, 6, true, 'prorata · sisa dibawa 6 hari'],
+  ['SAKIT', 'Sakit', '#2F6FE4', null, 'sesuai surat', false, 'surat dokter > 1 hari', 'SEMUA', 0, false, 0, null, false, false, 0, null, true, 'surat boleh menyusul 3 hari'],
+  ['NIKAH', 'Menikah', '#A16207', 3, '3 hari', false, 'undangan / buku nikah', 'SEMUA', 0, false, 0, null, false, false, 7, 3, true, 'UU 13/2003 ps. 93'],
+  ['NIKAH_ANAK', 'Menikahkan anak', '#A16207', 2, '2 hari', false, 'undangan', 'SEMUA', 0, false, 0, null, false, false, 7, 2, true, ''],
+  ['ISTRI_MELAHIRKAN', 'Istri melahirkan / keguguran', '#A16207', 2, '2 hari', false, 'surat bidan / RS', 'L', 0, false, 0, null, false, false, 0, 2, true, ''],
+  ['DUKA', 'Duka keluarga inti', '#A16207', 2, '2 hari', false, 'tidak wajib', 'SEMUA', 0, false, 0, null, false, false, 0, 2, true, 'suami/istri, orang tua, mertua, anak'],
+  ['MELAHIRKAN', 'Melahirkan', '#BE185D', 90, '3 bulan', false, 'surat dokter / bidan', 'P', 0, false, 0, null, false, false, 30, 90, true, '1,5 bln sebelum & sesudah'],
+  ['BERSAMA', 'Cuti bersama', '#5B6270', null, 'ikut kalender', true, '—', 'SEMUA', 0, false, 0, null, true, false, 0, null, true, 'diambil dari kalender libur'],
+  ['TANPA_UPAH', 'Izin tanpa upah', '#5B6270', 5, 'maks 5 hari', false, 'alasan', 'SEMUA', 0, false, 0, null, false, false, 1, 5, true, 'dipotong di penggajian (HRD-2)'],
+];
+
+async function seedLeave(companyId: string) {
+  if (await prisma.hrLeaveType.count({ where: { companyId } })) {
+    console.log('HR leave already present — nothing to do.');
+    return;
+  }
+  const ids = new Map<string, string>();
+  for (const [code, name, color, quota, label, deducts, proof, applies, eligible, prorata, carry, carryExp, neg, half, notice, maxC, active, note] of LEAVE_TYPES) {
+    const id = uuidv7();
+    ids.set(code, id);
+    await prisma.hrLeaveType.create({ data: { id, companyId, code, name, color, quotaDays: quota, quotaLabel: label, deductsAnnual: deducts, proof, appliesTo: applies, eligibleAfterMonths: eligible, prorata, carryMax: carry, carryExpires: carryExp, allowNegative: neg, allowHalfDay: half, noticeDays: notice, maxConsecutive: maxC, active, note } });
+  }
+  const today = ymd(new Date(Date.now() + 7 * 3_600_000));
+  const emp = async (name: string) => prisma.hrEmployee.findFirst({ where: { companyId, name } });
+  const req = async (employeeId: string, typeCode: string, from: string, to: string, days: number, status: 'MENUNGGU' | 'DISETUJUI', steps: object[], reason: string) => {
+    const id = uuidv7();
+    await prisma.hrRequest.create({
+      data: { id, companyId, kind: 'CUTI', employeeId, status, reason, payload: { leave: { leaveTypeId: ids.get(typeCode)!, from, to, days, halfDay: false, attachment: null } }, steps, waitingRole: status === 'MENUNGGU' ? 'ATASAN' : null, waitingApproverId: status === 'MENUNGGU' ? ((steps[0] as { approverId: string | null }).approverId ?? null) : null, dateFrom: new Date(from), dateTo: new Date(to), closedAt: status === 'DISETUJUI' ? new Date() : null },
+    });
+    return id;
+  };
+  const at = new Date().toISOString();
+  const dewi = await emp('Dewi Santika');
+  if (dewi) {
+    const from = plus(today, 8);
+    const to = plus(today, 9);
+    const id = await req(dewi.id, 'TAHUNAN', from, to, 2, 'MENUNGGU', [{ role: 'ATASAN', approverId: dewi.supervisorId, decision: null, at: null, note: null }], 'Acara keluarga di Bandung');
+    await prisma.hrLeaveLedger.create({ data: { id: uuidv7(), companyId, employeeId: dewi.id, leaveTypeId: ids.get('TAHUNAN')!, date: new Date(today), amount: -2, kind: 'PENDING', note: `Cuti tahunan ${from} – ${to} (menunggu)`, byName: dewi.name, requestId: id } });
+  }
+  const others = await prisma.hrEmployee.findMany({ where: { companyId, active: true, name: { not: 'Dewi Santika' } }, orderBy: { code: 'asc' }, skip: 5, take: 2 });
+  if (others[0]) await req(others[0].id, 'SAKIT', today, plus(today, 1), 2, 'DISETUJUI', [{ role: 'ATASAN', approverId: others[0].supervisorId, decision: 'SETUJU', at, note: null }], 'Demam, surat dokter menyusul');
+  if (others[1]) {
+    const from = plus(today, -20);
+    const to = plus(today, -19);
+    const id = await req(others[1].id, 'TAHUNAN', from, to, 2, 'DISETUJUI', [{ role: 'ATASAN', approverId: others[1].supervisorId, decision: 'SETUJU', at, note: null }], 'Pulang kampung');
+    await prisma.hrLeaveLedger.create({ data: { id: uuidv7(), companyId, employeeId: others[1].id, leaveTypeId: ids.get('TAHUNAN')!, date: new Date(from), amount: -2, kind: 'USE', note: `Cuti tahunan ${from} – ${to}`, byName: 'Sistem', requestId: id } });
+  }
+  console.log(`HR leave: ${LEAVE_TYPES.length} leave types, 3 requests.`);
+}

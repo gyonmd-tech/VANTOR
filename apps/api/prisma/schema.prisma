@@ -2655,3 +2655,273 @@ model HrSensitiveAccessLog {
   @@map("sensitive_access_log")
   @@schema("hr")
 }
+
+// ── M10 B4: shifts, holidays, schedule, requests (H4, H6–H8) ─────────────────────────────────
+
+model HrShift {
+  id           String   @id @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  code         String   @db.VarChar(8)
+  name         String   @db.VarChar(40)
+  start        String   @db.VarChar(5) // HH:MM (WIB)
+  end          String   @db.VarChar(5) // before start = ends the next day
+  breakStart   String?  @map("break_start") @db.VarChar(5)
+  breakMinutes Int      @default(60) @map("break_minutes")
+  color        String   @default("#5B6270") @db.VarChar(9)
+  overtime     Boolean  @default(false)
+  archived     Boolean  @default(false)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("shifts")
+  @@schema("hr")
+}
+
+model HrHoliday {
+  companyId String   @map("company_id") @db.Uuid
+  date      DateTime @db.Date
+  name      String   @db.VarChar(80)
+  kind      String   @db.VarChar(16) // NASIONAL | CUTI_BERSAMA | PERUSAHAAN
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([companyId, date])
+  @@map("holidays")
+  @@schema("hr")
+}
+
+/// One employee-day. shift_id = published (what the employee sees); draft = HR edited it since the
+/// last "Terbitkan", draft_shift_id is the new value (null = off).
+model HrScheduleEntry {
+  employeeId   String   @map("employee_id") @db.Uuid
+  date         DateTime @db.Date
+  companyId    String   @map("company_id") @db.Uuid
+  shiftId      String?  @map("shift_id") @db.Uuid
+  draft        Boolean  @default(false)
+  draftShiftId String?  @map("draft_shift_id") @db.Uuid
+  updatedBy    String?  @map("updated_by") @db.Uuid
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([employeeId, date])
+  @@index([companyId, date])
+  @@index([companyId, draft])
+  @@map("schedule_entries")
+  @@schema("hr")
+}
+
+model HrSchedulePublication {
+  id          String   @id @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  publishedBy String   @map("published_by") @db.Uuid
+  changes     Int
+  publishedAt DateTime @default(now()) @map("published_at") @db.Timestamptz(6)
+
+  @@index([companyId, publishedAt(sort: Desc)])
+  @@map("schedule_publications")
+  @@schema("hr")
+}
+
+/// Requests from Absensi (TUKAR in B4; CUTI/LEMBUR/KOREKSI/DATA follow in B5–B6). steps = the
+/// approval chain; waiting_* mirror the open step so "waiting for me" is an index lookup.
+model HrRequest {
+  id                String    @id @db.Uuid
+  companyId         String    @map("company_id") @db.Uuid
+  kind              String    @db.VarChar(10)
+  employeeId        String    @map("employee_id") @db.Uuid
+  status            String    @db.VarChar(12) // MENUNGGU | DISETUJUI | DITOLAK | DIBATALKAN
+  reason            String?   @db.VarChar(300)
+  payload           Json
+  steps             Json
+  waitingRole       String?   @map("waiting_role") @db.VarChar(8)
+  waitingApproverId String?   @map("waiting_approver_id") @db.Uuid
+  /// Dates the request covers (leave from–to, overtime/correction/swap day) for range lookups.
+  dateFrom          DateTime? @map("date_from") @db.Date
+  dateTo            DateTime? @map("date_to") @db.Date
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(6)
+
+  @@index([companyId, kind, status, dateFrom])
+  @@index([companyId, status])
+  @@index([employeeId, createdAt(sort: Desc)])
+  @@index([waitingApproverId])
+  @@map("requests")
+  @@schema("hr")
+}
+
+// ── M10 B5: attendance (H5) ──────────────────────────────────────────────────────────────────
+
+/// HR rules per company (attendance, overtime, approval); missing row = defaults.
+model HrSettings {
+  companyId  String   @id @map("company_id") @db.Uuid
+  attendance Json
+  overtime   Json
+  approval   Json
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  @@map("settings")
+  @@schema("hr")
+}
+
+/// Where and how a branch takes attendance; missing row = no location yet, phone + machine.
+model HrBranchAttendance {
+  branchId  String   @id @map("branch_id") @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  lat       Float    @default(0)
+  lng       Float    @default(0)
+  radiusM   Int      @default(100) @map("radius_m")
+  methods   String[] @default(["HP", "MESIN"]) @db.VarChar(8)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("branch_attendance")
+  @@schema("hr")
+}
+
+/// Every tap (phone, machine, HR correction). Append-only; a day's status is computed from these.
+model HrAttendanceEvent {
+  id            String   @id @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  employeeId    String   @map("employee_id") @db.Uuid
+  at            DateTime @db.Timestamptz(6)
+  kind          String   @db.VarChar(3) // IN | OUT
+  source        String   @db.VarChar(8) // HP | MESIN | KOREKSI
+  deviceId      String?  @map("device_id") @db.Uuid
+  distanceM     Int?     @map("distance_m")
+  faceScore     Float?   @map("face_score")
+  queued        Boolean  @default(false)
+  outsideReason String?  @map("outside_reason") @db.VarChar(200)
+  hasPhoto      Boolean  @default(false) @map("has_photo")
+  createdBy     String?  @map("created_by") @db.Uuid
+  receivedAt    DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  @@index([employeeId, at])
+  @@index([companyId, at])
+  @@map("attendance_events")
+  @@schema("hr")
+}
+
+/// Selfies from phone taps; deleted after photoRetentionDays (UU PDP: kept only as long as needed).
+model HrAttendancePhoto {
+  eventId   String   @id @map("event_id") @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  data      Bytes
+  takenAt   DateTime @map("taken_at") @db.Timestamptz(6)
+
+  @@index([companyId, takenAt])
+  @@map("attendance_photos")
+  @@schema("hr")
+}
+
+model HrDevice {
+  id         String    @id @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  code       String    @db.VarChar(24)
+  model      String    @db.VarChar(60)
+  branchId   String    @map("branch_id") @db.Uuid
+  method     String    @db.VarChar(4) // API | FILE
+  tokenHash  String?   @unique @map("token_hash") @db.VarChar(64)
+  tokenHint  String?   @map("token_hint") @db.VarChar(8)
+  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("devices")
+  @@schema("hr")
+}
+
+/// A machine's user ID ↔ employee. Punches for an unmapped PIN wait in machine_punches.
+model HrMachinePin {
+  deviceId     String  @map("device_id") @db.Uuid
+  pin          String  @db.VarChar(16)
+  companyId    String  @map("company_id") @db.Uuid
+  employeeId   String? @map("employee_id") @db.Uuid
+  nameOnDevice String  @default("") @map("name_on_device") @db.VarChar(60)
+
+  @@id([deviceId, pin])
+  @@map("machine_pins")
+  @@schema("hr")
+}
+
+/// Raw machine records (dedup key = device + pin + time); event_id is set once the PIN is mapped.
+model HrMachinePunch {
+  deviceId  String   @map("device_id") @db.Uuid
+  pin       String   @db.VarChar(16)
+  at        DateTime @db.Timestamptz(6)
+  companyId String   @map("company_id") @db.Uuid
+  kind      String?  @db.VarChar(3)
+  eventId   String?  @map("event_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([deviceId, pin, at])
+  @@index([deviceId, pin, eventId])
+  @@map("machine_punches")
+  @@schema("hr")
+}
+
+/// Monthly attendance period: supervisors' check-off, confirmed absences, and the closing snapshot.
+model HrPeriod {
+  companyId       String    @map("company_id") @db.Uuid
+  month           String    @db.VarChar(7)
+  leadsChecked    String[]  @default([]) @map("leads_checked") @db.Uuid
+  confirmedAbsent String[]  @default([]) @map("confirmed_absent") @db.VarChar(48)
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedBy        String?   @map("closed_by") @db.Uuid
+  snapshot        Json?
+
+  @@id([companyId, month])
+  @@map("periods")
+  @@schema("hr")
+}
+
+// ── M10 B6: leave types & ledger (H6) ────────────────────────────────────────────────────────
+
+model HrLeaveType {
+  id                  String   @id @db.Uuid
+  companyId           String   @map("company_id") @db.Uuid
+  code                String   @db.VarChar(24)
+  name                String   @db.VarChar(60)
+  color               String   @default("#5B6270") @db.VarChar(9)
+  quotaDays           Decimal? @map("quota_days") @db.Decimal(5, 1)
+  quotaLabel          String   @default("") @map("quota_label") @db.VarChar(40)
+  deductsAnnual       Boolean  @default(false) @map("deducts_annual")
+  proof               String   @default("tidak wajib") @db.VarChar(80)
+  appliesTo           String   @default("SEMUA") @map("applies_to") @db.VarChar(6)
+  eligibleAfterMonths Int      @default(0) @map("eligible_after_months")
+  prorata             Boolean  @default(false)
+  carryMax            Decimal  @default(0) @map("carry_max") @db.Decimal(5, 1)
+  carryExpires        String?  @map("carry_expires") @db.VarChar(5)
+  allowNegative       Boolean  @default(false) @map("allow_negative")
+  allowHalfDay        Boolean  @default(false) @map("allow_half_day")
+  noticeDays          Int      @default(0) @map("notice_days")
+  maxConsecutive      Int?     @map("max_consecutive")
+  active              Boolean  @default(true)
+  note                String   @default("") @db.VarChar(120)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([companyId, code])
+  @@map("leave_types")
+  @@schema("hr")
+}
+
+/// HR-R06 / ADR-038 §5: a balance is the sum of these rows. GRANT/CARRY/EXPIRE are made once per
+/// year (ref = e.g. GRANT:2026); PENDING rows belong to a waiting request and become USE on approval.
+model HrLeaveLedger {
+  id          String   @id @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  employeeId  String   @map("employee_id") @db.Uuid
+  leaveTypeId String   @map("leave_type_id") @db.Uuid
+  date        DateTime @db.Date
+  amount      Decimal  @db.Decimal(5, 1)
+  kind        String   @db.VarChar(8) // GRANT | CARRY | USE | EXPIRE | ADJUST | PENDING
+  note        String   @db.VarChar(200)
+  byName      String   @map("by_name") @db.VarChar(120)
+  createdBy   String?  @map("created_by") @db.Uuid
+  requestId   String?  @map("request_id") @db.Uuid
+  ref         String?  @db.VarChar(24)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([employeeId, leaveTypeId, ref])
+  @@index([employeeId, leaveTypeId, date])
+  @@index([requestId])
+  @@map("leave_ledger")
+  @@schema("hr")
+}

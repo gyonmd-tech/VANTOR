@@ -40,3 +40,15 @@ HRD-1 menambah data karyawan, organisasi, jadwal, kehadiran (HP + mesin absensi)
 
 ## Dependencies
 - ADR-037 (saklar modul), ADR-032 (ruang kerja), ADR-035 (alat Asisten AI), ADR-010 (mesin approval), ADR-011 (Data Hub).
+
+## Amandemen (2026-11-19, saat B4–B6 dibangun)
+Yang dibangun berbeda dari keputusan di atas pada empat titik. Alasannya dicatat di sini supaya HRD-2 tidak salah membaca.
+
+1. **Hari olahan dihitung saat dibaca, bukan disimpan** (§4). Tidak ada `hr.attendance_days`. Status harian dihitung dari jadwal terbit × event × cuti disetujui × libur, memakai `computeAttendanceDay` yang sama dengan web. Tidak ada data turunan yang bisa basi, dan koreksi atau mesin yang terlambat langsung terlihat. Rekap sebulan untuk ±50 orang tetap cepat. Hasil yang dibekukan untuk penggajian adalah **snapshot saat periode ditutup** (`hr.periods.snapshot`). Kalau jumlah karyawan besar membuat rekap lambat, tabel hari bisa ditambahkan nanti sebagai cache tanpa mengubah API.
+2. **Mesin**: penerima memakai `POST /hr/machine/push` dengan header `x-device-token` (§8), mengikuti pola token perangkat POS dan tetap mengikuti saklar modul. Impor file memakai `POST /hr/machine-import` (CSV atau ZKTeco attlog), belum lewat Data Hub. Data mentah disimpan di `hr.machine_punches` (dedup mesin+ID+waktu). ID yang belum dipetakan menunggu dulu dan menjadi event saat dipetakan.
+3. **Persetujuan memakai `hr.requests` sendiri, bukan mesin Approval inti** (ADR-010). Mesin inti menentukan penyetuju menurut **peran**, sedangkan HR butuh **orang tertentu**: atasan karyawan itu sendiri, atau rekan dalam tukar shift. Rantai langkah (REKAN → ATASAN → HR menurut `approvalSteps`) disimpan di satu catatan pengajuan, sesuai ADR-039. Pengajuan HR belum muncul di kotak Approval umum (`/approvals`).
+4. **Atasan = `employees.supervisor_id`** (§6). `hr.supervisor_scopes` (cakupan departemen atau cabang) belum dibuat. Tim saya dan langkah ATASAN memakai atasan langsung.
+
+Buku besar cuti (§5) dibangun sesuai keputusan, dengan dua aturan tambahan:
+- Baris tahunan GRANT/CARRY/EXPIRE dibuat sekali per tahun saat saldo pertama kali dibaca (kunci `ref`).
+- Sisa tahun lalu sudah ikut terhitung di jumlah baris. Karena itu CARRY hanya penanda 0 hari, dan yang dicatat hanya yang hangus.

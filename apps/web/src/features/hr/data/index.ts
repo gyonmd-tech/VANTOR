@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CorrectionRequestInput, CustomFieldDto, EmployeeCreateInput, HolidayDto, HrBranchDto, HrRole, LeaveTypeDto, ShiftDto, DecisionInput, LeaveRequestInput, OvertimeRequestInput, SwapRequestInput } from '@vantor/contracts';
 import { mockAbsensi, mockHrd } from './mock';
-import { apiHrd } from './api';
+import { apiAbsensi, apiHrd } from './api';
 import { HR_DATA_SOURCE } from '../preview';
 import type { AbsensiData, AccessResolution, HrdData, HrRequestFilter, HrSettingsPatch, TapContext } from './types';
 
@@ -15,7 +15,7 @@ export * from './types';
  * stays on the sample source until its backend task lands.
  */
 export const hrd: HrdData = HR_DATA_SOURCE === 'api' ? { ...mockHrd, ...apiHrd } : mockHrd;
-export const absensi: AbsensiData = mockAbsensi;
+export const absensi: AbsensiData = HR_DATA_SOURCE === 'api' ? { ...mockAbsensi, ...apiAbsensi } : mockAbsensi;
 
 const K = {
   all: ['hr'] as const,
@@ -54,7 +54,7 @@ export const useHrLookups = () => useQuery({ queryKey: K.lookups, queryFn: () =>
 export const useEmployees = () => useQuery({ queryKey: K.employees, queryFn: () => hrd.employees() });
 export const useEmployee = (id: string | null) => useQuery({ queryKey: K.employee(id ?? ''), queryFn: () => hrd.employee(id!), enabled: !!id });
 export const useLeaveLedger = (employeeId: string | null, leaveTypeId?: string) => useQuery({ queryKey: K.ledger(employeeId ?? '', leaveTypeId), queryFn: () => hrd.ledger(employeeId!, leaveTypeId), enabled: !!employeeId });
-export const useSchedule = (from: string, to: string) => useQuery({ queryKey: K.schedule(from, to), queryFn: () => hrd.schedule(from, to) });
+export const useSchedule = (from: string, to: string) => useQuery({ queryKey: K.schedule(from, to), queryFn: () => hrd.schedule(from, to), enabled: !!from && !!to });
 export const useAttendanceDays = (date: string) => useQuery({ queryKey: K.days(date), queryFn: () => hrd.days(date) });
 export const useAttendanceRange = (from: string, to: string, employeeId: string | null) => useQuery({ queryKey: K.daysRange(from, to, employeeId ?? ''), queryFn: () => hrd.daysRange(from, to, employeeId!), enabled: !!employeeId });
 export const useAttendanceEvents = (date: string) => useQuery({ queryKey: K.events(date), queryFn: () => hrd.events(date) });

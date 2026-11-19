@@ -1,5 +1,4 @@
-import type { ApprovalRule } from '@vantor/contracts';
-import type { AccountCreatedDto, EmployeeCreateInput, HrEmployeeRowDto } from '@vantor/contracts';
+import type { AccountCreatedDto, AttendancePointDto, EmployeeCreateInput, HrEmployeeRowDto, HrSettingsDto, HrSettingsPatch as HrSettingsPatchDto, MonthRowDto, PeriodStateDto, ScheduleDraftDto, TapResultDto } from '@vantor/contracts';
 import type {
   AccessLogDto,
   AttendanceDayDto,
@@ -54,35 +53,16 @@ export type HrRequestRow = HrRequestDto & {
 
 export type HrRequestFilter = { status?: HrRequestDto['status']; waitingRole?: 'REKAN' | 'ATASAN' | 'HR'; employeeId?: string; approverId?: string };
 
-export type AttendancePoint = { date: string; scheduled: number; onTime: number; late: number; absent: number; leave: number };
+export type AttendancePoint = AttendancePointDto;
 export type AgendaItem = { date: string; kind: 'ULTAH' | 'KONTRAK' | 'PERCOBAAN' | 'LIBUR' | 'PERIODE' | 'DOKUMEN'; title: string; detail: string; employeeId: string | null; urgent: boolean };
-export type ScheduleDraft = { changes: { employeeId: string; date: string; from: string | null; to: string | null }[]; publishedAt: string | null };
+export type ScheduleDraft = ScheduleDraftDto;
 
-export type MonthRow = {
-  employeeId: string;
-  name: string;
-  job: string;
-  branchId: string;
-  branchCode: string;
-  days: AttendanceDayDto[];
-  totals: { present: number; lateCount: number; lateMinutes: number; absent: number; leave: number; overtimeMinutes: number; forgot: number };
-};
-export type PeriodState = {
-  month: string;
-  closed: boolean;
-  closedAt: string | null;
-  leads: { id: string; name: string; team: string; checked: boolean }[];
-  /** `employeeId|date` of absences HR confirmed (kept as alpa, deducted in payroll later). */
-  confirmedAbsent: string[];
-};
+export type MonthRow = MonthRowDto;
+export type PeriodState = PeriodStateDto;
 
-export type HrSettings = {
-  attendance: { graceMinutes: number; faceMin: number; requirePhoto: boolean; allowOutside: boolean; offlineMaxHours: number; photoRetentionDays: number; earliestMinutes: number };
-  overtime: { maxPerDay: number; maxPerWeek: number; minCounted: number; requireRequest: boolean };
-  approval: ApprovalRule;
-};
+export type HrSettings = HrSettingsDto;
 export type HrNotification = { id: string; at: string; title: string; body: string; tone: 'ok' | 'bad' | 'info' | 'warn'; href: string | null };
-export type HrSettingsPatch = { attendance?: Partial<HrSettings['attendance']>; overtime?: Partial<HrSettings['overtime']>; approval?: Partial<ApprovalRule> };
+export type HrSettingsPatch = HrSettingsPatchDto;
 export type AccessResolution = { id: string; action: 'WAJAR' | 'CABUT' | 'TANYA'; at: string };
 
 export interface HrdData {
@@ -145,11 +125,8 @@ export interface HrdData {
   archiveCustomField(id: string, archived: boolean): Promise<CustomFieldDto>;
 }
 
-export type TapContext = { position: { lat: number; lng: number } | null; faceScore: number | null; online: boolean; outsideReason?: string };
-export type TapResult =
-  | { ok: true; event: AttendanceEventDto; queued: boolean }
-  | { ok: false; problem: 'OUTSIDE'; distanceM: number; branchName: string; radiusM: number }
-  | { ok: false; problem: 'FACE'; attempt: number; maxAttempts: number };
+export type TapContext = { position: { lat: number; lng: number } | null; faceScore: number | null; online: boolean; outsideReason?: string; /** Face attempt (1–3) the server asked for. */ attempt?: number };
+export type TapResult = TapResultDto;
 
 export interface AbsensiData {
   me(): Promise<EmployeeRow>;
