@@ -107,6 +107,8 @@ pnpm dev
 
 Buka http://localhost:3000 dan masuk dengan `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` dari `.env`.
 
+`pnpm db:seed` juga mengisi data demo HRD & Absensi: departemen, jabatan, ±50 karyawan (data pribadi palsu dan tersegel), shift, libur, jadwal terbit, tap absen 60 hari, satu mesin absensi, jenis cuti, dan beberapa pengajuan. Setiap bagian dilewati kalau datanya sudah ada, jadi aman dijalankan ulang (`pnpm --filter @vantor/api db:seed:hr` untuk bagian HR saja).
+
 Isi data dummy (800 produk, 300 pelanggan, harga) lewat Data Hub — API harus sedang berjalan:
 
 ```bash

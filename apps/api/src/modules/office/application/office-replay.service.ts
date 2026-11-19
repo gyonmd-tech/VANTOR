@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { HrOfficeFacade } from '../../hr/hr.module.js';
 import { officeDayTag, type OfficeEvent, type OfficeEventKind, type OfficeReplayDaysDto, type OfficeReplayDto } from '@vantor/contracts';
 import { DomainError } from '@vantor/domain-kit';
 import { Prisma } from '../../../generated/prisma/client.js';
@@ -23,7 +24,15 @@ export class OfficeReplayService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly org: OrganizationFacade,
+    private readonly hr: HrOfficeFacade,
   ) {}
+
+  /** The day's share of staff on leave as an office event, when HRD is on and someone is away. */
+  async staffOnLeave(companyId: string, date: string, at: string): Promise<OfficeEvent | null> {
+    const pct = await this.hr.onLeavePct(companyId, date);
+    // 0 % adds nothing (every scene starts with all desks filled); later changes arrive as events.
+    return !pct ? null : { id: `leave-${date}`, kind: 'STAFF_ON_LEAVE', at, branchCode: null, docNo: null, n: pct, amount: null, kpi: null };
+  }
 
   private async rows<T>(sql: Prisma.Sql): Promise<T[]> {
     try {
@@ -83,7 +92,8 @@ export class OfficeReplayService {
       if (e.kind === 'STOCK_BELOW_MIN') return e.branchCode === storeCode || br.get(e.branchCode?.toUpperCase() ?? '')?.kind !== 'STORE';
       return true;
     });
-    const events = [...shown, ...kpiSnapshots(date, all, br)].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+    const leave = await this.staffOnLeave(actor.companyId, date, new Date(`${date}T07:00:00+07:00`).toISOString());
+    const events = [...shown, ...kpiSnapshots(date, all, br), ...(leave ? [leave] : [])].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
     return { date, storeCode, refreshedAt: await this.refreshedAt(), events };
   }
 }

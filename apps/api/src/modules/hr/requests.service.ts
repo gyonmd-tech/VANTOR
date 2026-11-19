@@ -29,6 +29,8 @@ import { selfEmployee, toRequest, type ReqRow } from './self.js';
 import { HrLeaveService } from './leave.service.js';
 import { HrSensitiveService } from './sensitive.js';
 import { UsersFacade } from '../core/users/public/users.facade.js';
+import { OutboxService } from '../../platform/outbox/outbox.service.js';
+import { HrEvents, HrOfficeFacade, hrEvent, systemEvent } from './office.facade.js';
 
 export { toRequest } from './self.js';
 type SwapPayload = { swap: NonNullable<HrRequestDto['swap']> };
@@ -51,7 +53,28 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
     private readonly leave: HrLeaveService,
     private readonly sensitive: HrSensitiveService,
     private readonly users: UsersFacade,
+    private readonly outbox: OutboxService,
+    private readonly office: HrOfficeFacade,
   ) {}
+
+  /** Last share on leave told to Kantor 3D, per company (only changes are sent). */
+  private readonly lastPct = new Map<string, number>();
+
+  /** Leave approved: Kantor 3D hears it, and how many desks stay empty when it covers today. */
+  private async leaveEvents(tx: Tx, actor: Actor, q: { id: string; employeeId: string; days: number; from: string; to: string }): Promise<void> {
+    const e = await tx.hrEmployee.findUnique({ where: { id: q.employeeId }, select: { branchId: true } });
+    await this.outbox.add(tx, hrEvent(actor, HrEvents.LeaveApproved, { branchId: e?.branchId ?? null, aggregate: { type: 'HrRequest', id: q.id }, summary: { days: q.days } }));
+    const today = todayWib();
+    if (q.from <= today && q.to >= today) await this.staffOnLeave(tx, actor.companyId, actor);
+  }
+
+  private async staffOnLeave(db: Tx | PrismaService, companyId: string, actor?: Actor): Promise<void> {
+    const pct = await this.office.onLeavePct(companyId, todayWib(), db);
+    if (pct === null || this.lastPct.get(companyId) === pct) return;
+    this.lastPct.set(companyId, pct);
+    const ev = { aggregate: { type: 'HrCompany', id: companyId }, summary: { pct } };
+    await this.outbox.add(db as Tx, actor ? hrEvent(actor, HrEvents.StaffOnLeaveChanged, ev) : systemEvent(companyId, HrEvents.StaffOnLeaveChanged, ev));
+  }
 
   onModuleInit(): void {
     if (process.env.NODE_ENV === 'test') return;
@@ -76,6 +99,10 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
     for (const e of people) {
       const u = until.get(e.id);
       await this.users.setLeaveStatus(db, e.userId!, u ? u.toISOString().slice(0, 10) : null);
+    }
+    if (!employeeId) {
+      const companies = await db.hrEmployee.findMany({ distinct: ['companyId'], select: { companyId: true } });
+      for (const c of companies) await this.prisma.tx((tx) => this.staffOnLeave(tx, c.companyId));
     }
   }
 
@@ -250,6 +277,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
       });
       await this.leave.post(tx, actor, b.employeeId, row.id, type, b.from, b.to, days, `${type.name} ${b.from} – ${b.to} (dicatat HR)`);
       await this.syncLeaveStatus(tx, b.employeeId);
+      await this.leaveEvents(tx, actor, { id: row.id, employeeId: b.employeeId, days, from: b.from, to: b.to });
       await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: 'CUTI', recordedByHr: true, ...payload } });
       return (await this.named([row]))[0]!;
     });
@@ -319,6 +347,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
       const t = await this.leave.type(tx, actor.companyId, l.leaveTypeId);
       await this.leave.post(tx, actor, q.employeeId, q.id, t, l.from, l.to, l.days);
       await this.syncLeaveStatus(tx, q.employeeId);
+      await this.leaveEvents(tx, actor, { id: q.id, employeeId: q.employeeId, days: l.days, from: l.from, to: l.to });
       return;
     }
     if (q.data) {

@@ -50,4 +50,18 @@ describe('outbox → OfficeEvent (ADR-034)', () => {
     expect(uuidv7Floor(0x0193_4a5b_6c7d)).toBe('01934a5b-6c7d-7000-8000-000000000000');
     expect(uuidv7Floor(Date.now()) < uuidv7Floor(Date.now() + 1000)).toBe(true);
   });
+  it('HRD (M10 B7): tap, cuti, jadwal, tutup periode, porsi cuti — angka saja, tanpa nama', () => {
+    const named = { payload: { employeeName: 'Dewi Santika', nik: '3275000000000001' } };
+    const tap = toOfficeEvent(ev('hr.AttendanceTapped', { ...named, summary: { kind: 'IN', source: 'HP', taps: 1 } }), code)!;
+    expect(tap).toMatchObject({ kind: 'STAFF_TAP', n: 1, branchCode: 'DC-CKR', docNo: null });
+    expect(toOfficeEvent(ev('hr.LeaveApproved', { ...named, summary: { days: 3 } }), code)).toMatchObject({ kind: 'LEAVE_APPROVED', n: 3, docNo: null });
+    expect(toOfficeEvent(ev('hr.SchedulePublished', { summary: { changes: 42 } }), code)).toMatchObject({ kind: 'SCHEDULE_PUBLISHED', n: 42 });
+    expect(toOfficeEvent(ev('hr.PeriodClosed', { aggregate: { type: 'HrPeriod', id: '2026-10', documentNo: '2026-10' } }), code)).toMatchObject({ kind: 'PERIOD_CLOSED', docNo: '2026-10' });
+    const pct = toOfficeEvent(ev('hr.StaffOnLeaveChanged', { summary: { pct: 12 } }), code)!;
+    expect(pct).toMatchObject({ kind: 'STAFF_ON_LEAVE', n: 12, branchCode: null });
+    for (const e of [tap, pct]) {
+      expect(officeEventSchema.parse(e)).toEqual(e);
+      expect(JSON.stringify(e)).not.toMatch(/Dewi|3275/);
+    }
+  });
 });

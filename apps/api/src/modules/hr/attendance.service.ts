@@ -23,6 +23,8 @@ import { addDays, day as dbDate, toShift, ymd } from './schedule.service.js';
 import { HrSettingsService } from './settings.service.js';
 import { selfEmployee } from './self.js';
 import { dayStatusOf } from './leave.service.js';
+import { OutboxService } from '../../platform/outbox/outbox.service.js';
+import { HrEvents, hrEvent } from './office.facade.js';
 
 const WIB_MS = 7 * 3_600_000;
 /** Date and minute-of-day in WIB for an instant. */
@@ -65,6 +67,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly settings: HrSettingsService,
+    private readonly outbox: OutboxService,
   ) {}
 
   onModuleInit(): void {
@@ -310,6 +313,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
       await this.openPeriod(tx, actor.companyId, month);
       await tx.hrPeriod.update({ where: { companyId_month: { companyId: actor.companyId, month } }, data: { closedAt: new Date(), closedBy: actor.userId, snapshot: snapshot as unknown as Prisma.InputJsonValue } });
       await this.audit.record(tx, actor, { action: 'POST', entity: 'hr.period', entityId: month, after: { closed: true, employees: snapshot.length } });
+      await this.outbox.add(tx, hrEvent(actor, HrEvents.PeriodClosed, { aggregate: { type: 'HrPeriod', id: uuidv7(), documentNo: month }, summary: { employees: snapshot.length } }));
     });
     return this.period(actor.companyId, month);
   }
@@ -390,6 +394,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
       const row = await tx.hrAttendanceEvent.create({
         data: { id, companyId: actor.companyId, employeeId: me.id, at, kind: b.kind, source: 'HP', distanceM, faceScore: b.faceScore, queued, outsideReason: distanceM !== null && distanceM > branch.radiusM ? (b.outsideReason ?? null) : null, hasPhoto: !!b.photo, createdBy: actor.userId },
       });
+      await this.outbox.add(tx, hrEvent(actor, HrEvents.AttendanceTapped, { branchId: me.branchId, aggregate: { type: 'HrEmployee', id: me.id }, summary: { kind: b.kind, source: 'HP', taps: 1 } }));
       if (b.photo) await tx.hrAttendancePhoto.create({ data: { eventId: id, companyId: actor.companyId, data: Buffer.from(b.photo.slice(b.photo.indexOf(',') + 1), 'base64'), takenAt: at } });
       return { ok: true as const, event: toEvent(row), queued };
     });

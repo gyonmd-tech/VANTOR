@@ -26,6 +26,17 @@ export function toOfficeEvent(e: DomainEvent, branchCode: (branchId: string | nu
       return s.docType === 'PO' ? { ...base, kind: 'PO_SUBMITTED', amount: amt(s.amount) } : null;
     case 'core.ApprovalApproved':
       return s.docType === 'PO' ? { ...base, kind: 'PO_APPROVED', amount: amt(s.amount) } : null;
+    // M10 B7 — HRD: counts only, never who (OF-R03).
+    case 'hr.AttendanceTapped':
+      return { ...base, kind: 'STAFF_TAP', docNo: null, n: num(s.taps) ?? 1 };
+    case 'hr.LeaveApproved':
+      return { ...base, kind: 'LEAVE_APPROVED', docNo: null, n: num(s.days) };
+    case 'hr.SchedulePublished':
+      return { ...base, kind: 'SCHEDULE_PUBLISHED', docNo: null, n: num(s.changes) };
+    case 'hr.PeriodClosed':
+      return { ...base, kind: 'PERIOD_CLOSED' };
+    case 'hr.StaffOnLeaveChanged':
+      return { ...base, kind: 'STAFF_ON_LEAVE', branchCode: null, docNo: null, n: num(s.pct) };
     case 'inventory.StockPosted':
       // A POS receipt posts its stock once: one customer served.
       return e.aggregate.type === 'POS' && s.movementType === 'POS' ? { ...base, kind: 'STORE_SALE', n: 1 } : null;

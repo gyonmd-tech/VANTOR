@@ -5,6 +5,8 @@ import { CurrentActor, RequirePermission, type Actor } from '../../platform/auth
 import type { PermissionDef } from '../../platform/permissions/permission-registry.js';
 import { EventStreamHub, MAX_STREAMS_PER_USER, type Subscriber } from './application/event-stream.hub.js';
 import { OfficeReplayService } from './application/office-replay.service.js';
+import { HrModule } from '../hr/hr.module.js';
+import { clock } from '@vantor/domain-kit';
 
 export const OFFICE_PERMISSIONS: PermissionDef[] = [{ key: P.office.view, description: 'Kantor 3D: putar ulang hari & pantau langsung (baca saja)' }];
 
@@ -14,7 +16,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Live office feed (ADR-034): Server-Sent Events, read-only, filtered to the viewer's branches. */
 @Controller('events')
 class EventStreamController {
-  constructor(private readonly hub: EventStreamHub) {}
+  constructor(
+    private readonly hub: EventStreamHub,
+    private readonly replays: OfficeReplayService,
+  ) {}
 
   @Get('stream')
   @RequirePermission(P.office.view)
@@ -32,6 +37,10 @@ class EventStreamController {
     const write = (outboxId: string, e: OfficeEvent) => res.write(`id: ${outboxId}\nevent: office\ndata: ${JSON.stringify(e)}\n\n`);
     const sub: Subscriber = { userId: a.userId, companyId: a.companyId, branchIds: new Set(a.branchIds), send: write };
     res.write('retry: 3000\n: tersambung\n\n');
+    // Starting point that no outbox event carries: how many desks are empty for leave today (no id —
+    // it must not move the Last-Event-ID cursor).
+    const leave = await this.replays.staffOnLeave(a.companyId, clock.today(), new Date().toISOString());
+    if (leave) res.write(`event: office\ndata: ${JSON.stringify(leave)}\n\n`);
     if (lastEventId && UUID.test(lastEventId)) {
       for (const { outboxId, event } of await this.hub.since(sub, lastEventId)) write(outboxId, event);
     }
@@ -63,6 +72,7 @@ class OfficeController {
 }
 
 @Module({
+  imports: [HrModule],
   controllers: [EventStreamController, OfficeController],
   providers: [EventStreamHub, OfficeReplayService],
   exports: [EventStreamHub],
