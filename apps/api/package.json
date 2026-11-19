@@ -13,7 +13,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "tsx prisma/seed.ts && tsx prisma/seed-hr.ts",
     "db:seed:hr": "tsx prisma/seed-hr.ts",
     "accounting:replay": "tsc -p tsconfig.build.json && node --enable-source-maps dist/cli/accounting-replay.js"
   },

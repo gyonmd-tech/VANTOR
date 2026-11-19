@@ -562,9 +562,12 @@ export function People({
     });
     // Desks in the cubicle room; two walk to the musholla around Dzuhur
     const [d0, d1] = OFFICE_ROUTINES.dzuhur;
+    // Staff on approved leave today (HRD, M10 B7): their desks stay empty.
+    const away = Math.round((cast.staff.length * (s.onLeavePct ?? 0)) / 100);
     cast.staff.forEach((p, i) => {
       const seat = staffSeats[i];
-      if (!seat) return void (p.root.visible = false);
+      if (!seat || i >= cast.staff.length - away) return void (p.root.visible = false);
+      p.root.visible = true;
       let u = -1;
       if (i < 2) {
         if (h >= d0 && h < d0 + 0.4) u = (h - d0) / 0.4;

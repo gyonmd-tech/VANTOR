@@ -29,6 +29,8 @@ import { selfEmployee, toRequest, type ReqRow } from './self.js';
 import { HrLeaveService } from './leave.service.js';
 import { HrSensitiveService } from './sensitive.js';
 import { UsersFacade } from '../core/users/public/users.facade.js';
+import { OutboxService } from '../../platform/outbox/outbox.service.js';
+import { HrEvents, HrOfficeFacade, hrEvent, systemEvent } from './office.facade.js';
 
 export { toRequest } from './self.js';
 type SwapPayload = { swap: NonNullable<HrRequestDto['swap']> };
@@ -51,7 +53,28 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
     private readonly leave: HrLeaveService,
     private readonly sensitive: HrSensitiveService,
     private readonly users: UsersFacade,
+    private readonly outbox: OutboxService,
+    private readonly office: HrOfficeFacade,
   ) {}
+
+  /** Last share on leave told to Kantor 3D, per company (only changes are sent). */
+  private readonly lastPct = new Map<string, number>();
+
+  /** Leave approved: Kantor 3D hears it, and how many desks stay empty when it covers today. */
+  private async leaveEvents(tx: Tx, actor: Actor, q: { id: string; employeeId: string; days: number; from: string; to: string }): Promise<void> {
+    const e = await tx.hrEmployee.findUnique({ where: { id: q.employeeId }, select: { branchId: true } });
+    await this.outbox.add(tx, hrEvent(actor, HrEvents.LeaveApproved, { branchId: e?.branchId ?? null, aggregate: { type: 'HrRequest', id: q.id }, summary: { days: q.days } }));
+    const today = todayWib();
+    if (q.from <= today && q.to >= today) await this.staffOnLeave(tx, actor.companyId, actor);
+  }
+
+  private async staffOnLeave(db: Tx | PrismaService, companyId: string, actor?: Actor): Promise<void> {
+    const pct = await this.office.onLeavePct(companyId, todayWib(), db);
+    if (pct === null || this.lastPct.get(companyId) === pct) return;
+    this.lastPct.set(companyId, pct);
+    const ev = { aggregate: { type: 'HrCompany', id: companyId }, summary: { pct } };
+    await this.outbox.add(db as Tx, actor ? hrEvent(actor, HrEvents.StaffOnLeaveChanged, ev) : systemEvent(companyId, HrEvents.StaffOnLeaveChanged, ev));
+  }
 
   onModuleInit(): void {
     if (process.env.NODE_ENV === 'test') return;
@@ -77,6 +100,10 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
       const u = until.get(e.id);
       await this.users.setLeaveStatus(db, e.userId!, u ? u.toISOString().slice(0, 10) : null);
     }
+    if (!employeeId) {
+      const companies = await db.hrEmployee.findMany({ distinct: ['companyId'], select: { companyId: true } });
+      for (const c of companies) await this.prisma.tx((tx) => this.staffOnLeave(tx, c.companyId));
+    }
   }
 
   private async steps(db: Tx, companyId: string, kind: 'CUTI' | 'LEMBUR' | 'DATA', supervisorId: string | null, days?: number): Promise<ApprovalStep[]> {
@@ -96,6 +123,14 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
 
   me(actor: Actor, tx: Tx | PrismaService = this.prisma) {
     return selfEmployee(tx, actor);
+  }
+
+  /**
+   * Requests of one employee are checked one at a time (overlap, balance, one-per-date), so two
+   * submissions sent together cannot both pass. Held until the transaction ends.
+   */
+  private async lock(tx: Tx, employeeId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`hr-request:${employeeId}`}, 0))`;
   }
 
   /** Rows with who asked (name, job), for lists. */
@@ -127,6 +162,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitCorrection(actor: Actor, b: CorrectionRequestInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       const today = todayWib();
       if (b.date > today) throw new DomainError('HR_CORRECTION_INVALID', 'Tanggalnya belum terjadi.');
       if (b.date < addDays(today, -31)) throw new DomainError('HR_CORRECTION_INVALID', 'Koreksi paling lama 31 hari ke belakang.');
@@ -152,6 +188,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitSwap(actor: Actor, b: SwapRequestInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       if (b.date < todayWib()) throw new DomainError('HR_SWAP_INVALID', 'Tanggalnya sudah lewat.');
       const other = await tx.hrEmployee.findFirst({ where: { id: b.withEmployeeId, companyId: actor.companyId, active: true } });
       if (!other || other.id === me.id) throw new DomainError('HR_SWAP_INVALID', 'Pilih rekan yang masih aktif.');
@@ -179,6 +216,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitLeave(actor: Actor, b: LeaveRequestInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       for (const m of new Set([b.from.slice(0, 7), b.to.slice(0, 7)])) await this.attendance.assertOpen(tx, actor.companyId, `${m}-01`);
       const { type, days } = await this.leave.check(tx, actor.companyId, me.id, b, { byHr: false });
       const steps = await this.steps(tx, actor.companyId, 'CUTI', me.supervisorId, days);
@@ -195,6 +233,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitOvertime(actor: Actor, b: OvertimeRequestInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       const today = todayWib();
       if (b.date < addDays(today, -7) || b.date > addDays(today, 31)) throw new DomainError('HR_OVERTIME_INVALID', 'Tanggal lembur paling lama 7 hari ke belakang atau 31 hari ke depan.');
       await this.attendance.assertOpen(tx, actor.companyId, b.date);
@@ -219,6 +258,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   async submitDataChange(actor: Actor, b: DataChangeInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
       const me = await this.me(actor, tx);
+      await this.lock(tx, me.id);
       const sensitive = b.field === 'Alamat' || b.field === 'Rekening gaji';
       const to = b.field === 'Rekening gaji' ? b.to.replace(/\D/g, '') : b.to;
       if (b.field === 'Rekening gaji' && !/^\d{6,20}$/.test(to)) throw new DomainError('HR_DATA_INVALID', 'Nomor rekening 6–20 angka.');
@@ -240,6 +280,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   /** HR records leave for someone (sick leave phoned in); approved at once, posted to the ledger. */
   async recordLeave(actor: Actor, b: RecordLeaveInput): Promise<HrRequestDto> {
     return this.prisma.tx(async (tx) => {
+      await this.lock(tx, b.employeeId);
       for (const m of new Set([b.from.slice(0, 7), b.to.slice(0, 7)])) await this.attendance.assertOpen(tx, actor.companyId, `${m}-01`);
       const { type, days } = await this.leave.check(tx, actor.companyId, b.employeeId, b, { byHr: true });
       const at = new Date().toISOString();
@@ -250,6 +291,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
       });
       await this.leave.post(tx, actor, b.employeeId, row.id, type, b.from, b.to, days, `${type.name} ${b.from} – ${b.to} (dicatat HR)`);
       await this.syncLeaveStatus(tx, b.employeeId);
+      await this.leaveEvents(tx, actor, { id: row.id, employeeId: b.employeeId, days, from: b.from, to: b.to });
       await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: 'CUTI', recordedByHr: true, ...payload } });
       return (await this.named([row]))[0]!;
     });
@@ -319,6 +361,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
       const t = await this.leave.type(tx, actor.companyId, l.leaveTypeId);
       await this.leave.post(tx, actor, q.employeeId, q.id, t, l.from, l.to, l.days);
       await this.syncLeaveStatus(tx, q.employeeId);
+      await this.leaveEvents(tx, actor, { id: q.id, employeeId: q.employeeId, days: l.days, from: l.from, to: l.to });
       return;
     }
     if (q.data) {

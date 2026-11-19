@@ -6,6 +6,8 @@ import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js'
 import { AuditService } from '../../platform/audit/audit.service.js';
 import type { Actor } from '../../platform/auth/actor.js';
 import { wib } from './attendance.service.js';
+import { OutboxService } from '../../platform/outbox/outbox.service.js';
+import { HrEvents, systemEvent } from './office.facade.js';
 
 const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 type Punch = { pin: string; at: Date; kind: 'IN' | 'OUT' | null; name?: string };
@@ -64,6 +66,7 @@ export class HrMachinesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async devices(companyId: string): Promise<DeviceDto[]> {
@@ -152,7 +155,7 @@ export class HrMachinesService {
     return n;
   }
 
-  private async ingest(companyId: string, deviceId: string, punches: Punch[]): Promise<Omit<MachineIngestDto, 'rejected'>> {
+  private async ingest(companyId: string, deviceId: string, punches: Punch[], live = false): Promise<Omit<MachineIngestDto, 'rejected'>> {
     let added = 0;
     let duplicates = 0;
     const touched = new Set<string>();
@@ -170,7 +173,9 @@ export class HrMachinesService {
           const m = await tx.hrMachinePin.findUnique({ where: { deviceId_pin: { deviceId, pin } } });
           if (m?.employeeId) await this.resolve(tx, companyId, deviceId, pin, m.employeeId);
         }
-        await tx.hrDevice.update({ where: { id: deviceId }, data: { lastSeenAt: new Date() } });
+        const dev = await tx.hrDevice.update({ where: { id: deviceId }, data: { lastSeenAt: new Date() } });
+        // A machine pushing now is live activity for Kantor 3D; a file import is history.
+        if (live && added) await this.outbox.add(tx, systemEvent(companyId, HrEvents.AttendanceTapped, { branchId: dev.branchId, aggregate: { type: 'HrDevice', id: deviceId }, summary: { source: 'MESIN', taps: added } }));
       },
       { timeoutMs: 120_000 },
     );
@@ -192,7 +197,7 @@ export class HrMachinesService {
       if (!at) rejected.push({ line: i + 1, reason: 'Waktu tidak terbaca' });
       else punches.push({ pin: r.pin, at, kind: r.kind ?? null, name: r.name });
     });
-    return { ...(await this.ingest(d.companyId, d.id, punches)), rejected };
+    return { ...(await this.ingest(d.companyId, d.id, punches, true)), rejected };
   }
 
   async importFile(actor: Actor, b: MachineImportInput): Promise<MachineIngestDto> {

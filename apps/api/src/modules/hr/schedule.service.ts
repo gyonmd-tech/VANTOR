@@ -5,6 +5,8 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../platform/audit/audit.service.js';
 import type { Actor } from '../../platform/auth/actor.js';
+import { OutboxService } from '../../platform/outbox/outbox.service.js';
+import { HrEvents, hrEvent } from './office.facade.js';
 
 export const day = (s: string) => new Date(`${s}T00:00:00Z`);
 export const ymd = (d: Date) => d.toISOString().slice(0, 10);
@@ -23,6 +25,7 @@ export class HrScheduleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   // ── Shifts ────────────────────────────────────────────────────────────────────────────────
@@ -165,7 +168,9 @@ export class HrScheduleService {
     await this.prisma.tx(async (tx) => {
       const n = await tx.$executeRaw(Prisma.sql`UPDATE "hr"."schedule_entries" SET shift_id = draft_shift_id, draft = false, draft_shift_id = NULL, updated_by = ${actor.userId}::uuid, updated_at = now() WHERE company_id = ${actor.companyId}::uuid AND draft`);
       if (!n) throw new DomainError('HR_SCHEDULE_NOTHING', 'Belum ada perubahan jadwal untuk diterbitkan.');
-      await tx.hrSchedulePublication.create({ data: { id: uuidv7(), companyId: actor.companyId, publishedBy: actor.userId, changes: n } });
+      const pubId = uuidv7();
+      await tx.hrSchedulePublication.create({ data: { id: pubId, companyId: actor.companyId, publishedBy: actor.userId, changes: n } });
+      await this.outbox.add(tx, hrEvent(actor, HrEvents.SchedulePublished, { aggregate: { type: 'HrSchedulePublication', id: pubId }, summary: { changes: n } }));
       await this.audit.record(tx, actor, { action: 'POST', entity: 'hr.schedule', after: { published: n } });
     });
     return this.draft(actor.companyId);

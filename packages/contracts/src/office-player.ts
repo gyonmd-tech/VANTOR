@@ -26,6 +26,9 @@ export type OfficeSceneState = {
   /** Supplier deliveries received and store sessions closed today (day missions). */
   grToday: number;
   sessionsClosed: number;
+  /** M10 B7: clock-ins/outs seen today, and the share of staff on leave (their desks stay empty). */
+  tapsToday: number;
+  onLeavePct: number;
   kpi: OfficeKpi | null;
   /** Newest last; the scene shows those younger than a few seconds of real time. */
   bubbles: OfficeBubble[];
@@ -47,6 +50,8 @@ export function initialSceneState(at: string): OfficeSceneState {
     ordersToday: 0,
     grToday: 0,
     sessionsClosed: 0,
+    tapsToday: 0,
+    onLeavePct: 0,
     kpi: null,
     bubbles: [],
     status: {},
@@ -129,6 +134,23 @@ export function reduceOffice(s: OfficeSceneState, e: OfficeEvent): OfficeSceneSt
       break;
     case 'INVOICE_POSTED':
       n.status.adp = 'Mencetak faktur';
+      break;
+    case 'STAFF_TAP':
+      n.tapsToday = s.tapsToday + (e.n ?? 1);
+      n.status.hrd = `${n.tapsToday} absen tercatat hari ini`;
+      break;
+    case 'LEAVE_APPROVED':
+      say('hrd', 'Cuti disetujui');
+      break;
+    case 'SCHEDULE_PUBLISHED':
+      say('hrd', 'Jadwal shift terbit');
+      break;
+    case 'PERIOD_CLOSED':
+      say('hrd', `Rekap ${e.docNo ?? ''} dikunci`.trim());
+      break;
+    case 'STAFF_ON_LEAVE':
+      n.onLeavePct = clamp(e.n ?? 0, 0, 100);
+      if (n.onLeavePct > 0) n.status.hrd = `${n.onLeavePct}% karyawan cuti hari ini`;
       break;
     case 'KPI_SNAPSHOT':
       n.kpi = e.kpi;

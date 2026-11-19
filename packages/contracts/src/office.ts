@@ -159,6 +159,16 @@ export const OFFICE_EVENT_KINDS = [
   'SO_CREATED',
   'INVOICE_POSTED',
   'KPI_SNAPSHOT',
+  /** M10 B7 (HRD): one or more clock-ins/outs at a branch (`n` taps) — background only. */
+  'STAFF_TAP',
+  /** Leave approved (`n` work days). */
+  'LEAVE_APPROVED',
+  /** Shift schedule published (`n` changed days). */
+  'SCHEDULE_PUBLISHED',
+  /** Attendance period locked (`docNo` = YYYY-MM). */
+  'PERIOD_CLOSED',
+  /** Share of active staff on approved leave today (`n` = 0–100 %): their desks stay empty. */
+  'STAFF_ON_LEAVE',
 ] as const;
 export type OfficeEventKind = (typeof OFFICE_EVENT_KINDS)[number];
 
@@ -268,8 +278,16 @@ export function narrate(e: OfficeEvent): Narration | null {
       return line(`Faktur${doc} terbit${amt}.`, 'adp', 1);
     case 'STORE_SALES_HOUR':
       return (e.n ?? 0) >= BUSY_HOUR_RECEIPTS ? line(`Jam ramai di${where || ' toko'}: ${e.n} struk dalam sejam.`, 'kas', 0) : null;
+    case 'LEAVE_APPROVED':
+      return line(`Cuti ${e.n ? `${e.n} hari ` : ''}disetujui HRD.`, 'hrd', 1);
+    case 'SCHEDULE_PUBLISHED':
+      return line(`Jadwal shift terbit${e.n ? ` (${e.n} perubahan)` : ''}.`, 'hrd', 2);
+    case 'PERIOD_CLOSED':
+      return line(`Rekap absen ${e.docNo ?? ''} dikunci HRD.`.replace('  ', ' '), 'hrd', 2);
     case 'STORE_SALE':
     case 'KPI_SNAPSHOT':
+    case 'STAFF_TAP':
+    case 'STAFF_ON_LEAVE':
       return null;
   }
 }
