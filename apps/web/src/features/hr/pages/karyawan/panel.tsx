@@ -1,12 +1,13 @@
 'use client';
 
 import clsx from 'clsx';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ATTENDANCE_METHODS, EMPLOYMENT_TYPES, LEDGER_KINDS, REQUEST_KINDS, sensitiveAccess, type HrDayStatus } from '@vantor/contracts';
 import { Badge } from '@/components/ui';
 import { useAttendanceRange, useCreateAccount, useEmployee, useHrLookups, useHrRequests, useLeaveLedger, useReveal, useViewerRole } from '../../data';
 import { avatarColor, dayName, daysBetween, fmtDate, initialsOf, monthName, tenureLabel } from '../../format';
-import { DayStatusPill, RequestStatusPill, SidePanel } from '../../ui';
+import { DayStatusPill, RequestStatusPill, SidePanel, TabStrip } from '../../ui';
+import { IconAlertCircle, IconCheck, IconChevronRight, IconClose, IconLock } from '@/components/icons';
 
 type Tab = 'ringkasan' | 'diri' | 'pekerjaan' | 'dokumen' | 'kehadiran' | 'riwayat';
 const TABS: { key: Tab; label: string }[] = [
@@ -57,13 +58,13 @@ export function EmployeePanel({ id, position, onPrev, onNext, onClose, onAction 
       <div className="flex items-center gap-1.5">
         <span className="mr-auto text-xs text-muted">{position}</span>
         <IconBtn label="Sebelumnya" onClick={onPrev}>
-          ‹
+          <IconChevronRight size={16} className="rotate-180" />
         </IconBtn>
         <IconBtn label="Berikutnya" onClick={onNext}>
-          ›
+          <IconChevronRight size={16} />
         </IconBtn>
         <IconBtn label="Tutup panel" onClick={onClose} dark>
-          ✕
+          <IconClose size={16} />
         </IconBtn>
       </div>
       {e ? (
@@ -87,15 +88,15 @@ export function EmployeePanel({ id, position, onPrev, onNext, onClose, onAction 
           </div>
           <div className="flex gap-1.5">
             {e.contract ? (
-              <button type="button" onClick={() => onAction(`Perpanjang kontrak ${e.name} — formulirnya menyusul.`)} className="h-[34px] flex-1 rounded-full bg-primary text-[13px] font-semibold text-primary-foreground">
+              <button type="button" onClick={() => onAction(`Perpanjang kontrak ${e.name} — formulirnya menyusul.`)} className="h-[34px] flex-1 rounded-full bg-primary text-[13px] font-semibold text-primary-foreground transition hover:-translate-y-px hover:shadow-card">
                 Perpanjang kontrak
               </button>
             ) : (
-              <button type="button" onClick={() => onAction(`Ubah data ${e.name} — formulirnya menyusul.`)} className="h-[34px] flex-1 rounded-full bg-primary text-[13px] font-semibold text-primary-foreground">
+              <button type="button" onClick={() => onAction(`Ubah data ${e.name} — formulirnya menyusul.`)} className="h-[34px] flex-1 rounded-full bg-primary text-[13px] font-semibold text-primary-foreground transition hover:-translate-y-px hover:shadow-card">
                 Ubah data
               </button>
             )}
-            <button type="button" onClick={() => onAction(`Mutasi ${e.name} — formulirnya menyusul.`)} className="h-[34px] rounded-full bg-surface px-3 text-[13px]">
+            <button type="button" onClick={() => onAction(`Mutasi ${e.name} — formulirnya menyusul.`)} className="h-[34px] rounded-full bg-surface px-3 text-[13px] transition hover:-translate-y-px hover:shadow-card">
               Mutasi
             </button>
             {!e.hasAccount ? (
@@ -127,15 +128,7 @@ export function EmployeePanel({ id, position, onPrev, onNext, onClose, onAction 
     </div>
   );
 
-  const tabs = (
-    <div role="tablist" aria-label="Bagian data karyawan" className="flex gap-0.5 overflow-x-auto text-xs">
-      {TABS.map((t) => (
-        <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={clsx('shrink-0 border-b-2 px-2 py-2.5 whitespace-nowrap', tab === t.key ? 'border-primary font-semibold' : 'border-transparent text-muted hover:text-foreground')}>
-          {t.label}
-        </button>
-      ))}
-    </div>
-  );
+  const tabs = <TabStrip<Tab> label="Bagian data karyawan" className="py-2" value={tab} onChange={setTab} tabs={TABS.map((t) => ({ key: t.key, label: t.label }))} />;
 
   return (
     <>
@@ -206,35 +199,9 @@ export function EmployeePanel({ id, position, onPrev, onNext, onClose, onAction 
             </div>
           </div>
         ) : tab === 'diri' ? (
-          <Rows
-            rows={[
-              ['Nama lengkap', e.name],
-              ['Jenis kelamin', e.gender === 'L' ? 'Laki-laki' : 'Perempuan'],
-              ['Tanggal lahir', fmtDate(e.birthDate)],
-              ['No. HP', e.phone],
-              ['Email', e.email ?? '—'],
-              ['Alamat', <Sensitive key="a" employeeId={e.id} kind="ALAMAT" value={e.sensitive.address} />],
-              ['NIK (KTP)', <Sensitive key="n" employeeId={e.id} kind="NIK" value={e.sensitive.nik} />],
-              ['NPWP', e.sensitive.npwp ?? 'belum ada'],
-              ['PTKP', e.sensitive.ptkp],
-              ...custom(e, lookups.data?.customFields ?? [], 'DIRI'),
-            ]}
-          />
+          <Rows rows={[['Nama lengkap', e.name], ['Jenis kelamin', e.gender === 'L' ? 'Laki-laki' : 'Perempuan'], ['Tanggal lahir', fmtDate(e.birthDate)], ['No. HP', e.phone], ['Email', e.email ?? '—'], ['Alamat', <Sensitive key="a" employeeId={e.id} kind="ALAMAT" value={e.sensitive.address} />], ['NIK (KTP)', <Sensitive key="n" employeeId={e.id} kind="NIK" value={e.sensitive.nik} />], ['NPWP', e.sensitive.npwp ?? 'belum ada'], ['PTKP', e.sensitive.ptkp], ...custom(e, lookups.data?.customFields ?? [], 'DIRI')]} />
         ) : tab === 'pekerjaan' ? (
-          <Rows
-            rows={[
-              ['Departemen', e.departmentName],
-              ['Jabatan · level', `${e.positionName} · ${e.level}`],
-              ['Cabang', e.branchCode],
-              ['Atasan langsung', e.supervisorName ?? '—'],
-              ['Status', EMPLOYMENT_TYPES[e.employmentType]],
-              ['Tanggal masuk', fmtDate(e.joinDate)],
-              ['Cara absen', e.methods.map((m) => ATTENDANCE_METHODS[m]).join(' & ')],
-              ['ID di mesin', e.machinePin ?? '—'],
-              ['Akun Vantor', e.hasAccount ? 'Sudah punya' : 'Belum'],
-              ...custom(e, lookups.data?.customFields ?? [], 'PEKERJAAN'),
-            ]}
-          />
+          <Rows rows={[['Departemen', e.departmentName], ['Jabatan · level', `${e.positionName} · ${e.level}`], ['Cabang', e.branchCode], ['Atasan langsung', e.supervisorName ?? '—'], ['Status', EMPLOYMENT_TYPES[e.employmentType]], ['Tanggal masuk', fmtDate(e.joinDate)], ['Cara absen', e.methods.map((m) => ATTENDANCE_METHODS[m]).join(' & ')], ['ID di mesin', e.machinePin ?? '—'], ['Akun Vantor', e.hasAccount ? 'Sudah punya' : 'Belum'], ...custom(e, lookups.data?.customFields ?? [], 'PEKERJAAN')]} />
         ) : tab === 'dokumen' ? (
           <div className="flex flex-col gap-4">
             {e.contract ? (
@@ -315,9 +282,9 @@ export function EmployeePanel({ id, position, onPrev, onNext, onClose, onAction 
   );
 }
 
-function IconBtn({ label, onClick, dark, children }: { label: string; onClick?: () => void; dark?: boolean; children: string }) {
+function IconBtn({ label, onClick, dark, children }: { label: string; onClick?: () => void; dark?: boolean; children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} disabled={!onClick} onClick={onClick} className={clsx('h-[30px] w-[30px] rounded-full disabled:opacity-35', dark ? 'bg-primary text-primary-foreground' : 'bg-surface')}>
+    <button type="button" aria-label={label} disabled={!onClick} onClick={onClick} className={clsx('flex h-[30px] w-[30px] items-center justify-center rounded-full transition hover:brightness-95 disabled:opacity-35', dark ? 'bg-primary text-primary-foreground' : 'bg-surface')}>
       {children}
     </button>
   );
@@ -327,9 +294,9 @@ const Dt = ({ children }: { children: string }) => <dt className="text-muted">{c
 
 function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-[130px_1fr] gap-x-2.5 gap-y-2 text-[13px]">
+    <dl className="-mx-2 flex flex-col text-[13px]">
       {rows.map(([k, v]) => (
-        <div key={k} className="contents">
+        <div key={k} className="grid grid-cols-[130px_1fr] gap-x-2.5 rounded-lg px-2 py-1.5 transition-colors duration-150 hover:bg-background">
           <Dt>{k}</Dt>
           <dd className="min-w-0 break-words">{v}</dd>
         </div>
@@ -343,7 +310,24 @@ function custom(e: { custom: Record<string, string | number | boolean | null>; p
     .filter((f) => f.section === section && !f.archived && f.type !== 'DOC' && (!f.positionIds.length || f.positionIds.includes(e.positionId)))
     .map((f) => {
       const v = e.custom[f.key];
-      return [f.label, f.sensitive ? '•••• tersamar' : v === null || v === undefined ? <span key={f.key} className="text-muted">belum diisi</span> : typeof v === 'boolean' ? (v ? 'Ya' : 'Tidak') : String(v)];
+      return [
+        f.label,
+        f.sensitive ? (
+          '•••• tersamar'
+        ) : v === null || v === undefined ? (
+          <span key={f.key} className="text-muted">
+            belum diisi
+          </span>
+        ) : typeof v === 'boolean' ? (
+          v ? (
+            'Ya'
+          ) : (
+            'Tidak'
+          )
+        ) : (
+          String(v)
+        ),
+      ];
     });
 }
 
@@ -354,14 +338,14 @@ function Docs({ e, today }: { e: { contract: { end: string; no: number } | null;
     ...(['Kasir', 'Pramuniaga'].includes(e.positionName) ? [{ name: 'Kartu sehat (penjamah pangan)', state: 'bad' as const, note: 'kedaluwarsa' }] : []),
     ...(e.positionName === 'Sopir' ? [{ name: 'SIM B1 Umum', state: 'ok' as const, note: 'berlaku' }] : []),
   ];
-  const mark = { ok: ['✓', 'text-success'], warn: ['!', 'text-warning'], bad: ['✕', 'text-danger'] } as const;
+  const mark = { ok: [<IconCheck key="ok" size={14} />, 'text-success'], warn: [<IconAlertCircle key="w" size={14} />, 'text-warning'], bad: [<IconClose key="b" size={14} />, 'text-danger'] } as const;
   return (
     <div>
       <p className="mb-1.5 text-[13px] font-semibold">Dokumen</p>
       <ul className="flex flex-col gap-1.5 text-[13px]">
         {items.map((d) => (
           <li key={d.name} className="flex items-center gap-2">
-            <span aria-hidden className={clsx('w-3 font-bold', mark[d.state][1])}>
+            <span aria-hidden className={clsx('flex w-4 justify-center', mark[d.state][1])}>
               {mark[d.state][0]}
             </span>
             <span className="flex-1">{d.name}</span>
@@ -413,7 +397,9 @@ function Sensitive({ employeeId, kind, value }: { employeeId: string; kind: 'NIK
     return (
       <span className="flex flex-wrap items-center gap-1.5">
         <span className="font-mono text-xs">{value}</span>
-        <span className="text-[11px] text-muted">🔒 hanya Manajer HRD</span>
+        <span className="flex items-center gap-1 text-[11px] text-muted">
+          <IconLock size={12} /> hanya Manajer HRD
+        </span>
       </span>
     );
   return (
@@ -452,6 +438,11 @@ function endOfMonth(iso: string): string {
 
 /** A username suggestion from a name: "Dewi Santika" → "dewi.santika". */
 function usernameFor(name: string): string {
-  const parts = name.toLowerCase().normalize('NFKD').replace(/[^a-z\s]/g, '').trim().split(/\s+/);
+  const parts = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z\s]/g, '')
+    .trim()
+    .split(/\s+/);
   return (parts.length > 1 ? `${parts[0]}.${parts[parts.length - 1]}` : (parts[0] ?? 'karyawan')).slice(0, 60);
 }

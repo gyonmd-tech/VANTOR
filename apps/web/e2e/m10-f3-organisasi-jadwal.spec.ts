@@ -28,7 +28,7 @@ test('dasbor, organisasi, jadwal shift, tabel ringkas', async ({ page }) => {
   // Dashboard
   await page.goto('/hrd');
   await expect(page.getByTestId('hrd-summary')).toContainText('pengajuan');
-  await expect(page.getByRole('region', { name: 'Kehadiran 30 hari' }).getByRole('img')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Kehadiran 30 hari' }).getByRole('group')).toBeVisible();
   await expect(page.getByTestId('agenda').getByRole('listitem').first()).toBeVisible();
   await expect(page.getByTestId('agenda')).toContainText('Kontrak Dewi Santika habis');
   if (shots) await page.screenshot({ path: `${shots}/m10-f3-dasbor.png`, fullPage: true });

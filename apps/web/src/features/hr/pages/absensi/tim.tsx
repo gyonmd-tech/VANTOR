@@ -76,7 +76,7 @@ export function TimView() {
             <p className="text-sm font-semibold">
               Menunggu kamu <span className="ml-1 rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">{t.waiting.length}</span>
             </p>
-            {t.waiting.length === 0 ? <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm text-muted">Semua sudah dijawab. 👍</p> : null}
+            {t.waiting.length === 0 ? <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm text-muted">Semua sudah dijawab.</p> : null}
             {t.waiting.map((r) => (
               <Approval key={r.id} r={r} today={today} onDone={setNotice} />
             ))}
@@ -166,7 +166,17 @@ function Approval({ r, today, onDone }: { r: HrRequestRow; today: string; onDone
             <button type="button" onClick={() => setRejecting(false)} className="h-10 flex-1 rounded-full bg-background text-[13px]">
               Batal
             </button>
-            <button type="button" disabled={!note.trim() || decide.isPending} onClick={() => void decide.mutateAsync({ id: r.id, as: 'ATASAN', input: { decision: 'TOLAK', note } }).then(() => done(false), () => undefined)} className="h-10 flex-1 rounded-full bg-danger text-[13px] font-semibold text-white disabled:opacity-40">
+            <button
+              type="button"
+              disabled={!note.trim() || decide.isPending}
+              onClick={() =>
+                void decide.mutateAsync({ id: r.id, as: 'ATASAN', input: { decision: 'TOLAK', note } }).then(
+                  () => done(false),
+                  () => undefined,
+                )
+              }
+              className="h-10 flex-1 rounded-full bg-danger text-[13px] font-semibold text-white disabled:opacity-40"
+            >
               Tolak
             </button>
           </div>
@@ -176,7 +186,17 @@ function Approval({ r, today, onDone }: { r: HrRequestRow; today: string; onDone
           <button type="button" onClick={() => setRejecting(true)} className={clsx('h-10 flex-1 rounded-full bg-background text-[13px] font-semibold')}>
             Tolak
           </button>
-          <button type="button" disabled={decide.isPending} onClick={() => void decide.mutateAsync({ id: r.id, as: 'ATASAN', input: { decision: 'SETUJU' } }).then(() => done(true), () => undefined)} className="h-10 flex-[1.4] rounded-full bg-accent text-[13px] font-semibold text-accent-foreground">
+          <button
+            type="button"
+            disabled={decide.isPending}
+            onClick={() =>
+              void decide.mutateAsync({ id: r.id, as: 'ATASAN', input: { decision: 'SETUJU' } }).then(
+                () => done(true),
+                () => undefined,
+              )
+            }
+            className="h-10 flex-[1.4] rounded-full bg-accent text-[13px] font-semibold text-accent-foreground"
+          >
             Setujui
           </button>
         </div>

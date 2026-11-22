@@ -6,6 +6,7 @@ import { addDays, fmtHm, hm, shiftWindow, weekday, type AttendanceDayDto } from 
 import { useHrLookups, useMyDays, useMyEmployee, useMyRequests, useSubmitCorrection } from '../../data';
 import { dayName, fmtDate, monthName } from '../../format';
 import { BackHeader, PhoneScreen } from './shell';
+import { IconChevronRight } from '@/components/icons';
 
 const COLOR: Partial<Record<AttendanceDayDto['status'], string>> = { HADIR: '#7DB213', BERLANGSUNG: '#7DB213', TERLAMBAT: '#F2B93B', PULANG_CEPAT: '#F2B93B', CUTI: '#2F6FE4', SAKIT: '#2F6FE4', IZIN: '#2F6FE4', ALPA: '#C0392B', LIBUR: 'var(--color-surface-2)' };
 /** Day numbers on the blue and red cells need light text to stay readable (WCAG AA). */
@@ -52,20 +53,23 @@ export function RiwayatView() {
       <section className="flex flex-col gap-3 rounded-[22px] bg-surface p-4 shadow-[0_8px_24px_rgb(15_20_27/0.05)]" aria-label="Ringkasan bulan">
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Bulan sebelumnya" onClick={() => setOffset((x) => x - 1)} className="h-7 w-7 rounded-full bg-background">
-            ‹
+            <IconChevronRight size={16} className="rotate-180" />
           </button>
           <p className="flex-1 text-[15px] leading-[22px] font-medium" data-testid="month-summary">
             {worked.length ? (
               <>
-                {offset === 0 ? 'Bulan ini' : 'Bulan itu'} kamu <b>tepat waktu {onTime} dari {worked.length} hari</b>.{' '}
-                {toFix.length ? <span className="font-semibold text-danger">Ada {toFix.length} hal yang perlu dibereskan.</span> : 'Semua beres. 👍'}
+                {offset === 0 ? 'Bulan ini' : 'Bulan itu'} kamu{' '}
+                <b>
+                  tepat waktu {onTime} dari {worked.length} hari
+                </b>
+                . {toFix.length ? <span className="font-semibold text-danger">Ada {toFix.length} hal yang perlu dibereskan.</span> : 'Semua beres.'}
               </>
             ) : (
               'Belum ada absen di bulan ini.'
             )}
           </p>
           <button type="button" aria-label="Bulan berikutnya" disabled={offset >= 0} onClick={() => setOffset((x) => x + 1)} className="h-7 w-7 rounded-full bg-background disabled:opacity-30">
-            ›
+            <IconChevronRight size={16} />
           </button>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-muted">
@@ -82,7 +86,12 @@ export function RiwayatView() {
             const fix = d.status === 'LUPA_PULANG' && !pendingFix(d.date);
             const waiting = !!pendingFix(d.date);
             return (
-              <span key={d.date} title={`${Number(d.date.slice(8))} · ${d.status.toLowerCase().replace('_', ' ')}`} className={clsx('flex h-[26px] items-center justify-center rounded-md text-[10px] font-bold', d.date === today && 'ring-2 ring-primary', fix && 'text-danger shadow-[inset_0_0_0_1.5px_var(--color-danger)]', waiting && 'bg-ai-soft text-ai-ink')} style={future || fix || waiting ? { background: future ? 'var(--color-background)' : undefined, color: future ? 'var(--color-muted)' : undefined, fontWeight: future ? 500 : undefined } : { background: COLOR[d.status] ?? 'var(--color-surface-2)', color: LIGHT_TEXT.has(d.status) ? '#fff' : undefined }}>
+              <span
+                key={d.date}
+                title={`${Number(d.date.slice(8))} · ${d.status.toLowerCase().replace('_', ' ')}`}
+                className={clsx('flex h-[26px] items-center justify-center rounded-md text-[10px] font-bold', d.date === today && 'ring-2 ring-primary', fix && 'text-danger shadow-[inset_0_0_0_1.5px_var(--color-danger)]', waiting && 'bg-ai-soft text-ai-ink')}
+                style={future || fix || waiting ? { background: future ? 'var(--color-background)' : undefined, color: future ? 'var(--color-muted)' : undefined, fontWeight: future ? 500 : undefined } : { background: COLOR[d.status] ?? 'var(--color-surface-2)', color: LIGHT_TEXT.has(d.status) ? '#fff' : undefined }}
+              >
                 {fix ? '!' : waiting ? '…' : Number(d.date.slice(8))}
               </span>
             );
@@ -182,17 +191,7 @@ export function RiwayatView() {
             </div>
             <p className="rounded-xl bg-success-soft px-3 py-2 text-[12.5px] leading-[18px] text-success">Koreksi dicek {lead}. Jam yang kamu isi tetap tercatat sebagai koreksi, bukan absen asli.</p>
             {submit.error ? <p className="text-xs text-danger">{(submit.error as Error).message}</p> : null}
-            <button
-              type="button"
-              disabled={submit.isPending}
-              onClick={() =>
-                submit.mutate(
-                  { date: fixing.date, kind: fixing.status === 'ALPA' ? 'IN' : 'OUT', time: fmtHm(((time % 1440) + 1440) % 1440).replace('.', ':'), why },
-                  { onSuccess: () => (setFixing(null), setSent(`Koreksi ${fmtDate(fixing.date, { short: true, today })} terkirim ke ${lead2}. Biasanya dijawab dalam 1 hari.`)) },
-                )
-              }
-              className="h-[54px] rounded-full bg-accent text-base font-semibold text-accent-foreground shadow-[0_12px_28px_rgb(125_178_19/0.33)]"
-            >
+            <button type="button" disabled={submit.isPending} onClick={() => submit.mutate({ date: fixing.date, kind: fixing.status === 'ALPA' ? 'IN' : 'OUT', time: fmtHm(((time % 1440) + 1440) % 1440).replace('.', ':'), why }, { onSuccess: () => (setFixing(null), setSent(`Koreksi ${fmtDate(fixing.date, { short: true, today })} terkirim ke ${lead2}. Biasanya dijawab dalam 1 hari.`)) })} className="h-[54px] rounded-full bg-accent text-base font-semibold text-accent-foreground shadow-[0_12px_28px_rgb(125_178_19/0.33)]">
               Kirim ke {lead}
             </button>
           </div>

@@ -176,6 +176,23 @@ body {
   }
 }
 
+/* A settings section or page block appearing (v0.11.1 UI): a short fade + rise. */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[fadeIn_200ms_ease-out\] {
+    animation: none;
+  }
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -185,9 +202,16 @@ body {
   background-image: repeating-linear-gradient(135deg, var(--neutral-dot) 0 1px, transparent 1px 7px);
 }
 
-:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+/*
+ * Keyboard focus ring for everything — in the base layer, so a component that draws its own focus
+ * style (search box, filter, field: one soft ring) can turn it off with `outline-none` instead of
+ * showing two rings at once.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
 }
 
 /*
@@ -206,6 +230,46 @@ body {
 .scrollbar-hover:focus-within {
   scrollbar-color: color-mix(in srgb, var(--neutral-dot) 70%, transparent) transparent;
 }
+/*
+ * Data tables (revisi HRD): a slim rounded thumb that darkens on hover, inset from the edges, on a
+ * faint track — instead of the flat default. Needs `scrollbar-width/color: auto` so Chromium uses
+ * the ::-webkit-scrollbar styles below; Firefox keeps the thin standard bar.
+ */
+.scroll-fancy {
+  scrollbar-gutter: stable;
+}
+@supports selector(::-webkit-scrollbar) {
+  .scroll-fancy {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .scroll-fancy::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  .scroll-fancy::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 6px;
+  }
+  .scroll-fancy::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+    background-color: color-mix(in srgb, var(--neutral-dot) 55%, transparent);
+  }
+  .scroll-fancy:hover::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--neutral-dot) 85%, transparent);
+  }
+  .scroll-fancy::-webkit-scrollbar-thumb:hover,
+  .scroll-fancy::-webkit-scrollbar-thumb:active {
+    border-width: 2px;
+    background-color: var(--muted);
+  }
+  .scroll-fancy::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
 /* Pill strips and tabs: still scroll sideways (touch, shift+wheel), no bar. */
 .scrollbar-none {
   scrollbar-width: none;

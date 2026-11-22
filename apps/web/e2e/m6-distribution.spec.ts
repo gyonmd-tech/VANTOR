@@ -4,7 +4,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 const admin = { username: process.env.SEED_ADMIN_USERNAME ?? 'admin', password: process.env.SEED_ADMIN_PASSWORD ?? '' };
 const demoPassword = process.env.SEED_DEMO_PASSWORD ?? '';
 
-async function login(page: Page, username: string, password: string, home: RegExp = /\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|office|admin)(\/|\?|$)/) {
+async function login(page: Page, username: string, password: string, home: RegExp = /\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|office|admin|hrd|absensi|pos)(\/|\?|$)/) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Username').fill(username);

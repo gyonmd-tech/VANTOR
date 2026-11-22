@@ -44,22 +44,7 @@ const Chevron = ({ up }: { up?: boolean }) => (
  * Replaces the browser <select> everywhere (design system v1, revisi 1).
  * Keys: ↑/↓ move, Home/End, Enter/Space pick, Esc close, typing jumps (or filters with search).
  */
-export function Dropdown({
-  label,
-  id,
-  value,
-  onChange,
-  options,
-  variant = 'field',
-  prefix,
-  placeholder = 'Pilih…',
-  disabled,
-  invalid,
-  searchable,
-  size = 'md',
-  className,
-  onBlur,
-}: DropdownProps) {
+export function Dropdown({ label, id, value, onChange, options, variant = 'field', prefix, placeholder = 'Pilih…', disabled, invalid, searchable, size = 'md', className, onBlur }: DropdownProps) {
   const auto = useId();
   const listId = `${id ?? auto}-list`;
   const { triggerRef, panelRef, open, setOpen, style } = usePopover<HTMLButtonElement>({ minWidth: variant === 'filter' ? 220 : 0 });
@@ -78,7 +63,12 @@ export function Dropdown({
   const openMenu = () => {
     if (disabled) return;
     setQuery('');
-    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    setActive(
+      Math.max(
+        0,
+        options.findIndex((o) => o.value === value),
+      ),
+    );
     setOpen(true);
   };
   const close = (focus = true) => {
@@ -163,19 +153,11 @@ export function Dropdown({
         onKeyDown={onKey}
         onBlur={onBlur}
         className={clsx(
-          'inline-flex items-center gap-2 text-left text-sm transition-colors disabled:cursor-not-allowed',
+          'inline-flex items-center gap-2 text-left text-sm transition-[background-color,border-color,box-shadow] duration-150 focus-visible:outline-none disabled:cursor-not-allowed',
           size === 'lg' ? 'h-12 text-base' : 'h-11',
           variant === 'field'
-            ? clsx(
-                className?.match(/w-/) ? '' : 'w-full',
-                'justify-between rounded-field border bg-surface px-3.5 disabled:bg-surface-2 disabled:text-muted',
-                open ? 'border-foreground' : invalid ? 'border-danger-dot' : 'border-border hover:border-neutral-dot',
-              )
-            : clsx(
-                'max-w-[280px] min-w-[160px] shrink-0 rounded-full pr-3.5 pl-4',
-                isActiveFilter ? 'bg-primary text-primary-foreground' : 'bg-surface hover:bg-surface-2',
-                open && !isActiveFilter && 'ring-2 ring-primary',
-              ),
+            ? clsx(className?.match(/w-/) ? '' : 'w-full', 'justify-between rounded-field border bg-surface px-3.5 disabled:bg-surface-2 disabled:text-muted', open ? 'border-foreground/40 shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_45%,transparent)]' : invalid ? 'border-danger-dot' : 'border-border hover:border-neutral-dot focus-visible:border-foreground/40 focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_45%,transparent)]')
+            : clsx('max-w-[280px] min-w-[160px] shrink-0 rounded-full border pr-3.5 pl-4', isActiveFilter ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-surface hover:border-neutral-dot hover:bg-background', open || 'focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_45%,transparent)]', open && 'shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_45%,transparent)]', open && !isActiveFilter && 'border-foreground/40'),
           className,
         )}
       >
@@ -212,21 +194,7 @@ export function Dropdown({
                 {g.items.map(({ o, i }) => {
                   const isSel = o.value === value;
                   return (
-                    <div
-                      key={o.value}
-                      id={`${listId}-${i}`}
-                      role="option"
-                      aria-selected={isSel}
-                      aria-disabled={o.disabled || undefined}
-                      onMouseEnter={() => setActive(i)}
-                      onClick={() => pick(o)}
-                      className={clsx(
-                        'flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2',
-                        o.disabled && 'cursor-not-allowed opacity-50',
-                        i === active ? 'bg-surface-2' : '',
-                        isSel && 'font-medium',
-                      )}
-                    >
+                    <div key={o.value} id={`${listId}-${i}`} role="option" aria-selected={isSel} aria-disabled={o.disabled || undefined} onMouseEnter={() => setActive(i)} onClick={() => pick(o)} className={clsx('flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2', o.disabled && 'cursor-not-allowed opacity-50', i === active ? 'bg-surface-2' : '', isSel && 'font-medium')}>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm">{o.label}</span>
                         {o.description ? <span className="block truncate text-xs font-normal text-muted">{o.description}</span> : null}
@@ -245,20 +213,7 @@ export function Dropdown({
 }
 
 /** Dropdown bound to a react-hook-form field. `emptyAsNull` stores '' as null. */
-export function FormDropdown<T extends FieldValues>({
-  control,
-  name,
-  emptyAsNull,
-  ...rest
-}: Omit<DropdownProps, 'value' | 'onChange' | 'onBlur'> & { control: Control<T>; name: Path<T>; emptyAsNull?: boolean; children?: ReactNode }) {
+export function FormDropdown<T extends FieldValues>({ control, name, emptyAsNull, ...rest }: Omit<DropdownProps, 'value' | 'onChange' | 'onBlur'> & { control: Control<T>; name: Path<T>; emptyAsNull?: boolean; children?: ReactNode }) {
   const { field, fieldState } = useController({ control, name });
-  return (
-    <Dropdown
-      {...rest}
-      invalid={rest.invalid ?? !!fieldState.error}
-      value={field.value == null ? '' : String(field.value)}
-      onChange={(v) => field.onChange(emptyAsNull && v === '' ? null : v)}
-      onBlur={field.onBlur}
-    />
-  );
+  return <Dropdown {...rest} invalid={rest.invalid ?? !!fieldState.error} value={field.value == null ? '' : String(field.value)} onChange={(v) => field.onChange(emptyAsNull && v === '' ? null : v)} onBlur={field.onBlur} />;
 }

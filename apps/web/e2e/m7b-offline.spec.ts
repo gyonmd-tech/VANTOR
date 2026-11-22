@@ -11,7 +11,7 @@ const CASHIER_PIN = '284617';
 const prodBuild = !!process.env.E2E_BASE_URL;
 const RUN = `O${Date.now().toString(36).toUpperCase().slice(-4)}`;
 
-async function login(page: Page, username: string, password: string, home: RegExp = /\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|office|admin)(\/|\?|$)/) {
+async function login(page: Page, username: string, password: string, home: RegExp = /\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|office|admin|hrd|absensi|pos)(\/|\?|$)/) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Username').fill(username);

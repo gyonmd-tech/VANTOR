@@ -13,6 +13,7 @@ import type { EmployeeCreateInput } from '@vantor/contracts';
 import { useCreateEmployee, useEmployees, useFindByNik, useHrLookups } from '../../data';
 import { avatarColor, fmtDate, initialsOf } from '../../format';
 import { PreviewBanner, Ring, Stepper, Switch, type Step } from '../../ui';
+import { IconCheck, IconChevronRight, IconLock } from '@/components/icons';
 
 const KEY = 'vantor.hr.employee-draft';
 type Draft = {
@@ -203,7 +204,7 @@ function Wizard() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2.5">
         <Link href="/hrd/karyawan" aria-label="Kembali ke daftar karyawan" className="flex h-9 w-9 items-center justify-center rounded-full bg-surface">
-          ‹
+          <IconChevronRight size={16} className="rotate-180" />
         </Link>
         <div className="mr-auto">
           <p className="text-xs text-muted">HRD › Karyawan › Tambah</p>
@@ -238,7 +239,15 @@ function Wizard() {
                     <Input id="name" value={d.name} onChange={(e) => set('name', e.target.value)} aria-invalid={!!errs.name} placeholder="mis. Andini Putri" />
                   </F>
                   <F label="Jenis kelamin" id="gender" error={errs.gender}>
-                    <Choice value={d.gender} onChange={(v) => set('gender', v as 'L' | 'P')} options={[['L', 'Laki-laki'], ['P', 'Perempuan']]} label="Jenis kelamin" />
+                    <Choice
+                      value={d.gender}
+                      onChange={(v) => set('gender', v as 'L' | 'P')}
+                      options={[
+                        ['L', 'Laki-laki'],
+                        ['P', 'Perempuan'],
+                      ]}
+                      label="Jenis kelamin"
+                    />
                   </F>
                   <F label="Tanggal lahir" id="birthDate" error={errs.birthDate}>
                     <DateInput id="birthDate" value={d.birthDate} onChange={(v) => set('birthDate', v)} max={today} invalid={!!errs.birthDate} />
@@ -340,7 +349,7 @@ function Wizard() {
                       <span className="flex gap-1" role="group" aria-label="Cara absen">
                         {(['HP', 'MESIN'] as const).map((m) => (
                           <button key={m} type="button" aria-pressed={d.methods.includes(m)} onClick={() => set('methods', d.methods.includes(m) ? d.methods.filter((x) => x !== m) : [...d.methods, m])} className={clsx('rounded-full px-2.5 py-1 text-[11px] font-semibold', d.methods.includes(m) ? 'bg-primary text-primary-foreground' : 'bg-surface-2 text-muted')}>
-                            {d.methods.includes(m) ? '✓ ' : ''}
+                            {d.methods.includes(m) ? <IconCheck size={13} /> : null}
                             {m === 'HP' ? 'HP' : 'Mesin'}
                           </button>
                         ))}
@@ -391,16 +400,10 @@ function Wizard() {
               </>
             ) : step === 2 ? (
               <div className="flex flex-col gap-2">
-                {[
-                  { key: 'ktp', label: 'Foto KTP', must: true },
-                  { key: 'kk', label: 'Kartu Keluarga', must: false },
-                  { key: 'ijazah', label: 'Ijazah terakhir', must: false },
-                  { key: 'kontrak', label: d.employmentType === 'MAGANG' ? 'Perjanjian magang' : 'Kontrak kerja (ditandatangani)', must: d.employmentType !== 'PKWTT' },
-                  ...docFields.map((f) => ({ key: f.key, label: f.label, must: f.required })),
-                ].map((doc) => (
+                {[{ key: 'ktp', label: 'Foto KTP', must: true }, { key: 'kk', label: 'Kartu Keluarga', must: false }, { key: 'ijazah', label: 'Ijazah terakhir', must: false }, { key: 'kontrak', label: d.employmentType === 'MAGANG' ? 'Perjanjian magang' : 'Kontrak kerja (ditandatangani)', must: d.employmentType !== 'PKWTT' }, ...docFields.map((f) => ({ key: f.key, label: f.label, must: f.required }))].map((doc) => (
                   <label key={doc.key} className="flex cursor-pointer items-center gap-3 rounded-card bg-background px-3.5 py-2.5 text-[13px]">
                     <span aria-hidden className="flex h-9 w-8 items-center justify-center rounded-md bg-surface text-[9px] font-bold text-muted">
-                      {d.docs[doc.key] ? '✓' : 'FILE'}
+                      {d.docs[doc.key] ? <IconCheck size={14} /> : 'FILE'}
                     </span>
                     <span className="flex-1">
                       <span className="block font-semibold">
@@ -441,7 +444,9 @@ function Wizard() {
                 <F label="Nama pemilik rekening" id="accname" hint={d.accountName && d.name && d.accountName.toLowerCase() !== d.name.toLowerCase() ? 'Beda dengan nama karyawan — pastikan benar' : 'biasanya sama dengan nama di KTP'} wide>
                   <Input id="accname" value={d.accountName} onChange={(e) => set('accountName', e.target.value)} placeholder={d.name} />
                 </F>
-                <p className="text-xs text-muted sm:col-span-2">🔒 Rekening disamarkan untuk semua orang kecuali Manajer HRD, dan setiap kali dibuka tercatat di log.</p>
+                <p className="flex items-start gap-1.5 text-xs text-muted sm:col-span-2">
+                  <IconLock size={13} className="mt-px shrink-0" /> Rekening disamarkan untuk semua orang kecuali Manajer HRD, dan setiap kali dibuka tercatat di log.
+                </p>
               </Grid>
             ) : step === 5 ? (
               <Grid>
@@ -491,12 +496,12 @@ function Wizard() {
           </div>
           <div className="flex items-center gap-2 border-t border-surface-2 px-[22px] py-3">
             <Button variant="secondary" size="sm" disabled={step === 0} onClick={() => go(step - 1)}>
-              ‹ {step > 0 ? STEPS[step - 1]!.title : 'Kembali'}
+              <IconChevronRight size={15} className="rotate-180" /> {step > 0 ? STEPS[step - 1]!.title : 'Kembali'}
             </Button>
             <span className="flex-1 text-center text-xs text-muted">Bisa dilanjutkan nanti — draf tetap tersimpan</span>
             {step < STEPS.length - 1 ? (
               <Button size="sm" onClick={() => go(step + 1)}>
-                Lanjut: {STEPS[step + 1]!.title} ›
+                Lanjut: {STEPS[step + 1]!.title} <IconChevronRight size={15} />
               </Button>
             ) : (
               <Button size="sm" variant="accent" onClick={save} disabled={create.isPending}>
@@ -516,9 +521,7 @@ function Wizard() {
               <span className="mt-1 text-base font-semibold" data-testid="preview-name">
                 {d.name || 'Nama karyawan'}
               </span>
-              <span className="text-[13px] text-muted">
-                {[position?.name, branch?.name, d.joinDate ? `mulai ${fmtDate(d.joinDate, { short: true, today })}` : null].filter(Boolean).join(' · ') || 'Jabatan · cabang'}
-              </span>
+              <span className="text-[13px] text-muted">{[position?.name, branch?.name, d.joinDate ? `mulai ${fmtDate(d.joinDate, { short: true, today })}` : null].filter(Boolean).join(' · ') || 'Jabatan · cabang'}</span>
               <span className="mt-1 flex gap-1.5">
                 <span className="rounded-full bg-background px-2 py-0.5 font-mono text-[11px]">{nextCode}</span>
                 <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning">{EMP.find((e) => e.key === d.employmentType)!.name}</span>
@@ -536,7 +539,7 @@ function Wizard() {
             {checks.map((c) => (
               <div key={c.label} className="flex items-center gap-2 text-[12.5px]">
                 <span aria-hidden className={clsx('flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold', c.ok ? 'bg-accent' : 'border-[1.5px] border-border')}>
-                  {c.ok ? '✓' : ''}
+                  {c.ok ? <IconCheck size={12} /> : null}
                 </span>
                 <span className={c.ok ? 'text-muted' : 'font-medium'}>{c.label}</span>
               </div>

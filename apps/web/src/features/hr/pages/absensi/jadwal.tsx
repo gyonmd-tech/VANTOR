@@ -8,6 +8,7 @@ import { useEmployees, useHrLookups, useMyEmployee, useMyRequests, useMySchedule
 import { minuteOfDay, useNowMinute } from '../../clock';
 import { avatarColor, dayName, fmtDate, initialsOf } from '../../format';
 import { PhoneScreen } from './shell';
+import { IconChevronRight, IconSwap } from '@/components/icons';
 
 const DAY_LONG = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
@@ -44,7 +45,13 @@ export function JadwalSayaView() {
 
   const s = selected ? shiftOn(selected) : null;
   const w = s ? shiftWindow(s) : null;
-  const mates = selected && s && me.data ? (team.data ?? []).filter((x) => x.date === selected && x.shiftId === s.id && x.employeeId !== me.data!.id && (employees.data ?? []).find((e) => e.id === x.employeeId)?.branchId === me.data!.branchId).map((x) => (employees.data ?? []).find((e) => e.id === x.employeeId)!).filter(Boolean) : [];
+  const mates =
+    selected && s && me.data
+      ? (team.data ?? [])
+          .filter((x) => x.date === selected && x.shiftId === s.id && x.employeeId !== me.data!.id && (employees.data ?? []).find((e) => e.id === x.employeeId)?.branchId === me.data!.branchId)
+          .map((x) => (employees.data ?? []).find((e) => e.id === x.employeeId)!)
+          .filter(Boolean)
+      : [];
   const progress = selected === today && w && now !== null ? Math.min(100, Math.max(0, ((now - w.start) / (w.end - w.start)) * 100)) : selected && selected < today ? 100 : 0;
   const swap = selected ? swapOn(selected) : undefined;
   const leave = selected ? leaveOn(selected) : undefined;
@@ -55,14 +62,14 @@ export function JadwalSayaView() {
     <PhoneScreen tint="#E8EFFC" label="Jadwal saya">
       <header className="flex items-center gap-2.5">
         <button type="button" aria-label="Minggu sebelumnya" onClick={() => (setWeek((x) => x - 1), setSel(null))} className="h-9 w-9 rounded-full bg-surface/80">
-          ‹
+          <IconChevronRight size={16} className="rotate-180" />
         </button>
         <span className="flex-1">
           <span className="block text-xs text-muted">{monday ? `${fmtDate(monday, { short: true, today })} – ${fmtDate(addDays(monday, 6), { short: true, today })}` : ''}</span>
           <span className="block text-xl font-semibold">{week === 0 ? 'Jadwal kamu' : week > 0 ? 'Minggu depan' : 'Minggu lalu'}</span>
         </span>
         <button type="button" aria-label="Minggu berikutnya" onClick={() => (setWeek((x) => x + 1), setSel(null))} className="h-9 w-9 rounded-full bg-surface/80">
-          ›
+          <IconChevronRight size={16} />
         </button>
         <span className="rounded-full bg-surface/80 px-3 py-1.5 text-xs font-medium" data-testid="week-hours">
           {Math.round(totalMin / 60)} jam · {shiftsCount} shift
@@ -94,7 +101,7 @@ export function JadwalSayaView() {
               {DAY_LONG[weekday(selected)]}, {fmtDate(selected, { short: true, today })}
             </span>
           </div>
-          <div className="text-[30px] leading-none font-light tracking-tight">{leave ? 'Cuti 🌴' : hol ? 'Libur 🎌' : s ? `${fmtHm(w!.start)} – ${fmtHm(w!.end)}` : 'Libur 🌿'}</div>
+          <div className="text-[30px] leading-none font-light tracking-tight">{leave ? 'Cuti' : hol ? 'Libur' : s ? `${fmtHm(w!.start)} – ${fmtHm(w!.end)}` : 'Libur'}</div>
           <p className="text-sm leading-5">{leave ? `${leave.status === 'MENUNGGU' ? 'Pengajuan cuti menunggu jawaban' : 'Cuti disetujui'} · ${fmtDate(leave.leave!.from, { short: true, today })} – ${fmtDate(leave.leave!.to, { short: true, today })}` : hol ? hol.name : s ? `Shift ${s.name.toLowerCase()}${s.breakStart ? ` · istirahat ${s.breakStart.replace(':', '.')}` : ''} · ${lookups.data?.branches.find((b) => b.id === me.data?.branchId)?.name ?? ''}` : 'Tidak ada shift. Selamat istirahat!'}</p>
           {s && !leave ? (
             <div className="relative h-2 overflow-hidden rounded-full bg-white/15">
@@ -110,12 +117,19 @@ export function JadwalSayaView() {
                   </span>
                 ))}
               </span>
-              <span className="text-xs text-white/80">bareng {mates.map((m) => m.name.split(' ')[0]).slice(0, 3).join(', ')}{mates.length > 3 ? ` +${mates.length - 3}` : ''}</span>
+              <span className="text-xs text-white/80">
+                bareng{' '}
+                {mates
+                  .map((m) => m.name.split(' ')[0])
+                  .slice(0, 3)
+                  .join(', ')}
+                {mates.length > 3 ? ` +${mates.length - 3}` : ''}
+              </span>
             </div>
           ) : null}
           {swap ? (
             <p className="rounded-xl bg-ai px-2.5 py-2 text-[12.5px] text-white" data-testid="swap-note">
-              ⇄ Kamu minta tukar dengan {swap.swap ? (employees.data ?? []).find((e) => e.id === swap.swap!.withEmployeeId)?.name.split(' ')[0] : 'rekan'} — {swap.waitingFor?.role === 'REKAN' ? 'menunggu rekan' : 'menunggu atasan'}
+              <IconSwap size={14} className="inline align-[-2px]" /> Kamu minta tukar dengan {swap.swap ? (employees.data ?? []).find((e) => e.id === swap.swap!.withEmployeeId)?.name.split(' ')[0] : 'rekan'} — {swap.waitingFor?.role === 'REKAN' ? 'menunggu rekan' : 'menunggu atasan'}
             </p>
           ) : null}
         </section>
@@ -139,7 +153,14 @@ export function JadwalSayaView() {
                   <span className="block font-semibold">{lv ? 'Cuti' : sh ? `${sh.name} · ${fmtHm(shiftWindow(sh).start)}–${fmtHm(shiftWindow(sh).end)}` : holiday(d) ? holiday(d)!.name : 'Libur'}</span>
                   <span className="block text-xs text-muted">{lv ? (lv.status === 'MENUNGGU' ? 'menunggu jawaban' : 'disetujui') : sh ? (sh.breakStart ? `istirahat ${sh.breakStart.replace(':', '.')}` : '') : 'tidak ada shift'}</span>
                 </span>
-                {sw ? <span className="rounded-full bg-ai-soft px-2 py-0.5 text-[11px] font-semibold text-ai-ink">⇄ menunggu</span> : d === today ? <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">hari ini</span> : null}
+                {sw ? (
+                  <span className="rounded-full bg-ai-soft px-2 py-0.5 text-[11px] font-semibold text-ai-ink">
+                    <IconSwap size={11} className="mr-0.5 inline align-[-1px]" />
+                    menunggu
+                  </span>
+                ) : d === today ? (
+                  <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">hari ini</span>
+                ) : null}
               </button>
             </li>
           );

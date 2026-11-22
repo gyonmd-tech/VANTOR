@@ -9,6 +9,7 @@ import { useHrLookups, useMyDays, useMyEmployee, useMyToday, useResetToday, useS
 import { minuteOfDay, useNowMinute } from '../../clock';
 import { avatarColor, dayName, fmtDate, initialsOf } from '../../format';
 import { PhoneScreen } from './shell';
+import { IconCamera, IconCheck, IconFingerprint, IconHome, IconLeaf, IconRefresh, IconSun, IconUser, IconWifiOff } from '@/components/icons';
 
 type Sim = { loc: 'toko' | 'jauh'; face: 'cocok' | 'buram'; net: 'ada' | 'tidak' };
 
@@ -56,10 +57,7 @@ export function AbsenView() {
   const doTap = (outsideReason?: string) => {
     if (!branch || phase === 'libur' || phase === 'selesai') return;
     const position = sim.loc === 'toko' ? { lat: branch.lat + 0.0002, lng: branch.lng } : { lat: branch.lat + 0.00306, lng: branch.lng };
-    tap.mutate(
-      { kind: phase === 'masuk' ? 'IN' : 'OUT', ctx: { position, faceScore: sim.face === 'cocok' ? 0.96 : 0.58, online: sim.net === 'ada', outsideReason, attempt: result && !result.ok && result.problem === 'FACE' ? result.attempt : 1 } },
-      { onSuccess: (r) => (setResult(r), setReasonOpen(false), setReason('')) },
-    );
+    tap.mutate({ kind: phase === 'masuk' ? 'IN' : 'OUT', ctx: { position, faceScore: sim.face === 'cocok' ? 0.96 : 0.58, online: sim.net === 'ada', outsideReason, attempt: result && !result.ok && result.problem === 'FACE' ? result.attempt : 1 } }, { onSuccess: (r) => (setResult(r), setReasonOpen(false), setReason('')) });
   };
 
   const monthDays = (days.data ?? []).filter((d) => !['LIBUR', 'BELUM_MULAI'].includes(d.status) && d.date < (lookups.data?.today ?? ''));
@@ -128,7 +126,7 @@ export function AbsenView() {
             </button>
           ) : null}
           <button type="button" onClick={() => (setSim({ ...sim, loc: 'toko' }), setResult(null))} className="h-[46px] rounded-full bg-surface font-semibold">
-            ↻ Cek lokasi lagi
+            <IconRefresh size={15} /> Cek lokasi lagi
           </button>
           <p className="text-center text-xs text-muted">Lokasi terasa salah? Nyalakan GPS mode akurasi tinggi.</p>
         </div>
@@ -156,14 +154,14 @@ export function AbsenView() {
         </div>
         <ul className="flex flex-col gap-1.5 text-sm">
           <li className="flex items-center gap-2.5 rounded-[14px] bg-surface px-3 py-2.5">
-            <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-full bg-warning-soft">
-              ☀
+            <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-full bg-warning-soft text-warning">
+              <IconSun size={16} />
             </span>
             Cari tempat yang lebih terang
           </li>
           <li className="flex items-center gap-2.5 rounded-[14px] bg-surface px-3 py-2.5">
-            <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-full bg-info-soft">
-              😷
+            <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-full bg-info-soft text-info">
+              <IconUser size={16} />
             </span>
             Lepas masker atau topi sebentar
           </li>
@@ -189,7 +187,9 @@ export function AbsenView() {
       <PhoneScreen tint="#EEF6D6" label="Absen tanpa sinyal">
         <TopBar name={e?.name} clock={now} sub={shift ? `shift ${shift.name.toLowerCase()} ${fmtHm(w!.start)}` : ''} />
         <div className="flex flex-col items-center gap-2.5 rounded-[28px] bg-primary p-6 text-center text-primary-foreground shadow-[0_18px_40px_rgb(15_20_27/0.2)]" data-testid="offline-card">
-          <span className="flex h-[84px] w-[84px] items-center justify-center rounded-full bg-accent text-4xl text-accent-foreground">✓</span>
+          <span className="flex h-[84px] w-[84px] items-center justify-center rounded-full bg-accent text-4xl text-accent-foreground">
+            <IconCheck size={40} />
+          </span>
           <span className="text-[22px] font-semibold">Absen kamu sudah tercatat</span>
           <span className="text-sm leading-5 text-white/80">
             {outEv?.queued ? 'Pulang' : 'Masuk'} pukul <b className="text-[#C6EA1E]">{atHm((outEv?.queued ? outEv : inEv)?.at)}</b> — jam ini yang dipakai,
@@ -200,7 +200,7 @@ export function AbsenView() {
         <div className="flex flex-col gap-3 rounded-[22px] bg-surface p-4">
           <div className="flex items-center gap-3">
             <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning-soft text-warning">
-              ⚠
+              <IconWifiOff size={20} />
             </span>
             <span>
               <span className="block font-semibold">Belum terkirim — tidak ada sinyal</span>
@@ -225,7 +225,7 @@ export function AbsenView() {
         </div>
         <p className="rounded-[14px] bg-warning-soft px-3 py-2.5 text-[12.5px] leading-[18px] text-warning">Jangan hapus aplikasi atau keluar akun sebelum terkirim, ya.</p>
         <button type="button" onClick={() => (setSim({ ...sim, net: 'ada' }), sync.mutate(undefined, { onSuccess: () => setResult(null) }))} className="mt-auto h-[46px] rounded-full bg-surface font-semibold">
-          ↻ Coba kirim sekarang
+          <IconRefresh size={15} /> Coba kirim sekarang
         </button>
       </PhoneScreen>
     );
@@ -242,7 +242,9 @@ export function AbsenView() {
         </span>
         <span className="flex-1">
           <span className="block text-xs text-muted">{lookups.data ? `${dayName(weekday(lookups.data.today))}, ${fmtDate(lookups.data.today)}` : ''}</span>
-          <span className="block text-base font-semibold">{greeting(now)}, {e?.name.split(' ')[0]}</span>
+          <span className="block text-base font-semibold">
+            {greeting(now)}, {e?.name.split(' ')[0]}
+          </span>
         </span>
         <Link href="/absensi/riwayat" className="rounded-full bg-surface/80 px-3 py-1.5 text-xs font-semibold">
           Riwayat
@@ -265,15 +267,10 @@ export function AbsenView() {
           onClick={() => doTap()}
           disabled={phase === 'libur' || phase === 'selesai' || tap.isPending || !t}
           data-testid="tap-button"
-          className={clsx(
-            'relative flex h-[196px] w-[196px] flex-col items-center justify-center rounded-full transition-transform active:scale-95',
-            phase === 'masuk' && 'bg-[radial-gradient(circle_at_35%_30%,#D8F25A,#A3D30F_60%,#8CBF10)] text-[#0F141B] shadow-[0_18px_40px_rgb(125_178_19/0.4),inset_0_-6px_14px_rgb(125_178_19/0.33)]',
-            phase === 'pulang' && 'bg-[radial-gradient(circle_at_35%_30%,#8DB1F5,#2F6FE4_65%)] text-white shadow-[0_18px_40px_rgb(47_111_228/0.35)]',
-            (phase === 'selesai' || phase === 'libur') && 'bg-primary text-white shadow-[0_18px_40px_rgb(15_20_27/0.2)]',
-          )}
+          className={clsx('relative flex h-[196px] w-[196px] flex-col items-center justify-center rounded-full transition-transform active:scale-95', phase === 'masuk' && 'bg-[radial-gradient(circle_at_35%_30%,#D8F25A,#A3D30F_60%,#8CBF10)] text-[#0F141B] shadow-[0_18px_40px_rgb(125_178_19/0.4),inset_0_-6px_14px_rgb(125_178_19/0.33)]', phase === 'pulang' && 'bg-[radial-gradient(circle_at_35%_30%,#8DB1F5,#2F6FE4_65%)] text-white shadow-[0_18px_40px_rgb(47_111_228/0.35)]', (phase === 'selesai' || phase === 'libur') && 'bg-primary text-white shadow-[0_18px_40px_rgb(15_20_27/0.2)]')}
         >
-          <span aria-hidden className="text-4xl">
-            {phase === 'masuk' ? '☝' : phase === 'pulang' ? '🏠' : phase === 'libur' ? '🌿' : '✓'}
+          <span aria-hidden className="flex h-11 items-center">
+            {phase === 'masuk' ? <IconFingerprint size={40} /> : phase === 'pulang' ? <IconHome size={40} /> : phase === 'libur' ? <IconLeaf size={40} /> : <IconCheck size={40} />}
           </span>
           <span className="mt-1.5 text-lg font-semibold">{tap.isPending ? 'Mengirim…' : phase === 'masuk' ? 'Masuk kerja' : phase === 'pulang' ? 'Pulang kerja' : phase === 'libur' ? 'Libur' : 'Sudah pulang'}</span>
           <span className={clsx('text-xs', phase === 'masuk' ? 'text-[#0F141B]/70' : 'text-white/70')}>{phase === 'masuk' || phase === 'pulang' ? 'Ketuk sekali' : phase === 'selesai' ? `${atHm(inEv?.at)} – ${atHm(outEv?.at)}` : 'tidak ada shift'}</span>
@@ -285,7 +282,9 @@ export function AbsenView() {
           <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-success shadow-[0_0_0_3px_rgb(26_129_71/0.15)]" />
           Kamu di {branch?.name ?? 'toko'}
         </span>
-        <span className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3">📷 Foto wajah otomatis</span>
+        <span className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3">
+          <IconCamera size={14} /> Foto wajah otomatis
+        </span>
       </div>
 
       {shift ? (
@@ -335,9 +334,33 @@ export function AbsenView() {
       <details className="rounded-[18px] bg-ai-soft px-3.5 py-2.5 text-xs text-ai-ink" data-testid="simulator">
         <summary className="cursor-pointer font-semibold">Pratinjau: coba keadaan lain</summary>
         <div className="mt-2 flex flex-col gap-2">
-          <SimRow label="Lokasi" value={sim.loc} onChange={(v) => setSim({ ...sim, loc: v as Sim['loc'] })} options={[['toko', 'Di toko'], ['jauh', '340 m jauh']]} />
-          <SimRow label="Wajah" value={sim.face} onChange={(v) => setSim({ ...sim, face: v as Sim['face'] })} options={[['cocok', 'Cocok'], ['buram', 'Kurang jelas']]} />
-          <SimRow label="Sinyal" value={sim.net} onChange={(v) => setSim({ ...sim, net: v as Sim['net'] })} options={[['ada', 'Ada'], ['tidak', 'Tidak ada']]} />
+          <SimRow
+            label="Lokasi"
+            value={sim.loc}
+            onChange={(v) => setSim({ ...sim, loc: v as Sim['loc'] })}
+            options={[
+              ['toko', 'Di toko'],
+              ['jauh', '340 m jauh'],
+            ]}
+          />
+          <SimRow
+            label="Wajah"
+            value={sim.face}
+            onChange={(v) => setSim({ ...sim, face: v as Sim['face'] })}
+            options={[
+              ['cocok', 'Cocok'],
+              ['buram', 'Kurang jelas'],
+            ]}
+          />
+          <SimRow
+            label="Sinyal"
+            value={sim.net}
+            onChange={(v) => setSim({ ...sim, net: v as Sim['net'] })}
+            options={[
+              ['ada', 'Ada'],
+              ['tidak', 'Tidak ada'],
+            ]}
+          />
           <button type="button" onClick={() => (reset.mutate(), setResult(null))} className="self-start rounded-full bg-surface px-3 py-1 font-semibold">
             Ulang absen hari ini
           </button>

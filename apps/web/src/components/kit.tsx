@@ -21,23 +21,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 }
 
 /** White panel with an optional title row (title, subtitle, actions or a "Semua ›" link). */
-export function Panel({
-  title,
-  subtitle,
-  actions,
-  href,
-  hrefLabel = 'Semua',
-  className,
-  children,
-}: {
-  title?: string;
-  subtitle?: string;
-  actions?: ReactNode;
-  href?: string;
-  hrefLabel?: string;
-  className?: string;
-  children: ReactNode;
-}) {
+export function Panel({ title, subtitle, actions, href, hrefLabel = 'Semua', className, children }: { title?: string; subtitle?: string; actions?: ReactNode; href?: string; hrefLabel?: string; className?: string; children: ReactNode }) {
   return (
     <section className={clsx('flex flex-col gap-3 rounded-panel bg-surface p-5', className)}>
       {title ? (
@@ -61,19 +45,7 @@ export function Panel({
 }
 
 /** Native <dialog> modal: focus trap, Esc to close and backdrop come from the browser. */
-export function Modal({
-  open,
-  onClose,
-  title,
-  children,
-  wide,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  children: ReactNode;
-  wide?: boolean;
-}) {
+export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -82,12 +54,7 @@ export function Modal({
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      aria-label={title}
-      className={clsx('m-auto w-[calc(100%-2rem)] rounded-panel bg-surface p-0 text-foreground backdrop:bg-black/40', wide ? 'max-w-3xl' : 'max-w-lg')}
-    >
+    <dialog ref={ref} onClose={onClose} aria-label={title} className={clsx('m-auto w-[calc(100%-2rem)] rounded-panel bg-surface p-0 text-foreground backdrop:bg-black/40', wide ? 'max-w-3xl' : 'max-w-lg')}>
       {open ? (
         <div className="flex max-h-[85vh] flex-col">
           <div className="flex items-center justify-between px-6 pt-5 pb-2">
@@ -104,12 +71,7 @@ export function Modal({
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return (
-    <textarea
-      {...props}
-      className={clsx('min-h-20 w-full rounded-field border border-border bg-surface px-3.5 py-2.5 text-sm outline-none placeholder:text-muted focus:border-foreground', className)}
-    />
-  );
+  return <textarea {...props} className={clsx('min-h-20 w-full rounded-field border border-border bg-surface px-3.5 py-2.5 text-sm outline-none placeholder:text-muted focus:border-foreground', className)} />;
 }
 
 export function Checkbox({ label, ...props }: { label: ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -124,10 +86,10 @@ export function Checkbox({ label, ...props }: { label: ReactNode } & React.Input
 /** Pill search field with a leading icon. The label stays for screen readers. */
 export function SearchInput({ label, className, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label className={clsx('flex h-11 min-w-0 items-center gap-2.5 rounded-full bg-surface px-4 focus-within:ring-2 focus-within:ring-primary', className)}>
-      <IconSearch className="shrink-0 text-muted" />
+    <label className={clsx('group flex h-11 min-w-0 cursor-text items-center gap-2.5 rounded-full border border-border bg-surface px-4 transition-[border-color,box-shadow] duration-150 hover:border-neutral-dot focus-within:border-foreground/40 focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_45%,transparent)]', className)}>
+      <IconSearch className="shrink-0 text-muted transition-colors group-focus-within:text-foreground" />
       <span className="sr-only">{label}</span>
-      <input {...props} aria-label={label} className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted" />
+      <input {...props} aria-label={label} className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted focus-visible:outline-none" />
     </label>
   );
 }
@@ -135,19 +97,7 @@ export function SearchInput({ label, className, ...props }: { label: string } & 
 export type Column<T> = { key: string; header: string; className?: string; render: (row: T) => ReactNode };
 
 /** Table: header on surface-2, white body, hairline rows; scrolls horizontally inside its box. */
-export function DataTable<T>({
-  rows,
-  columns,
-  rowKey,
-  loading,
-  empty,
-}: {
-  rows: T[] | undefined;
-  columns: Column<T>[];
-  rowKey: (row: T) => string;
-  loading?: boolean;
-  empty?: string;
-}) {
+export function DataTable<T>({ rows, columns, rowKey, loading, empty }: { rows: T[] | undefined; columns: Column<T>[]; rowKey: (row: T) => string; loading?: boolean; empty?: string }) {
   return (
     <div className="overflow-x-auto rounded-tile bg-surface p-1.5">
       <table className="w-full border-separate border-spacing-0 text-sm">
@@ -191,33 +141,13 @@ export function DataTable<T>({
 }
 
 /** Segmented pill tabs (ink = selected). */
-export function Tabs<K extends string>({
-  tabs,
-  value,
-  onChange,
-}: {
-  tabs: { key: K; label: string; count?: number }[];
-  value: K;
-  onChange: (k: K) => void;
-}) {
+export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void }) {
   return (
     <div role="tablist" className="scrollbar-none flex max-w-full gap-0.5 self-start overflow-x-auto rounded-full bg-surface p-1">
       {tabs.map((t) => (
-        <button
-          key={t.key}
-          role="tab"
-          type="button"
-          aria-selected={value === t.key}
-          onClick={() => onChange(t.key)}
-          className={clsx(
-            'inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium whitespace-nowrap',
-            value === t.key ? 'bg-primary text-primary-foreground' : 'hover:bg-surface-2',
-          )}
-        >
+        <button key={t.key} role="tab" type="button" aria-selected={value === t.key} onClick={() => onChange(t.key)} className={clsx('inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium whitespace-nowrap', value === t.key ? 'bg-primary text-primary-foreground' : 'hover:bg-surface-2')}>
           {t.label}
-          {t.count !== undefined ? (
-            <span className={clsx('rounded-full px-1.5 text-xs', value === t.key ? 'bg-white/20' : 'bg-surface-2')}>{t.count}</span>
-          ) : null}
+          {t.count !== undefined ? <span className={clsx('rounded-full px-1.5 text-xs', value === t.key ? 'bg-white/20' : 'bg-surface-2')}>{t.count}</span> : null}
         </button>
       ))}
     </div>
@@ -228,19 +158,7 @@ export function Tabs<K extends string>({
  * KPI tile: small label on top, large light number, trend/hint bottom-right.
  * `tone="accent"` (lime) is for the ONE tile per screen that is the user's own queue.
  */
-export function StatCard({
-  label,
-  value,
-  hint,
-  tone,
-  href,
-}: {
-  label: string;
-  value: ReactNode;
-  hint?: ReactNode;
-  tone?: 'danger' | 'warning' | 'accent';
-  href?: string;
-}) {
+export function StatCard({ label, value, hint, tone, href }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'danger' | 'warning' | 'accent'; href?: string }) {
   const body = (
     <>
       <p className={clsx('text-[13px]', tone === 'accent' ? 'text-accent-foreground' : 'text-muted')}>{label}</p>

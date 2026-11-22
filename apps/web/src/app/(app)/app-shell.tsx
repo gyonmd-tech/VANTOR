@@ -63,26 +63,14 @@ function DesktopSidebar({ onLogout }: { onLogout: () => void }) {
   const rail = prefs.rail;
   const onAssistant = pathname?.startsWith('/assistant');
   return (
-    <aside
-      data-shell-sidebar
-      className={clsx(
-        'hidden shrink-0 transition-[width] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block print:!hidden',
-        rail ? 'w-[76px]' : 'w-[272px]',
-      )}
-    >
+    <aside data-shell-sidebar className={clsx('hidden shrink-0 transition-[width] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none md:block print:!hidden', rail ? 'w-[76px]' : 'w-[272px]')}>
       <div className="sticky top-4 flex h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-panel border border-border bg-surface shadow-card">
         <div key={rail ? 'rail' : 'wide'} className={clsx('flex min-h-0 flex-1 flex-col gap-2 animate-[sb-fade_.28s_ease-out] motion-reduce:animate-none', rail ? 'items-center px-2.5 py-3.5' : 'p-3')}>
           <div className={clsx('flex shrink-0 items-center', rail ? 'flex-col gap-2.5 pt-1' : 'h-11 justify-between pr-0.5 pl-2')}>
             <Link href="/dashboard" aria-label="Vantor — dashboard" className="flex items-center">
               {rail ? <VantorSymbol height={22} /> : <VantorLogo height={22} />}
             </Link>
-            <button
-              type="button"
-              onClick={() => setRail(!rail)}
-              aria-label={rail ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}
-              title={rail ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-background text-muted hover:text-foreground"
-            >
+            <button type="button" onClick={() => setRail(!rail)} aria-label={rail ? 'Lebarkan sidebar' : 'Ciutkan sidebar'} title={rail ? 'Lebarkan sidebar' : 'Ciutkan sidebar'} className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-background text-muted hover:text-foreground">
               <IconChevronsLeft size={18} className={clsx('transition-transform duration-300 motion-reduce:transition-none', rail && 'rotate-180')} />
             </button>
           </div>
@@ -127,12 +115,7 @@ function MobileHeader({ onLogout }: { onLogout: () => void }) {
         </Link>
       </div>
       {pathname?.startsWith('/assistant') ? null : <AskAiButton variant="icon" />}
-      <dialog
-        ref={ref}
-        onClose={() => setOpen(false)}
-        aria-label="Menu"
-        className="fixed inset-y-3 left-3 m-0 h-[calc(100%-1.5rem)] max-h-none w-[300px] max-w-[85vw] rounded-panel bg-surface p-0 text-foreground shadow-pop backdrop:bg-black/35"
-      >
+      <dialog ref={ref} onClose={() => setOpen(false)} aria-label="Menu" className="fixed inset-y-3 left-3 m-0 h-[calc(100%-1.5rem)] max-h-none w-[300px] max-w-[85vw] rounded-panel bg-surface p-0 text-foreground shadow-pop backdrop:bg-black/35">
         {open ? (
           <div className="scrollbar-none flex h-full flex-col gap-3 overflow-y-auto p-3.5">
             <div className="flex items-center justify-between pl-1.5">
@@ -197,8 +180,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Suspense>
         <main className="min-w-0 flex-1 space-y-4 px-4 pt-2 pb-6 md:px-1 md:pt-1">
           {/* The gate reads the URL (usePathname): outside Suspense the production prerender stops. The
-              fallback is the page itself, so the static shell is what it was before the gate. */}
-          <Suspense fallback={children}>
+              fallback stays empty — using the page itself put a second copy of it in the DOM. */}
+          <Suspense fallback={null}>
             <ModuleGate>{children}</ModuleGate>
           </Suspense>
         </main>

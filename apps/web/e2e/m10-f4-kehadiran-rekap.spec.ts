@@ -72,12 +72,17 @@ test('rekap bulan lalu: bereskan masalah, atasan mengecek, kunci periode', async
     await page.waitForTimeout(300);
   }
   if (await side.getByRole('button', { name: 'Konfirmasi semua alpa' }).count()) await side.getByRole('button', { name: 'Konfirmasi semua alpa' }).click();
-  await expect(page.getByTestId('blocker-count')).toHaveText('✓');
+  await expect(page.getByTestId('blocker-count')).toHaveText('beres');
 
   // Supervisors check, then the period can be locked.
   const leads = page.getByRole('region', { name: 'Dicek atasan' }).getByRole('checkbox');
   const n = await leads.count();
-  for (let i = 0; i < n; i++) if (!(await leads.nth(i).isChecked())) await leads.nth(i).check();
+  // The checkbox follows the saved state, so wait for each tick to land before the next one.
+  for (let i = 0; i < n; i++) {
+    if (await leads.nth(i).isChecked()) continue;
+    await leads.nth(i).click();
+    await expect(leads.nth(i)).toBeChecked();
+  }
   await expect(page.getByTestId('close-period')).toBeEnabled();
   await page.getByTestId('close-period').click();
   await expect(page.getByTestId('period-closed')).toContainText('sudah dikunci');
