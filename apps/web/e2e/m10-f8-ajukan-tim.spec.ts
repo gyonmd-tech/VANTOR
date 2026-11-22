@@ -31,8 +31,8 @@ test('cuti: karyawan ajukan → atasan setujui → HR setujui → saldo & notifi
   const before = Number((await page.getByTestId('my-leave').innerText()).match(/(\d+) hari/)![1]);
 
   await go(page, '/absensi/ajukan');
-  await expect(page.getByTestId('leave-month')).not.toBeEmpty();
-  const days = page.getByTestId('leave-day');
+  await expect(page.getByTestId('leave-month').filter({ visible: true })).not.toBeEmpty();
+  const days = page.getByTestId('leave-day').filter({ visible: true });
   await days.nth(7).click();
   await days.nth(12).click();
   const summary = page.getByTestId('leave-summary');
@@ -72,7 +72,7 @@ test('tukar shift (rekan setuju), tolak dengan alasan, dan ubah data dicek HR', 
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   await page.goto('/absensi/ajukan');
-  await expect(page.getByTestId('leave-month')).not.toBeEmpty();
+  await expect(page.getByTestId('leave-month').filter({ visible: true })).not.toBeEmpty();
 
   // Swap shift: the colleague agrees first, then it waits for the supervisor.
   await page.getByRole('radio', { name: 'Tukar shift' }).click();
