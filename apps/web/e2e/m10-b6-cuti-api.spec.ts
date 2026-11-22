@@ -77,7 +77,7 @@ test('cuti dari server: karyawan ajukan → atasan → HR → saldo & pemberitah
     await dewiP.goto('/absensi/saya');
     const before = Number((await dewiP.getByTestId('my-leave').innerText()).match(/(\d+(?:,5)?) hari/)![1]!.replace(',', '.'));
     await dewiP.goto('/absensi/ajukan');
-    await expect(dewiP.getByTestId('leave-month')).not.toBeEmpty();
+    await expect(dewiP.getByTestId('leave-month').first()).not.toBeEmpty();
     const label = `${Number(free!.slice(8))} ${MONTHS[Number(free!.slice(5, 7)) - 1]}`;
     await dewiP.getByTestId('leave-day').and(dewiP.locator(`[aria-label^="${label}"]`)).click();
     await expect(dewiP.getByTestId('leave-summary')).toContainText('jatah cuti yang terpakai');
