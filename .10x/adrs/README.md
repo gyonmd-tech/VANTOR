@@ -62,3 +62,4 @@ ADR-001..007 diterima pemilik project pada 2026-11-08 (ditulis dengan codename l
 | [038](038-hr-module.md) | Modul HRD — karyawan terpisah dari akun, kehadiran dari event mentah, saldo cuti buku besar | Accepted |
 | [039](039-hrd-absensi-frontend-first.md) | Dua modul HRD & Absensi; frontend dulu dengan lapisan data contoh | Accepted |
 | [040](040-hr-sensitive-data.md) | Data sensitif HRD — tabel terpisah terenkripsi, peran HR dari kode peran, setiap pembukaan tercatat | Accepted |
+| [041](041-payroll-module.md) | Modul Penggajian — skema `payroll`, mesin hitung murni `payroll-core`, tabel tarif bertanggal, posting & approval lewat facade | Accepted |

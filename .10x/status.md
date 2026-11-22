@@ -1,7 +1,7 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M8 Data Platform, Analitik & Ruang kerja — spec & ADR-030..032 ditulis, menunggu tinjauan pemilik
-**Terakhir diupdate:** 2026-11-14
+**Fase saat ini:** M11 HRD-2 Penggajian — spec disetujui, rencana implementasi v0.12.0
+**Terakhir diupdate:** 2026-11-22
 
 ## Lingkungan
 - Node 26.13 LTS (CI juga 26), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
@@ -301,3 +301,22 @@
 - [x] Web: furnitur sisi timur baru & warna ikut tema, orang dibangun dari skin (duduk, makan, lari, mengayuh, angkat beban, tap absen, mengepel), layar mesin absen berkilat, cahaya mengikuti jam replay, pilihan tema tersimpan; E2E `office-rooms` + `m9a-office`
 - [x] B8 di `feat/m10-b7-integration`: regresi penuh — integrasi 203/203, unit API 182/182, contracts 77/77, E2E 46/47 (1 dilewati: m9a butuh data dbt), typecheck & eslint bersih, `next build` produksi lulus (107 halaman). Temuan & perbaikan: build produksi rusak sejak F9 (`ModuleGate` + `usePathname` di luar Suspense → `<Suspense fallback={children}>`), kunci per karyawan untuk pengajuan bersamaan (uji: 201 + 409), batas impor mesin ±1,9 MB (muat batas API 2 MB), data rekan diminimalkan. Review `.10x/reviews/2026-11-19-m10-review.md`, keamanan UU PDP `decisions/security/m10-hrd.md`, utang TD-60..69 `decisions/sde/m10-hrd.md`. CHANGELOG [0.11.0] + catatan upgrade (`HR_DATA_KEY` wajib di produksi). Usulan: `next build` di CI
   - Disetujui pemilik: di-merge ke `main` (`01b1e16`), tag `v0.11.0`, di-push ke GitHub (2026-11-19). **M10 HRD-1 selesai.**
+
+## v0.11.1 – v0.11.2 (2026-11-20 – 2026-11-22)
+- [x] v0.11.1 revisi tampilan 10 halaman HRD — merge, tag, push (2026-11-22)
+- [x] v0.11.2 perbaikan batas modul (CI merah sejak v0.11.0: office → hr internals, 2 impor melingkar) — merge, tag, push
+- [ ] CI E2E hijau: PR #1 (sapuan 3D hanya lokal, selektor B6) — menunggu CI & persetujuan merge
+- [ ] Revisi tampilan 6 halaman Absensi HP — ditunda pemilik
+
+## M11 HRD-2 Penggajian — brainstorm (2026-11-22)
+- [x] Q1 **B** bulanan (tetap/kontrak/magang) + mingguan (harian/lepas)
+- [x] Q2 **C** PPh 21 gross/gross-up per golongan/karyawan (bawaan gross), TER bulanan/harian, hitung setahun Desember/keluar
+- [x] Q3 **C** file bank massal + tunai + status per orang + kirim ulang + pembayaran dipecah
+- [x] Q4 **C** THR otomatis + siklus bonus berbasis aturan + bonus manual
+- [x] Q5 **C** kasbon & pinjaman dari HP, cicilan otomatis berbatas, pelunasan dipercepat, potong saat keluar, tunda cicilan
+- [x] Q6 **C** approval M1a (tahap & ambang, pemisahan tugas, HP, kotak Approval umum → TD-60)
+- [x] Q7 **B** tiga rilis: v0.12.0 inti, v0.12.1 kasbon/pinjaman/THR/bonus, v0.12.2 laporan & pajak tahunan
+- [x] Spec `.10x/specs/2026-11-22-hrd2-payroll-design.md`, ADR-041 (Proposed)
+- [x] Tinjauan spec oleh pemilik ("oke setuju", 2026-11-22); ADR-041 Accepted
+- [x] Rencana implementasi v0.12.0 (`.10x/decisions/engineering-manager/m11-payroll.md`, C1–C6)
+- [ ] C1 kontrak & mesin hitung `@vantor/payroll-core`
