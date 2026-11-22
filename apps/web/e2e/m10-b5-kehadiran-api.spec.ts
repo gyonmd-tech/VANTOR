@@ -95,7 +95,7 @@ test('absensi HP dari server: absen tercatat, riwayat dari server', async ({ pag
   await today.catch((e: unknown) => {
     throw new Error(`no /absensi/today at ${p.url()}; failed: ${failed.join(' | ')}; ${String(e)}`);
   });
-  const button = p.getByTestId('tap-button');
+  const button = p.getByTestId('tap-button').filter({ visible: true });
   await expect(button).toBeVisible();
   const label = (await button.textContent()) ?? '';
   if (/Masuk kerja|Pulang kerja/.test(label)) {

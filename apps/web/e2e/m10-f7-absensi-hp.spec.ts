@@ -23,7 +23,7 @@ async function resetToday(page: Page) {
   const sim = page.getByTestId('simulator');
   if (!(await sim.evaluate((el) => (el as HTMLDetailsElement).open))) await sim.locator('summary').click();
   await sim.getByRole('button', { name: 'Ulang absen hari ini' }).click();
-  await expect(page.getByTestId('tap-button')).toContainText('Masuk kerja');
+  await expect(page.getByTestId('tap-button').filter({ visible: true })).toContainText('Masuk kerja');
 }
 
 test('absen dari HP: masuk, di luar lokasi, wajah kurang jelas, tanpa sinyal', async ({ page }) => {
@@ -42,42 +42,42 @@ test('absen dari HP: masuk, di luar lokasi, wajah kurang jelas, tanpa sinyal', a
   if (shots) await page.screenshot({ path: `${shots}/m10-f7-absen.png`, fullPage: true });
 
   // Normal clock-in.
-  await page.getByTestId('tap-button').click();
-  await expect(page.getByTestId('tap-button')).toContainText('Pulang kerja');
+  await page.getByTestId('tap-button').filter({ visible: true }).click();
+  await expect(page.getByTestId('tap-button').filter({ visible: true })).toContainText('Pulang kerja');
   await expect(page.getByTestId('headline')).toContainText('Kamu masuk');
 
   // Outside the store: explain and clock in anyway.
   await resetToday(page);
   await simulate(page, 'lokasi', '340 m jauh');
-  await page.getByTestId('tap-button').click();
+  await page.getByTestId('tap-button').filter({ visible: true }).click();
   await expect(page.getByRole('heading', { name: /Kamu masih \d+ m dari Toko Bekasi/ })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/m10-f7-luar.png`, fullPage: true });
   await page.getByRole('button', { name: /Absen di luar lokasi/ }).first().click();
   await page.getByRole('button', { name: 'Tugas kirim' }).click();
   await page.getByRole('button', { name: 'Absen di luar lokasi', exact: true }).click();
-  await expect(page.getByTestId('tap-button')).toContainText('Pulang kerja');
+  await expect(page.getByTestId('tap-button').filter({ visible: true })).toContainText('Pulang kerja');
 
   // Face not clear: two retries, the third goes through (checked by the supervisor).
   await resetToday(page);
   await simulate(page, 'lokasi', 'Di toko');
   await simulate(page, 'wajah', 'Kurang jelas');
-  await page.getByTestId('tap-button').click();
+  await page.getByTestId('tap-button').filter({ visible: true }).click();
   await expect(page.getByTestId('face-frame')).toContainText('Percobaan 1 dari 3');
   if (shots) await page.screenshot({ path: `${shots}/m10-f7-wajah.png`, fullPage: true });
   await page.getByRole('button', { name: 'Foto ulang' }).click();
   await expect(page.getByTestId('face-frame')).toContainText('Percobaan 2 dari 3');
   await page.getByRole('button', { name: 'Foto ulang' }).click();
-  await expect(page.getByTestId('tap-button')).toContainText('Pulang kerja');
+  await expect(page.getByTestId('tap-button').filter({ visible: true })).toContainText('Pulang kerja');
 
   // No signal: saved on the phone, sent later.
   await resetToday(page);
   await simulate(page, 'wajah', 'Cocok');
   await simulate(page, 'sinyal', 'Tidak ada');
-  await page.getByTestId('tap-button').click();
+  await page.getByTestId('tap-button').filter({ visible: true }).click();
   await expect(page.getByTestId('offline-card')).toContainText('Absen kamu sudah tercatat');
   if (shots) await page.screenshot({ path: `${shots}/m10-f7-offline.png`, fullPage: true });
   await page.getByRole('button', { name: /Coba kirim sekarang/ }).click();
-  await expect(page.getByTestId('tap-button')).toContainText('Pulang kerja');
+  await expect(page.getByTestId('tap-button').filter({ visible: true })).toContainText('Pulang kerja');
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
