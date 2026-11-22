@@ -2,20 +2,21 @@
 
 import clsx from 'clsx';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { addDays, fmtHm, hm, leaveDays, shiftWindow, weekday, type HrRequestKind } from '@vantor/contracts';
 import { Input } from '@/components/ui';
 import { DateInput } from '@/components/date-picker';
 import { useColleagueDecide, useEmployees, useHrLookups, useHrRequests, useMyDays, useMyEmployee, useMyRequests, useMySchedule, useSchedule, useSubmitLeave, useSubmitOvertime, useSubmitSwap, type HrRequestRow } from '../../data';
 import { avatarColor, dayName, fmtDate, initialsOf, monthName } from '../../format';
 import { PhoneScreen } from './shell';
+import { IconCheck, IconChevronRight, IconMail, IconPencil, IconStethoscope, IconSun, IconSwap, IconTimer } from '@/components/icons';
 
 type Kind = 'cuti' | 'lembur' | 'tukar' | 'koreksi';
-const KINDS: { key: Kind; icon: string; name: string; color: string }[] = [
-  { key: 'cuti', icon: '☀', name: 'Cuti / izin', color: '#7DB213' },
-  { key: 'lembur', icon: '⏱', name: 'Lembur', color: '#A16207' },
-  { key: 'tukar', icon: '⇄', name: 'Tukar shift', color: '#4338CA' },
-  { key: 'koreksi', icon: '✎', name: 'Koreksi absen', color: '#2F6FE4' },
+const KINDS: { key: Kind; icon: ReactNode; name: string; color: string }[] = [
+  { key: 'cuti', icon: <IconSun size={18} />, name: 'Cuti / izin', color: '#7DB213' },
+  { key: 'lembur', icon: <IconTimer size={18} />, name: 'Lembur', color: '#A16207' },
+  { key: 'tukar', icon: <IconSwap size={18} />, name: 'Tukar shift', color: '#4338CA' },
+  { key: 'koreksi', icon: <IconPencil size={18} />, name: 'Koreksi absen', color: '#2F6FE4' },
 ];
 const LABEL: Record<HrRequestKind, string> = { CUTI: 'Cuti & izin', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Ubah data diri' };
 
@@ -53,11 +54,15 @@ function Sent({ r, lead, onAgain }: { r: HrRequestRow; lead: string; onAgain: ()
   const who = r.waitingFor?.role === 'REKAN' ? 'rekanmu dulu' : r.waitingFor?.role === 'HR' ? 'HR' : lead;
   return (
     <div className="flex flex-col items-center gap-3 rounded-[28px] bg-primary px-6 py-7 text-center text-primary-foreground" data-testid="sent">
-      <span className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-accent text-3xl text-accent-foreground">✓</span>
+      <span className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-accent text-3xl text-accent-foreground">
+        <IconCheck size={34} />
+      </span>
       <p className="text-[22px] font-semibold">{LABEL[r.kind]} terkirim</p>
       <p className="text-sm leading-5 text-white/80">Sekarang menunggu {who}. Biasanya dijawab dalam 1 hari — kamu dapat notifikasi di HP.</p>
       <ol className="flex flex-wrap items-center justify-center gap-1 text-xs">
-        <li className="rounded-full bg-white/15 px-2.5 py-1">Kamu ✓</li>
+        <li className="flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1">
+          Kamu <IconCheck size={12} />
+        </li>
         {r.steps.map((s, i) => (
           <li key={i} className="flex items-center gap-1">
             <span className="text-white/50">→</span>
@@ -104,7 +109,17 @@ function LeaveForm({ lead, onSent }: { lead: string; onSent: (r: HrRequestRow) =
   const count = lo && hi ? leaveDays(lo, hi, isWork) : null;
   const left = me.data?.annualLeft ?? 0;
   const after = lt?.deductsAnnual && count ? left - count.workDays : null;
-  const notes = lo && hi ? [...dates(lo, hi).filter((d) => red.has(d)).map((d) => `${Number(d.slice(8))} ${monthName(Number(d.slice(5, 7)), false)} ${red.get(d)!.name}`), ...dates(lo, hi).filter((d) => busy(d)).map((d) => `${busy(d)} rekan di tokomu juga libur ${Number(d.slice(8))} ${monthName(Number(d.slice(5, 7)), false)}`)] : [];
+  const notes =
+    lo && hi
+      ? [
+          ...dates(lo, hi)
+            .filter((d) => red.has(d))
+            .map((d) => `${Number(d.slice(8))} ${monthName(Number(d.slice(5, 7)), false)} ${red.get(d)!.name}`),
+          ...dates(lo, hi)
+            .filter((d) => busy(d))
+            .map((d) => `${busy(d)} rekan di tokomu juga libur ${Number(d.slice(8))} ${monthName(Number(d.slice(5, 7)), false)}`),
+        ]
+      : [];
   const pick = (d: string) => {
     if (d < today) return;
     if (!from || to) {
@@ -113,24 +128,16 @@ function LeaveForm({ lead, onSent }: { lead: string; onSent: (r: HrRequestRow) =
     } else if (d >= from) setTo(d);
     else setFrom(d);
   };
-  const story = !lo
-    ? 'Ketuk tanggal mulai di kalender.'
-    : !lt
-      ? ''
-      : lt.deductsAnnual
-        ? `Kamu libur ${count!.calendarDays} hari, tapi jatah cuti yang terpakai cuma ${count!.workDays} hari${count!.calendarDays > count!.workDays ? ' — tanggal merah & hari libur shift tidak dihitung' : ''}.`
-        : lt.code === 'SAKIT'
-          ? `Kamu izin sakit ${count!.workDays} hari kerja. Tidak memotong cuti tahunan. Foto surat dokter bisa dikirim belakangan.`
-          : `${lt.name}: ${count!.workDays} hari kerja${lt.quotaDays ? ` (jatah ${lt.quotaLabel})` : ''}. Tidak memotong cuti tahunan.`;
+  const story = !lo ? 'Ketuk tanggal mulai di kalender.' : !lt ? '' : lt.deductsAnnual ? `Kamu libur ${count!.calendarDays} hari, tapi jatah cuti yang terpakai cuma ${count!.workDays} hari${count!.calendarDays > count!.workDays ? ' — tanggal merah & hari libur shift tidak dihitung' : ''}.` : lt.code === 'SAKIT' ? `Kamu izin sakit ${count!.workDays} hari kerja. Tidak memotong cuti tahunan. Foto surat dokter bisa dikirim belakangan.` : `${lt.name}: ${count!.workDays} hari kerja${lt.quotaDays ? ` (jatah ${lt.quotaLabel})` : ''}. Tidak memotong cuti tahunan.`;
   const offsetCells = first ? weekday(first) : 0;
   const others = (L?.leaveTypes ?? []).filter((t) => t.active && !['TAHUNAN', 'SAKIT', 'BERSAMA'].includes(t.code) && (t.appliesTo === 'SEMUA' || t.appliesTo === me.data?.gender));
   return (
     <div className="flex flex-col gap-3.5">
       <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Jenis cuti">
         {[
-          { id: idOf('TAHUNAN'), icon: '☀', name: 'Cuti tahunan', sub: `sisa ${left} hari`, c: '#7DB213' },
-          { id: idOf('SAKIT'), icon: '✚', name: 'Sakit', sub: 'surat bisa nyusul', c: '#2F6FE4' },
-          { id: others.some((o) => o.id === type) ? type : (others[0]?.id ?? idOf('NIKAH')), icon: '✉', name: 'Izin', sub: 'nikah, duka, dll.', c: '#A16207' },
+          { id: idOf('TAHUNAN'), icon: <IconSun size={16} />, name: 'Cuti tahunan', sub: `sisa ${left} hari`, c: '#7DB213' },
+          { id: idOf('SAKIT'), icon: <IconStethoscope size={16} />, name: 'Sakit', sub: 'surat bisa nyusul', c: '#2F6FE4' },
+          { id: others.some((o) => o.id === type) ? type : (others[0]?.id ?? idOf('NIKAH')), icon: <IconMail size={16} />, name: 'Izin', sub: 'nikah, duka, dll.', c: '#A16207' },
         ].map((o, i) => {
           const on = i === 2 ? others.some((x) => x.id === type) : type === o.id;
           return (
@@ -157,13 +164,13 @@ function LeaveForm({ lead, onSent }: { lead: string; onSent: (r: HrRequestRow) =
       <section aria-label="Pilih tanggal" className="rounded-[22px] bg-surface p-3.5 shadow-[0_8px_24px_rgb(15_20_27/0.05)]">
         <div className="mb-2 flex items-center justify-between">
           <button type="button" aria-label="Bulan sebelumnya" disabled={offset <= 0} onClick={() => setOffset((x) => x - 1)} className="h-[30px] w-[30px] rounded-full bg-background disabled:opacity-30">
-            ‹
+            <IconChevronRight size={16} className="rotate-180" />
           </button>
           <span className="font-semibold" data-testid="leave-month">
             {month ? `${monthName(Number(month.slice(5)))} ${month.slice(0, 4)}` : ''}
           </span>
           <button type="button" aria-label="Bulan berikutnya" onClick={() => setOffset((x) => x + 1)} className="h-[30px] w-[30px] rounded-full bg-background">
-            ›
+            <IconChevronRight size={16} />
           </button>
         </div>
         <div className="mb-0.5 grid grid-cols-7 text-center text-[11px] text-muted">
@@ -218,7 +225,7 @@ function LeaveForm({ lead, onSent }: { lead: string; onSent: (r: HrRequestRow) =
         {notes.length ? <p className="border-t border-white/12 pt-2.5 text-xs leading-[17px] text-[#F2B93B]">Catatan: {notes.join(' · ')}.</p> : null}
       </section>
       <label className="flex h-[46px] items-center gap-2.5 rounded-2xl bg-surface px-3.5">
-        <span aria-hidden className="text-muted">✎</span>
+        <IconPencil size={14} className="text-muted" />
         <input aria-label={`Pesan untuk ${lead}`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Pesan untuk ${lead} (boleh dikosongkan)`} className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
       </label>
       {submit.error ? (
@@ -366,7 +373,7 @@ function SwapForm({ onSent }: { onSent: (r: HrRequestRow) => void }) {
               <span className="block font-semibold">{picked.s ? `${picked.s.name} ${picked.s.start.slice(0, 2)}–${picked.s.end.slice(0, 2)}` : 'Libur'}</span>
             </span>
             <span aria-hidden className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-ai">
-              ⇄
+              <IconSwap size={16} />
             </span>
             <span className="flex-1">
               <span className="block text-[11px] text-white/60">{picked.e.name.split(' ')[0]} jadi</span>
@@ -401,7 +408,7 @@ function CorrectionList() {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-[13px] text-muted">Absen yang perlu dibereskan dalam 30 hari terakhir:</p>
-      {problems.length === 0 ? <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm">Tidak ada yang perlu dibereskan. 👍</p> : null}
+      {problems.length === 0 ? <p className="rounded-2xl bg-surface px-3.5 py-3 text-sm">Tidak ada yang perlu dibereskan.</p> : null}
       {problems.map((d) => (
         <Link key={d.date} href="/absensi/riwayat" className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2.5 shadow-[inset_3px_0_0_var(--color-danger)]">
           <span className="w-11">
@@ -431,7 +438,17 @@ function MyRequests() {
       <p className="mt-1 text-sm font-semibold">Pengajuanku</p>
       {list.map((r) => {
         const who = r.waitingFor ? (r.waitingFor.role === 'HR' ? 'HR' : r.waitingFor.role === 'REKAN' ? ((employees.data ?? []).find((e) => e.id === r.waitingFor!.approverId)?.name.split(' ')[0] ?? 'rekan') : 'atasan') : null;
-        const what = r.leave ? `${fmtDate(r.leave.from, { short: true, today })}${r.leave.to !== r.leave.from ? ` – ${fmtDate(r.leave.to, { short: true, today })}` : ''} · ${r.leave.days} hari` : r.overtime ? `${fmtDate(r.overtime.date, { short: true, today })} · ${r.overtime.start.replace(':', '.')}–${r.overtime.end.replace(':', '.')}` : r.swap ? `${fmtDate(r.swap.date, { short: true, today })} · dengan ${(employees.data ?? []).find((e) => e.id === r.swap!.withEmployeeId)?.name.split(' ')[0] ?? ''}` : r.correction ? `${fmtDate(r.correction.date, { short: true, today })} · ${r.correction.kind === 'OUT' ? 'pulang' : 'masuk'} ${r.correction.time.replace(':', '.')}` : r.data ? `${r.data.field}` : '';
+        const what = r.leave
+          ? `${fmtDate(r.leave.from, { short: true, today })}${r.leave.to !== r.leave.from ? ` – ${fmtDate(r.leave.to, { short: true, today })}` : ''} · ${r.leave.days} hari`
+          : r.overtime
+            ? `${fmtDate(r.overtime.date, { short: true, today })} · ${r.overtime.start.replace(':', '.')}–${r.overtime.end.replace(':', '.')}`
+            : r.swap
+              ? `${fmtDate(r.swap.date, { short: true, today })} · dengan ${(employees.data ?? []).find((e) => e.id === r.swap!.withEmployeeId)?.name.split(' ')[0] ?? ''}`
+              : r.correction
+                ? `${fmtDate(r.correction.date, { short: true, today })} · ${r.correction.kind === 'OUT' ? 'pulang' : 'masuk'} ${r.correction.time.replace(':', '.')}`
+                : r.data
+                  ? `${r.data.field}`
+                  : '';
         const rejected = r.steps.find((s) => s.decision === 'TOLAK');
         return (
           <div key={r.id} className="rounded-2xl bg-surface px-3.5 py-2.5" data-testid="my-request">

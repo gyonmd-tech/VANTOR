@@ -55,14 +55,14 @@ test('cuti: setujui & tolak di tahap HR, ingatkan atasan, penyesuaian saldo, cat
   const ledger = page.getByRole('complementary', { name: 'Buku saldo cuti' });
   await expect(ledger.getByTestId('ledger-name')).toHaveText('Dewi Santika');
   await expect(ledger.getByTestId('ledger-balance')).toHaveText('9 hari');
-  await ledger.getByRole('button', { name: '+ Penyesuaian saldo' }).click();
+  await ledger.getByRole('button', { name: 'Penyesuaian saldo' }).click();
   await ledger.getByLabel('Alasan penyesuaian').fill('Masuk saat libur nasional');
   await ledger.getByRole('button', { name: 'Simpan penyesuaian' }).click();
   await expect(ledger.getByTestId('ledger-balance')).toHaveText('10 hari');
   await expect(ledger.getByTestId('ledger-list')).toContainText('Penyesuaian: Masuk saat libur nasional');
 
   // HR records sick leave phoned in today.
-  await page.getByRole('button', { name: '+ Catat cuti' }).click();
+  await page.getByRole('button', { name: 'Catat cuti' }).click();
   const form = page.getByRole('region', { name: 'Catat cuti' });
   await form.getByRole('combobox', { name: 'Karyawan' }).click();
   await page.getByRole('option', { name: /Hendra Wijaya/ }).click();

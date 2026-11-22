@@ -4,6 +4,70 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.11.1] — 2026-11-20 — Revisi tampilan HRD
+
+### Diubah
+- **Dasbor HRD:**
+  - 6 kartu ringkasan berikon yang bisa diklik ke halaman terkait.
+  - Grafik kehadiran 7/14/30 hari dengan angka saat kursor diarahkan.
+  - Kehadiran per cabang, cuti minggu ini, dan papan keterlambatan.
+  - Tabel per departemen yang bisa diurutkan, dan komposisi karyawan.
+  - Daftar tugas dan agenda.
+- **Karyawan:**
+  - Tab tampilan bergeser dengan panah.
+  - Halaman tabel bernomor di tengah.
+  - Kolom cari dan pilihan filter terlihat jelas tanpa garis hitam ganda.
+  - Baris menyorot saat kursor diarahkan.
+  - Panel detail memakai panah kiri/kanan, bukan scroll samping.
+- **Organisasi:**
+  - Bagan bisa digeser dengan menyeret dan di-zoom (Ctrl + scroll atau tombol), tanpa scrollbar.
+  - Latar bintik-bintik.
+  - Kartu unit menampilkan kepala unit, kursi terisi, dan campuran status karyawan.
+  - Garis pelaporan menyala saat unit disorot.
+- **Jadwal shift:**
+  - Ringkasan dengan cakupan per hari, jenis pelanggaran, dan distribusi shift.
+  - Header hari menampilkan cakupan pagi/siang.
+  - Sel libur bisa langsung diatur.
+  - Baris staf per jam berlabel jam.
+- **Kehadiran:**
+  - Pilih tanggal lewat kalender, plus pintasan Kemarin dan Minggu lalu.
+  - Grafik arus kedatangan dengan garis kumulatif, puncak, dan median.
+  - Kehadiran per cabang bisa diklik untuk menyaring.
+  - Lini waktu dengan panduan "Cara membaca" (jadwal, terlambat, jam kerja, masih bekerja, lembur).
+  - Kartu panel kanan selebar kolomnya.
+- **Rekap & tutup periode:**
+  - Pilih bulan lewat kalender, dengan pintasan Bulan lalu dan Bulan ini.
+  - Persentase kesiapan tutup periode.
+  - Grafik kehadiran dan keterlambatan harian.
+  - Baris "Kehadiran harian" di bawah kalender.
+  - Pilihan tampilan Bermasalah / Semua.
+- **Cuti & lembur:**
+  - Tabel pengajuan di atas, dengan alur Atasan → HR bertanda dan saldo sebelum/sesudah.
+  - Kalender tim dengan jumlah orang cuti per tanggal.
+  - Buku saldo bergaya garis waktu.
+  - Lembur aktual dibandingkan dengan yang sudah diajukan.
+  - Perubahan data lama → baru.
+- **Pengaturan HRD:**
+  - Ringkasan hal yang perlu perhatian.
+  - Menu dikelompokkan dan bisa dicari.
+  - Kepala bagian berikon.
+  - Isian angka dengan tombol − / +.
+  - Bilah simpan yang menunjukkan perubahan belum disimpan.
+- **Log akses data:**
+  - Catatan dikelompokkan per hari dan bisa dicari.
+  - Grafik 7 hari.
+  - Kartu jenis data yang dibuka, bisa diklik untuk menyaring.
+- **Panduan mulai:**
+  - Langkah dalam garis waktu dengan label "berikutnya".
+  - Perkiraan sisa waktu dan tombol lanjut ke langkah berikutnya.
+- **Ikon:**
+  - Emoji dan simbol teks di halaman HRD dan Absensi diganti ikon yang konsisten.
+  - Semua tombol, kartu, dan baris punya efek saat kursor diarahkan.
+
+### Diperbaiki
+- Halaman di ruang kerja yang memakai pembatas modul sempat tampil dua kali di halaman (tersembunyi) saat dimuat.
+- Garis fokus ganda di kolom cari dan pilihan filter.
+
 ## [0.11.0] — 2026-11-19 — M10 HRD & Absensi
 
 ### Ditambahkan

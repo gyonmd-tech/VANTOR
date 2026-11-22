@@ -11,6 +11,7 @@ import { useAddHoliday, useHrLookups, useHrSettings, useRemoveHoliday, useSaveSe
 import { fmtDate } from '../../format';
 import { Switch } from '../../ui';
 import { Card, countDiff, NumberBox, Row, SaveBar, SectionHead, Toggle } from './shared';
+import { IconCheck, IconSun } from '@/components/icons';
 
 const Loading = () => <p className="text-sm text-muted">Memuat…</p>;
 
@@ -28,7 +29,7 @@ export function JenisCuti() {
       <SectionHead title="Jenis cuti & izin" desc="Atur jatah, siapa yang berhak, dan apakah memotong cuti tahunan. Perubahan berlaku untuk pengajuan berikutnya." />
       <p className="flex items-center gap-3 rounded-card bg-lime-tint px-3.5 py-2.5 text-[12.5px]">
         <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent font-bold">
-          ✓
+          <IconCheck size={14} />
         </span>
         <span>
           <b>Sudah diisi sesuai UU Ketenagakerjaan.</b> <span className="text-muted">Cuti tahunan 12 hari, izin menikah 3 hari, melahirkan 3 bulan, dan lainnya — tinggal disesuaikan dengan kebijakan perusahaan.</span>
@@ -38,7 +39,7 @@ export function JenisCuti() {
         <Card label="Daftar jenis cuti" className="overflow-x-auto p-0">
           <table className="w-full min-w-[540px] border-separate border-spacing-0 text-[13px]">
             <thead>
-              <tr className="bg-surface-2 text-left text-[11px] font-semibold text-muted">
+              <tr className="bg-background/70 text-left text-[11px] font-semibold tracking-wide text-muted">
                 <th className="px-4 py-2">JENIS</th>
                 <th className="px-2 py-2">JATAH</th>
                 <th className="px-2 py-2">POTONG TAHUNAN</th>
@@ -48,7 +49,7 @@ export function JenisCuti() {
             </thead>
             <tbody>
               {types.map((x) => (
-                <tr key={x.id} onClick={() => (setSel(x.id), setSaved(false))} className={clsx('cursor-pointer', sel === x.id ? 'bg-lime-tint shadow-[inset_3px_0_0_var(--accent-hover)]' : 'hover:bg-background', !x.active && 'text-muted')} data-testid="leave-type-row">
+                <tr key={x.id} onClick={() => (setSel(x.id), setSaved(false))} className={clsx('cursor-pointer transition-colors', (sel ?? t.id) === x.id ? 'bg-lime-tint shadow-[inset_3px_0_0_var(--color-accent-hover)]' : 'hover:bg-background', !x.active && 'text-muted')} data-testid="leave-type-row">
                   <td className="border-t border-surface-2 px-4 py-2">
                     <span className="flex items-center gap-2.5">
                       <span aria-hidden className="h-2.5 w-2.5 rounded" style={{ background: x.color }} />
@@ -88,19 +89,21 @@ function LeaveTypeEditor({ t, saved, setSaved }: { t: LeaveTypeDto; saved: boole
   const ex = (() => {
     if (!annual || d.quotaDays === null) return [];
     const join = '2026-02-12';
-    const e = annualEntitlement({ joinDate: join, year: 2027, quotaDays: d.quotaDays, eligibleAfterMonths: d.eligibleAfterMonths, prorata: d.prorata });
+    const e = annualEntitlement({
+      joinDate: join,
+      year: 2027,
+      quotaDays: d.quotaDays,
+      eligibleAfterMonths: d.eligibleAfterMonths,
+      prorata: d.prorata,
+    });
     const c = carryOver(9, d.carryMax);
-    return [
-      `Lina masuk 12 Feb 2026 → berhak mulai ${fmtDate(e.eligibleFrom)}, dapat ${e.days} hari di tahun itu${d.prorata ? ' (prorata)' : ''}.`,
-      d.carryMax ? `Dewi sisa 9 hari di akhir tahun → ${c.carried} dibawa, ${c.lapsed} hangus. Yang dibawa hangus ${d.carryExpires ? fmtDate(`2027-${d.carryExpires}`) : 'akhir Maret'}.` : 'Dewi sisa 9 hari di akhir tahun → semua hangus 31 Des.',
-      d.allowNegative ? 'Rizky belum berhak tapi boleh cuti 2 hari → saldo jadi −2.' : 'Rizky belum berhak → pengajuan cuti tahunan ditolak otomatis, disarankan izin tanpa upah.',
-    ];
+    return [`Lina masuk 12 Feb 2026 → berhak mulai ${fmtDate(e.eligibleFrom)}, dapat ${e.days} hari di tahun itu${d.prorata ? ' (prorata)' : ''}.`, d.carryMax ? `Dewi sisa 9 hari di akhir tahun → ${c.carried} dibawa, ${c.lapsed} hangus. Yang dibawa hangus ${d.carryExpires ? fmtDate(`2027-${d.carryExpires}`) : 'akhir Maret'}.` : 'Dewi sisa 9 hari di akhir tahun → semua hangus 31 Des.', d.allowNegative ? 'Rizky belum berhak tapi boleh cuti 2 hari → saldo jadi −2.' : 'Rizky belum berhak → pengajuan cuti tahunan ditolak otomatis, disarankan izin tanpa upah.'];
   })();
   return (
     <Card label={`Ubah ${t.name}`} className="flex flex-col gap-3">
       <div className="flex items-center gap-2.5">
         <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl text-white" style={{ background: t.color }}>
-          ☀
+          <IconSun size={16} />
         </span>
         <span>
           <span className="block text-base font-semibold" data-testid="leave-type-name">
@@ -165,7 +168,7 @@ export function AturanAbsen() {
   return (
     <div className="flex flex-col gap-3">
       <SectionHead title="Aturan absen" desc="Kapan dihitung telat, seberapa jauh boleh absen dari HP, dan bagaimana foto disimpan." />
-      <div className="grid gap-3 2xl:grid-cols-2">
+      <div className="grid items-start gap-3 2xl:grid-cols-2">
         <AttendanceRules key={JSON.stringify(s.data.attendance)} a={s.data.attendance} saved={saved} setSaved={setSaved} />
         <Card label="Lokasi absen per cabang">
           <p className="mb-2 text-sm font-semibold">Lokasi absen per cabang</p>
@@ -217,7 +220,7 @@ function BranchRow({ b }: { b: HrBranchDto }) {
   const update = useUpdateBranch();
   const [r, setR] = useState(b.radiusM);
   return (
-    <div className="flex flex-wrap items-center gap-2.5 border-t border-background py-2.5 first:border-0">
+    <div className="-mx-2 flex flex-wrap items-center gap-2.5 rounded-xl border-t border-background px-2 py-2.5 transition first:border-0 hover:bg-background/70">
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-semibold">{b.name}</span>
         <span className="block font-mono text-[11px] text-muted">
@@ -228,15 +231,26 @@ function BranchRow({ b }: { b: HrBranchDto }) {
         {(['HP', 'MESIN'] as const).map((m) => {
           const on = b.methods.includes(m);
           return (
-            <button key={m} type="button" aria-pressed={on} onClick={() => update.mutate({ id: b.id, patch: { methods: on ? b.methods.filter((x) => x !== m) : [...b.methods, m] } })} className={clsx('rounded-full px-2.5 py-1 text-[11px] font-semibold', on ? 'bg-primary text-primary-foreground' : 'bg-surface-2 text-muted')}>
-              {on ? '✓ ' : ''}
+            <button
+              key={m}
+              type="button"
+              aria-pressed={on}
+              onClick={() =>
+                update.mutate({
+                  id: b.id,
+                  patch: { methods: on ? b.methods.filter((x) => x !== m) : [...b.methods, m] },
+                })
+              }
+              className={clsx('rounded-full px-2.5 py-1 text-[11px] font-semibold transition', on ? 'bg-primary text-primary-foreground hover:opacity-90' : 'bg-surface-2 text-muted hover:bg-background hover:text-foreground')}
+            >
+              {on ? <IconCheck size={12} className="mr-0.5 inline align-[-1px]" /> : null}
               {m === 'HP' ? 'HP' : 'Mesin'}
             </button>
           );
         })}
       </span>
       <NumberBox label={`Radius ${b.name}`} value={r} min={20} max={1000} step={10} onChange={setR} unit="m" width="w-20" />
-      <button type="button" disabled={r === b.radiusM} onClick={() => update.mutate({ id: b.id, patch: { radiusM: r } })} className="h-8 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-30">
+      <button type="button" disabled={r === b.radiusM} onClick={() => update.mutate({ id: b.id, patch: { radiusM: r } })} className="h-8 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition enabled:hover:-translate-y-px enabled:hover:shadow-card disabled:opacity-30">
         Simpan
       </button>
       {update.error ? <span className="w-full text-xs text-danger">{(update.error as Error).message}</span> : null}
@@ -259,7 +273,11 @@ export function KalenderLibur() {
     const prev = lookups.data!.holidays.filter((h) => h.date.startsWith(String(year - 1)) && h.kind !== 'PERUSAHAAN');
     for (const h of prev) add.mutate({ ...h, date: `${year}${h.date.slice(4)}`, name: `${h.name} (perkiraan)` });
   };
-  const KIND = { NASIONAL: ['Libur nasional', '#D93A3A'], CUTI_BERSAMA: ['Cuti bersama', '#A35F00'], PERUSAHAAN: ['Libur perusahaan', '#4338CA'] } as const;
+  const KIND = {
+    NASIONAL: ['Libur nasional', '#D93A3A'],
+    CUTI_BERSAMA: ['Cuti bersama', '#A35F00'],
+    PERUSAHAAN: ['Libur perusahaan', '#4338CA'],
+  } as const;
   return (
     <div className="flex flex-col gap-3">
       <SectionHead
@@ -287,7 +305,7 @@ export function KalenderLibur() {
         <Card label="Daftar libur" className="p-2">
           <ul data-testid="holiday-list">
             {list.map((h) => (
-              <li key={h.date} className="flex items-center gap-3 border-t border-background px-2 py-2 first:border-0">
+              <li key={h.date} className="group flex items-center gap-3 rounded-xl border-t border-background px-2 py-2 transition first:border-0 hover:bg-background">
                 <span className="w-12 rounded-xl py-1 text-center" style={{ background: `${KIND[h.kind][1]}14`, color: KIND[h.kind][1] }}>
                   <span className="block text-base leading-[18px] font-semibold">{Number(h.date.slice(8))}</span>
                   <span className="block text-[10px] uppercase">{fmtDate(h.date).split(' ')[1]}</span>
@@ -296,7 +314,7 @@ export function KalenderLibur() {
                   <span className="block font-semibold">{h.name}</span>
                   <span className="block text-[11px] text-muted">{KIND[h.kind][0]}</span>
                 </span>
-                <button type="button" onClick={() => remove.mutate(h.date)} aria-label={`Hapus ${h.name}`} className="h-7 rounded-full bg-background px-2.5 text-xs">
+                <button type="button" onClick={() => remove.mutate(h.date)} aria-label={`Hapus ${h.name}`} className="h-7 rounded-full bg-background px-2.5 text-xs font-medium opacity-60 transition group-hover:opacity-100 hover:bg-danger-soft hover:text-danger">
                   Hapus
                 </button>
               </li>
@@ -318,7 +336,16 @@ export function KalenderLibur() {
             <Dropdown label="Jenis libur" value={d.kind} onChange={(v) => setD({ ...d, kind: v as HolidayDto['kind'] })} options={Object.entries(KIND).map(([k, [l]]) => ({ value: k, label: l }))} />
           </label>
           {add.error ? <p className="text-xs text-danger">{(add.error as Error).message}</p> : null}
-          <button type="button" disabled={!d.date || !d.name.trim() || add.isPending} onClick={() => add.mutate(d, { onSuccess: () => (setD({ date: '', name: '', kind: 'PERUSAHAAN' }), setYear(Number(d.date.slice(0, 4)))) })} className="h-10 rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40">
+          <button
+            type="button"
+            disabled={!d.date || !d.name.trim() || add.isPending}
+            onClick={() =>
+              add.mutate(d, {
+                onSuccess: () => (setD({ date: '', name: '', kind: 'PERUSAHAAN' }), setYear(Number(d.date.slice(0, 4)))),
+              })
+            }
+            className="h-10 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition enabled:hover:-translate-y-px enabled:hover:shadow-card disabled:opacity-40"
+          >
             Tambah ke kalender
           </button>
         </Card>
@@ -352,7 +379,7 @@ export function ShiftPola() {
             ['Lapangan', 'Senin–Sabtu 07.30–16.30, boleh absen di luar lokasi'],
             ['Paruh waktu', '4 hari seminggu, shift middle'],
           ].map(([n, d]) => (
-            <li key={n} className="rounded-xl bg-background px-3 py-2">
+            <li key={n} className="rounded-xl bg-background px-3 py-2.5 transition hover:-translate-y-px hover:bg-surface hover:shadow-card hover:ring-1 hover:ring-border">
               <span className="block font-semibold">{n}</span>
               <span className="block text-xs text-muted">{d}</span>
             </li>
@@ -365,10 +392,20 @@ export function ShiftPola() {
 
 function ShiftRow({ s }: { s: ShiftDto }) {
   const update = useUpdateShift();
-  const [d, setD] = useState({ name: s.name, start: s.start, end: s.end, breakMinutes: s.breakMinutes });
-  const dirty = countDiff(d, { name: s.name, start: s.start, end: s.end, breakMinutes: s.breakMinutes });
+  const [d, setD] = useState({
+    name: s.name,
+    start: s.start,
+    end: s.end,
+    breakMinutes: s.breakMinutes,
+  });
+  const dirty = countDiff(d, {
+    name: s.name,
+    start: s.start,
+    end: s.end,
+    breakMinutes: s.breakMinutes,
+  });
   return (
-    <div className="col-span-2 flex flex-wrap items-center gap-2.5 border-t border-background px-2 py-2 first:border-0" data-testid="shift-row">
+    <div className="col-span-2 flex flex-wrap items-center gap-2.5 rounded-xl border-t border-background px-2 py-2 transition first:border-0 hover:bg-background/70" data-testid="shift-row">
       <span aria-hidden className="h-8 w-1.5 rounded-full" style={{ background: s.color }} />
       <Input aria-label={`Nama shift ${s.name}`} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} className="h-9 w-36" />
       <Input aria-label={`Mulai ${s.name}`} type="time" value={d.start} onChange={(e) => setD({ ...d, start: e.target.value })} className="h-9 w-28" />
@@ -378,7 +415,7 @@ function ShiftRow({ s }: { s: ShiftDto }) {
       {s.overtime ? <span className="rounded-full bg-ai-soft px-2 py-0.5 text-[11px] font-semibold text-ai-ink">lembur</span> : null}
       {d.end <= d.start ? <span className="text-[11px] text-muted">lewat tengah malam</span> : null}
       <span className="flex-1" />
-      <button type="button" disabled={!dirty || update.isPending} onClick={() => update.mutate({ id: s.id, patch: d })} className="h-8 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-30">
+      <button type="button" disabled={!dirty || update.isPending} onClick={() => update.mutate({ id: s.id, patch: d })} className="h-8 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition enabled:hover:-translate-y-px enabled:hover:shadow-card disabled:opacity-30">
         Simpan
       </button>
     </div>
@@ -441,7 +478,7 @@ function ApprovalEditor({ a, saved, setSaved }: { a: ApprovalRule; saved: boolea
   return (
     <div className="flex flex-col gap-3">
       <SectionHead title="Alur persetujuan" desc="Pengajuan dari Absensi dijawab atasan di Tim saya; HR ikut menjawab kalau aturan di bawah memintanya." />
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="grid items-start gap-3 xl:grid-cols-2">
         <Card label="Aturan persetujuan">
           <Row name="Cuti panjang perlu HR" desc="Cuti lebih dari sekian hari kerja juga dijawab HR setelah atasan.">
             <NumberBox label="Cuti perlu HR di atas" value={d.hrStepForLeaveOverDays} min={0} max={30} onChange={(n) => set('hrStepForLeaveOverDays', n)} unit="hari" />
@@ -458,8 +495,8 @@ function ApprovalEditor({ a, saved, setSaved }: { a: ApprovalRule; saved: boolea
           <p className="mb-2 text-sm font-semibold">Siapa yang menjawab</p>
           <ul className="flex flex-col gap-2" data-testid="approval-preview">
             {flows.map(([n, steps], i) => (
-              <li key={i} className="flex items-center gap-2 text-[13px]">
-                <span className="w-32 text-muted">{n}</span>
+              <li key={i} className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-[13px] transition hover:bg-background">
+                <span className="w-32 font-medium">{n}</span>
                 <span className="flex flex-wrap items-center gap-1">
                   <span className="rounded-full bg-background px-2 py-0.5 text-xs">Karyawan</span>
                   {steps.map((s, i) => (
@@ -484,10 +521,22 @@ function ApprovalEditor({ a, saved, setSaved }: { a: ApprovalRule; saved: boolea
 export function AksesSensitif() {
   const roles: HrRole[] = ['MANAJER_HRD', 'STAF_HRD', 'KEUANGAN', 'ADMIN', 'ATASAN', 'KARYAWAN'];
   const kinds: SensitiveKind[] = ['NIK', 'REKENING', 'GAJI', 'KESEHATAN', 'KOLOM', 'EKSPOR'];
-  const V = { OPEN: ['Lihat', 'bg-success-soft text-success'], REASON: ['Alasan', 'bg-warning-soft text-warning'], MASKED: ['••••', 'bg-background text-muted'] } as const;
+  const V = {
+    OPEN: ['Lihat', 'bg-success-soft text-success'],
+    REASON: ['Alasan', 'bg-warning-soft text-warning'],
+    MASKED: ['••••', 'bg-background text-muted'],
+  } as const;
   return (
     <div className="flex flex-col gap-3">
-      <SectionHead title="Akses data sensitif" desc="Siapa boleh membuka NIK, rekening, gaji, data kesehatan, dan kolom bertanda sensitif (UU PDP)." actions={<Link href="/hrd/log-akses" className="rounded-full bg-primary px-4 py-2 text-[13px] font-semibold text-primary-foreground">Lihat log akses</Link>} />
+      <SectionHead
+        title="Akses data sensitif"
+        desc="Siapa boleh membuka NIK, rekening, gaji, data kesehatan, dan kolom bertanda sensitif (UU PDP)."
+        actions={
+          <Link href="/hrd/log-akses" className="rounded-full bg-primary px-4 py-2 text-[13px] font-semibold text-primary-foreground transition hover:-translate-y-px hover:shadow-card">
+            Lihat log akses
+          </Link>
+        }
+      />
       <Card label="Matriks akses" className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-center text-xs" data-testid="access-matrix">
           <thead>
@@ -502,8 +551,8 @@ export function AksesSensitif() {
           </thead>
           <tbody>
             {roles.map((r) => (
-              <tr key={r}>
-                <td className="border-t border-background py-2 text-left text-[13px] font-medium">{HR_ROLES[r]}</td>
+              <tr key={r} className="transition-colors hover:bg-background/60">
+                <td className="border-t border-background py-2 pl-2 text-left text-[13px] font-medium">{HR_ROLES[r]}</td>
                 {kinds.map((k) => {
                   const a = r === 'KARYAWAN' ? 'MASKED' : sensitiveAccess(r, k);
                   return (

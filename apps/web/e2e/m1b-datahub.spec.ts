@@ -9,7 +9,7 @@ async function login(page: Page) {
   await page.getByLabel('Username').fill(admin.username);
   await page.getByLabel('Kata sandi', { exact: true }).fill(admin.password);
   await page.getByRole('button', { name: 'Masuk' }).click();
-  await expect(page).toHaveURL(/\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|office|admin)(\/|\?|$)/);
+  await expect(page).toHaveURL(/\/(dashboard|start|inventory|products|purchasing|sales|distribution|store|accounting|analytics|office|admin|hrd|absensi|pos)(\/|\?|$)/);
 }
 
 const csv = (rows: string[][]) => Buffer.from('\uFEFF' + rows.map((r) => r.join(';')).join('\r\n'), 'utf8');
