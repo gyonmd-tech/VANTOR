@@ -18,7 +18,7 @@ import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js'
 import { AuditService } from '../../platform/audit/audit.service.js';
 import type { Actor } from '../../platform/auth/actor.js';
 import { addDays, day as dbDate, ymd } from './schedule.service.js';
-import { todayWib } from './org.service.js';
+import { todayWib } from './hr-dates.js';
 
 type Db = Tx | PrismaService;
 type TypeRow = Prisma.HrLeaveTypeGetPayload<object>;

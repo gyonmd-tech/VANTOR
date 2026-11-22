@@ -7,7 +7,7 @@ import { AuditService } from '../../platform/audit/audit.service.js';
 import type { Actor } from '../../platform/auth/actor.js';
 import { wib } from './attendance.service.js';
 import { OutboxService } from '../../platform/outbox/outbox.service.js';
-import { HrEvents, systemEvent } from './office.facade.js';
+import { HrEvents, systemEvent } from './public/office.facade.js';
 
 const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 type Punch = { pin: string; at: Date; kind: 'IN' | 'OUT' | null; name?: string };

@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { clock, uuidv7 } from '@vantor/domain-kit';
-import { makeEvent, type DomainEvent } from '../../platform/outbox/domain-event.js';
-import type { Actor } from '../../platform/auth/actor.js';
-import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
-import { day } from './schedule.service.js';
+import { makeEvent, type DomainEvent } from '../../../platform/outbox/domain-event.js';
+import type { Actor } from '../../../platform/auth/actor.js';
+import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+
+/** A calendar date (YYYY-MM-DD) as a UTC midnight Date, as stored in `@db.Date` columns. */
+const day = (s: string) => new Date(`${s}T00:00:00Z`);
 
 /** HR outbox events (ADR-038 §1). Summaries carry counts only — no names (OF-R03, AI-R03). */
 export const HrEvents = {

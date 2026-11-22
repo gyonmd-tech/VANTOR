@@ -5,7 +5,6 @@ import { CurrentActor, RequirePermission, type Actor } from '../../platform/auth
 import type { PermissionDef } from '../../platform/permissions/permission-registry.js';
 import { EventStreamHub, MAX_STREAMS_PER_USER, type Subscriber } from './application/event-stream.hub.js';
 import { OfficeReplayService } from './application/office-replay.service.js';
-import { HrModule } from '../hr/hr.module.js';
 import { clock } from '@vantor/domain-kit';
 
 export const OFFICE_PERMISSIONS: PermissionDef[] = [{ key: P.office.view, description: 'Kantor 3D: putar ulang hari & pantau langsung (baca saja)' }];
@@ -72,7 +71,6 @@ class OfficeController {
 }
 
 @Module({
-  imports: [HrModule],
   controllers: [EventStreamController, OfficeController],
   providers: [EventStreamHub, OfficeReplayService],
   exports: [EventStreamHub],

@@ -6,7 +6,7 @@ import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js'
 import { AuditService } from '../../platform/audit/audit.service.js';
 import type { Actor } from '../../platform/auth/actor.js';
 import { OutboxService } from '../../platform/outbox/outbox.service.js';
-import { HrEvents, hrEvent } from './office.facade.js';
+import { HrEvents, hrEvent } from './public/office.facade.js';
 
 export const day = (s: string) => new Date(`${s}T00:00:00Z`);
 export const ymd = (d: Date) => d.toISOString().slice(0, 10);
