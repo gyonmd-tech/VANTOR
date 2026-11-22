@@ -26,15 +26,22 @@ test('ruangan baru bisa dipilih, HRD membuka modulnya, tema bisa diganti', async
   // Sweep the view: every new room shows up under the pointer somewhere.
   const box = (await scene.boundingBox())!;
   const label = page.getByTestId('office-hover');
+  // Coarse grid first, then the cells in between; stop as soon as every room is found. Each move
+  // re-renders the scene, which is slow on CI (software WebGL), so the full sweep is the last resort.
+  const rooms = ['Ruang kerja petak', 'Ruang HRD', 'Lobi', 'Kantin', 'Ruang olahraga', 'Kamar mandi'];
+  const cells: [number, number][] = [];
+  for (const step of [4, 2, 1])
+    for (let iy = 2; iy <= 16; iy += step)
+      for (let ix = 2; ix <= 22; ix += step) if (!cells.some(([a, b]) => a === ix && b === iy)) cells.push([ix, iy]);
   const found = new Map<string, [number, number]>();
-  for (let iy = 2; iy <= 16; iy++)
-    for (let ix = 2; ix <= 22; ix++) {
-      const x = box.x + (box.width * ix) / 24, y = box.y + (box.height * iy) / 18;
-      await page.mouse.move(x, y);
-      const t = (await label.count()) ? (await label.textContent())?.trim() : '';
-      if (t && !found.has(t)) found.set(t, [x, y]);
-    }
-  for (const name of ['Ruang kerja petak', 'Ruang HRD', 'Lobi', 'Kantin', 'Ruang olahraga', 'Kamar mandi']) expect([...found.keys()], name).toContain(name);
+  for (const [ix, iy] of cells) {
+    if (rooms.every((r) => found.has(r))) break;
+    const x = box.x + (box.width * ix) / 24, y = box.y + (box.height * iy) / 18;
+    await page.mouse.move(x, y);
+    const t = (await label.count()) ? (await label.textContent())?.trim() : '';
+    if (t && !found.has(t)) found.set(t, [x, y]);
+  }
+  for (const name of rooms) expect([...found.keys()], name).toContain(name);
 
   const [hx, hy] = found.get('Ruang HRD')!;
   await page.mouse.move(hx, hy);
