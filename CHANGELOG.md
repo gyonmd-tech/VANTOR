@@ -4,6 +4,14 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.11.2] — 2026-11-22 — Perbaikan batas modul HRD
+
+### Diperbaiki
+- Pemeriksaan batas modul di CI gagal sejak v0.11.0:
+  - Kantor 3D memakai bagian dalam modul HRD. Sekarang hanya lewat `hr/public`, dan modul HRD terdaftar global seperti modul bisnis lain.
+  - Dua impor melingkar di dalam HRD sudah diputus.
+- Tidak ada perubahan perilaku.
+
 ## [0.11.1] — 2026-11-20 — Revisi tampilan HRD
 
 ### Diubah

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { HrOfficeFacade } from '../../hr/hr.module.js';
+import { HrOfficeFacade } from '../../hr/public/office.facade.js';
 import { officeDayTag, type OfficeEvent, type OfficeEventKind, type OfficeReplayDaysDto, type OfficeReplayDto } from '@vantor/contracts';
 import { DomainError } from '@vantor/domain-kit';
 import { Prisma } from '../../../generated/prisma/client.js';

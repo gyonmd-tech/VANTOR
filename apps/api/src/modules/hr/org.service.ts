@@ -44,7 +44,8 @@ export const toCustomField = (f: FieldRow): CustomFieldDto => ({
   archived: f.archived,
 });
 /** Today's date in WIB (the company's working day). */
-export const todayWib = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+import { todayWib } from './hr-dates.js';
+export { todayWib };
 
 const slug = (label: string) =>
   label

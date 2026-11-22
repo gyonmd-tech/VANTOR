@@ -24,7 +24,7 @@ import { HrSettingsService } from './settings.service.js';
 import { selfEmployee } from './self.js';
 import { dayStatusOf } from './leave.service.js';
 import { OutboxService } from '../../platform/outbox/outbox.service.js';
-import { HrEvents, hrEvent } from './office.facade.js';
+import { HrEvents, hrEvent } from './public/office.facade.js';
 
 const WIB_MS = 7 * 3_600_000;
 /** Date and minute-of-day in WIB for an instant. */

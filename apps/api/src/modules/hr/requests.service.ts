@@ -30,7 +30,7 @@ import { HrLeaveService } from './leave.service.js';
 import { HrSensitiveService } from './sensitive.js';
 import { UsersFacade } from '../core/users/public/users.facade.js';
 import { OutboxService } from '../../platform/outbox/outbox.service.js';
-import { HrEvents, HrOfficeFacade, hrEvent, systemEvent } from './office.facade.js';
+import { HrEvents, HrOfficeFacade, hrEvent, systemEvent } from './public/office.facade.js';
 
 export { toRequest } from './self.js';
 type SwapPayload = { swap: NonNullable<HrRequestDto['swap']> };
