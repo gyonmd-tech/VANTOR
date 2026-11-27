@@ -28,6 +28,7 @@
     "@prisma/client": "7.10.1",
     "@vantor/contracts": "workspace:*",
     "@vantor/domain-kit": "workspace:*",
+    "@vantor/payroll-core": "workspace:*",
     "@vantor/pos-core": "workspace:*",
     "cookie-parser": "^1.4.7",
     "exceljs": "^4.4.0",

@@ -6,7 +6,7 @@ import type { WorkspaceId } from './workspaces';
  * menus, the AI assistant and the 3D office; its data stays. `requires`: modules that must stay on
  * while this one is on (so they cannot be switched off underneath it).
  */
-export type ModuleId = 'gudang' | 'purchasing' | 'penjualan' | 'distribusi' | 'toko' | 'kasir' | 'keuangan' | 'analitik' | 'kantor' | 'asisten' | 'hrd' | 'absensi';
+export type ModuleId = 'gudang' | 'purchasing' | 'penjualan' | 'distribusi' | 'toko' | 'kasir' | 'keuangan' | 'analitik' | 'kantor' | 'asisten' | 'hrd' | 'absensi' | 'penggajian';
 export type ModuleGroup = 'operasional' | 'uang-orang' | 'wawasan';
 export type ModuleDef = {
   id: ModuleId;
@@ -38,6 +38,7 @@ export const MODULES: ModuleDef[] = [
   { id: 'keuangan', name: 'Keuangan', description: 'Jurnal, kas & bank, tutup buku', color: '#6447B5', group: 'uang-orang', requires: [], prefixes: ['accounting.'], workspaces: ['keuangan'] },
   { id: 'hrd', name: 'HRD', description: 'Karyawan, jadwal, kehadiran, cuti & lembur', color: '#A16207', group: 'uang-orang', requires: [], prefixes: ['hr.'], workspaces: ['hrd'], isNew: true },
   { id: 'absensi', name: 'Absensi', description: 'Absen dari HP & mesin, ajukan cuti dan lembur', color: '#4D7C0F', group: 'uang-orang', requires: ['hrd'], prefixes: ['attendance.'], workspaces: ['absensi'], isNew: true },
+  { id: 'penggajian', name: 'Penggajian', description: 'Gaji, BPJS, PPh 21, slip & pembayaran', color: '#3F6212', group: 'uang-orang', requires: ['hrd', 'keuangan'], prefixes: ['payroll.'], workspaces: [], isNew: true },
   { id: 'analitik', name: 'Analitik', description: 'Tren dan kinerja', color: '#0F766E', group: 'wawasan', requires: [], prefixes: ['analytics.'], workspaces: ['analitik'] },
   { id: 'asisten', name: 'Asisten AI', description: 'Tanya data perusahaan', color: '#4338CA', group: 'wawasan', requires: [], prefixes: ['assistant.'], workspaces: ['asisten'] },
   { id: 'kantor', name: 'Kantor 3D', description: 'Perusahaan sebagai kantor 3D', color: '#0E7490', group: 'wawasan', requires: [], prefixes: ['office.'], workspaces: ['kantor'] },

@@ -1,0 +1,21 @@
+# SDE — M11 HRD-2 Penggajian (C1–C4, v0.12.0)
+
+## Keputusan saat implementasi
+- Mesin hitung murni di `packages/payroll-core` (tanpa Nest/Prisma); API hanya menyiapkan masukan dan menyimpan hasil.
+- Jenis dokumen approval `PAYROLL` (rencana menyebut `PAYROLL_RUN`; batas kolom `doc_type` 16 huruf dan pola modul lain pakai kode pendek).
+- Aturan bawaan per perusahaan dibuat sekali bersama tabel tarif 2026: L1 Manajer HRD, L2 Manajer Keuangan, L3 Direktur bila gaji bersih ≥ Rp 500 jt. Pengaju tidak boleh menyetujui sendiri (M1a), jadi Staf HRD menyiapkan & mengajukan.
+- Izin awal per peran (Manajer HRD semua + `core.approval.decide`, Staf HRD lihat & siapkan, Manajer Keuangan lihat, nominal, bayar) diberikan sekali per peran; penandanya di `core.settings` (`payroll.role_grants`), jadi izin yang dicabut admin tidak kembali.
+- Nominal per orang disegel (`secret-box` + `HR_DATA_KEY`): profil, baris siklus, penyesuaian, item pembayaran. Total siklus berupa agregat dan tidak disegel. Audit tidak pernah memuat nominal per orang.
+- Kehadiran dibaca lewat `HrPayrollFacade` (`hr/public`): hari kerja = hari berjadwal di luar libur; tanpa jadwal → kalender kerja 5/6 hari. Lembur dihitung dari menit lembur absensi ≥ minimum di pengaturan HRD, per 30 menit; hari tanpa shift/libur = hari istirahat.
+- Siklus bulanan butuh periode absensi HRD tertutup (PY-R02); mingguan (pekerja harian) tidak. BPJS pekerja harian dipotong sekali sebulan, di minggu yang mulai tanggal 1–7, dengan dasar upah harian × 25/21.
+- Desember dan bulan keluar memakai hitungan setahun (Pasal 17) dari siklus bulanan yang sudah disetujui tahun itu.
+- Jurnal lewat outbox: `payroll.RunApproved` (beban gaji/lembur/tunjangan PPh/BPJS perusahaan ↔ utang gaji, utang PPh 21, utang BPJS, piutang karyawan, per cabang, tanggal akhir periode) dan `payroll.PaymentPaid` per tindakan "tandai dibayar" (utang gaji ↔ rekening kas/bank). Rencana menyebut `RunPaid`; per tahap lebih tepat karena pembayaran bisa dipecah.
+- Akun baru: 2-1210 Utang BPJS, 2-1410 Utang PPh 21, 6-1110 Beban Lembur, 6-1120 Beban BPJS Perusahaan, 6-1130 Beban Tunjangan PPh 21 (+7 kunci pemetaan). `CoaSyncService` menambahkan akun/pemetaan yang belum ada ke perusahaan lama tanpa mengubah yang sudah ada.
+- File bank dibuat saat diunduh (tidak disimpan) dan tercatat di audit.
+
+## Utang teknis
+- **TD-70** Tata letak file bank BCA/Mandiri/BRI/BNI mengikuti template CSV umum; wajib dicocokkan dengan kanal bank perusahaan (KlikBCA Bisnis, MCM, CMS, BNIDirect) sebelum dipakai sungguhan. Rekening sumber belum dicantumkan.
+- **TD-71** Tunjangan per hari dihitung dari hari hadir di absensi; staf tanpa jadwal/absen (mis. kantor yang tidak absen) mendapat 0. Perlu opsi "dibayar penuh per hari kerja" per golongan.
+- **TD-72** Jurnal penggajian per cabang saja; rencana menyebut per cabang/departemen (butuh dimensi departemen di jurnal).
+- **TD-73** Lembur memakai menit lembur absensi (bukan hanya pengajuan lembur yang disetujui); pastikan aturan HRD "lembur harus diajukan" diterapkan di absensi sebelum dipakai untuk gaji.
+- **TD-74** Seed demo (4 golongan, profil ±50 karyawan) belum dibuat — dikerjakan bersama tampilan C5.

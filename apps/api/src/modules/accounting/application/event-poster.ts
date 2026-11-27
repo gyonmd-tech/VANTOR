@@ -7,12 +7,13 @@ import { InventoryFacade } from '../../inventory/public/inventory.facade.js';
 import { PurchasingEvents, type PurchasingEventPayload } from '../../purchasing/public/events.js';
 import { PurchasingFacade } from '../../purchasing/public/purchasing.facade.js';
 import { SalesEvents, type SalesMoneyPayload } from '../../sales/public/events.js';
-import { debitNoteAmount, goodsReceiptJournal, jakartaDate, purchaseReturnJournal, salesInvoiceJournal, salesReturnJournal, stockJournal, supplierInvoiceJournal, type JournalDraft } from '../domain/posting.js';
+import { PayrollEvents, type PayrollPaymentPaidPayload, type PayrollRunApprovedPayload } from '../../payroll/public/events.js';
+import { debitNoteAmount, goodsReceiptJournal, jakartaDate, payrollPaymentJournal, payrollRunJournal, purchaseReturnJournal, salesInvoiceJournal, salesReturnJournal, stockJournal, supplierInvoiceJournal, type JournalDraft } from '../domain/posting.js';
 import { LedgerService, type PostedJournal } from './ledger.service.js';
 import { AccountingScope, toDate } from './support.js';
 
 /** Event types that produce journals (ADR-017 §3). */
-export const POSTED_EVENT_TYPES = [InventoryEvents.StockPosted, PurchasingEvents.GoodsReceived, PurchasingEvents.PurchaseReturned, PurchasingEvents.SupplierInvoiceReady, SalesEvents.InvoicePosted, SalesEvents.ReturnReceived];
+export const POSTED_EVENT_TYPES = [InventoryEvents.StockPosted, PurchasingEvents.GoodsReceived, PurchasingEvents.PurchaseReturned, PurchasingEvents.SupplierInvoiceReady, SalesEvents.InvoicePosted, SalesEvents.ReturnReceived, PayrollEvents.RunApproved, PayrollEvents.PaymentPaid];
 
 /**
  * Turns one stored event into its journal (and AP sub-ledger rows). Used by the outbox handler for
@@ -92,6 +93,13 @@ export class EventPoster {
         return salesInvoiceJournal(event.payload as SalesMoneyPayload);
       case SalesEvents.ReturnReceived:
         return salesReturnJournal(event.payload as SalesMoneyPayload);
+      case PayrollEvents.RunApproved:
+        return payrollRunJournal(event.payload as PayrollRunApprovedPayload);
+      case PayrollEvents.PaymentPaid: {
+        const p = event.payload as PayrollPaymentPaidPayload;
+        const cash = await tx.cashAccount.findFirstOrThrow({ where: { id: p.cashAccountId, companyId } });
+        return payrollPaymentJournal({ ...p, cashAccountId: cash.accountId, cashBranchId: cash.branchId });
+      }
       default:
         return null;
     }

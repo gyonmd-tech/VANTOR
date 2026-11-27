@@ -37,6 +37,14 @@ export const P = {
     settings: 'hr.settings.manage',
     audit: 'hr.access_log.view',
   },
+  /** M11 HRD-2 Penggajian (ADR-041): prepare runs, see unmasked amounts, pay, and set the salary structure. */
+  payroll: {
+    view: 'payroll.run.view',
+    prepare: 'payroll.run.prepare',
+    amounts: 'payroll.amount.view',
+    pay: 'payroll.run.pay',
+    settings: 'payroll.settings.manage',
+  },
   /** M10 Absensi (ADR-039): an employee's own attendance & requests, and a supervisor's team (by scope). */
   attendance: { self: 'attendance.self.use', team: 'attendance.team.view' },
   audit: { view: 'core.audit.view' },

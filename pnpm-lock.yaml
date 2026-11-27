@@ -53,6 +53,9 @@ importers:
       '@vantor/domain-kit':
         specifier: workspace:*
         version: link:../../packages/domain-kit
+      '@vantor/payroll-core':
+        specifier: workspace:*
+        version: link:../../packages/payroll-core
       '@vantor/pos-core':
         specifier: workspace:*
         version: link:../../packages/pos-core

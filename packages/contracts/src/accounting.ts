@@ -53,6 +53,13 @@ export const MAPPING_KEYS = {
   STORE_UTILITIES: 'Beban listrik, air & telepon toko',
   STORE_TRANSPORT: 'Beban transport toko',
   STORE_OTHER: 'Beban lain-lain toko',
+  SALARY_EXPENSE: 'Beban gaji & tunjangan',
+  OVERTIME_EXPENSE: 'Beban lembur',
+  BPJS_EXPENSE: 'Beban BPJS perusahaan',
+  TAX_ALLOWANCE_EXPENSE: 'Beban tunjangan PPh 21',
+  SALARY_PAYABLE: 'Utang gaji',
+  BPJS_PAYABLE: 'Utang BPJS',
+  PPH21_PAYABLE: 'Utang PPh 21',
 } as const;
 export type MappingKey = keyof typeof MAPPING_KEYS;
 
@@ -76,6 +83,8 @@ export const JOURNAL_SOURCE_TYPES = {
   POS_SESSION: 'Ringkasan sesi kasir',
   POS_DEPOSIT: 'Setoran toko',
   POS_SETTLEMENT: 'Pencairan EDC/QRIS',
+  PAYROLL: 'Penggajian',
+  PAYROLL_PAYMENT: 'Pembayaran gaji',
 } as const;
 export type JournalSourceType = keyof typeof JOURNAL_SOURCE_TYPES;
 

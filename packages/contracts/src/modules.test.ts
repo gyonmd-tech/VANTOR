@@ -41,9 +41,10 @@ describe('company modules (ADR-037)', () => {
     expect(moduleOfPermission(P.posReport.view)).toBe('toko');
   });
 
-  it('dependencies: Absensi needs HRD', () => {
-    expect(activeDependents('hrd', allOn)).toEqual(['absensi']);
-    expect(activeDependents('hrd', without('absensi'))).toEqual([]);
+  it('dependencies: Absensi needs HRD; Penggajian needs HRD and Keuangan', () => {
+    expect(missingRequirements('penggajian', without('keuangan'))).toEqual(['keuangan']);
+    expect(activeDependents('hrd', allOn)).toEqual(['absensi', 'penggajian']);
+    expect(activeDependents('hrd', without('absensi', 'penggajian'))).toEqual([]);
     expect(missingRequirements('absensi', without('hrd'))).toEqual(['hrd']);
   });
 });
@@ -51,7 +52,8 @@ describe('company modules (ADR-037)', () => {
 describe('module switch on the server (B1)', () => {
   it('turning off a needed module is refused with both names; together is fine', () => {
     expect(applyModuleChange([], [], ['hrd'])).toEqual({ error: 'HRD tidak bisa dimatikan selama Absensi menyala. Matikan Absensi dulu, atau matikan keduanya sekaligus.' });
-    expect(applyModuleChange([], [], ['hrd', 'absensi'])).toEqual({ off: ['hrd', 'absensi'] });
+    expect(applyModuleChange([], [], ['hrd', 'absensi'])).toHaveProperty('error');
+    expect(applyModuleChange([], [], ['hrd', 'absensi', 'penggajian'])).toEqual({ off: ['hrd', 'absensi', 'penggajian'] });
     expect(applyModuleChange(['hrd', 'absensi'], ['absensi'], [])).toEqual({ error: 'Absensi butuh HRD. Nyalakan HRD juga.' });
     expect(applyModuleChange(['hrd', 'absensi'], ['absensi', 'hrd'], [])).toEqual({ off: [] });
     expect(applyModuleChange([], [], ['gudang'])).toHaveProperty('error');

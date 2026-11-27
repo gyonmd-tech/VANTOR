@@ -13,6 +13,7 @@ import { JournalsService } from './application/journals.service.js';
 import { CoaService } from './application/coa.service.js';
 import { AccountingReportsService } from './application/reports.service.js';
 import { AccountingApprovalHandler } from './application/approval.handler.js';
+import { CoaSyncService } from './application/coa-sync.js';
 
 /** Accounting module (M4, PostgreSQL schema `accounting`, ADR-017/018). */
 @Global()
@@ -32,6 +33,7 @@ import { AccountingApprovalHandler } from './application/approval.handler.js';
     CoaService,
     AccountingReportsService,
     AccountingApprovalHandler,
+    CoaSyncService,
   ],
   exports: [AccountingFacade, ReplayService],
 })

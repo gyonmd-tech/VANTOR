@@ -70,10 +70,10 @@ describe('Administrasi › Modul di server (B1)', () => {
 
   it('HRD dan Absensi dimatikan bersama, lalu dinyalakan bersama', async () => {
     const a = await loginAs(app, 'admin', ADMIN_PASSWORD);
-    await a.agent.put('/api/v1/company-modules').set('x-csrf-token', a.csrf).send({ off: ['hrd', 'absensi'] }).expect(200);
+    await a.agent.put('/api/v1/company-modules').set('x-csrf-token', a.csrf).send({ off: ['hrd', 'absensi', 'penggajian'] }).expect(200);
     const r = await a.agent.put('/api/v1/company-modules').set('x-csrf-token', a.csrf).send({ on: ['absensi'] }).expect(409);
     expect(JSON.stringify(r.body)).toContain('Absensi butuh HRD');
-    const ok = (await a.agent.put('/api/v1/company-modules').set('x-csrf-token', a.csrf).send({ on: ['hrd', 'absensi'] }).expect(200)).body as CompanyModulesDto;
+    const ok = (await a.agent.put('/api/v1/company-modules').set('x-csrf-token', a.csrf).send({ on: ['hrd', 'absensi', 'penggajian'] }).expect(200)).body as CompanyModulesDto;
     expect(ok.modules.every((m) => m.enabled)).toBe(true);
   });
 });

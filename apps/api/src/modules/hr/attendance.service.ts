@@ -214,6 +214,19 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
     return out;
   }
 
+  /** Every day of a period for some employees, with the period's holidays (payroll, via hr/public). */
+  async periodDays(companyId: string, employeeIds: string[], from: string, to: string): Promise<{ days: Map<string, AttendanceDayDto[]>; holidays: Set<string>; minOvertime: number }> {
+    const c = await this.ctx(companyId, employeeIds, from, to);
+    const settings = await this.settings.get(companyId);
+    const days = new Map<string, AttendanceDayDto[]>();
+    for (const id of employeeIds) {
+      const list: AttendanceDayDto[] = [];
+      for (let d = from; d <= to; d = addDays(d, 1)) list.push(this.day(c, id, d));
+      days.set(id, list);
+    }
+    return { days, holidays: c.holidays, minOvertime: settings.overtime.minCounted };
+  }
+
   async recap(companyId: string, month: string): Promise<MonthRowDto[]> {
     const first = `${month}-01`;
     const last = lastOfMonth(month);

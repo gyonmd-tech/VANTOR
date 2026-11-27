@@ -101,10 +101,10 @@ describe('HRD di server (B2)', () => {
 
   it('modul HRD mati → semua jalur HR tertutup, datanya tetap', async () => {
     const a = await loginAs(app, 'admin', ADMIN_PASSWORD);
-    await a.agent.put('/api/v1/company-modules').set('x-csrf-token', a.csrf).send({ off: ['hrd', 'absensi'] }).expect(200);
+    await a.agent.put('/api/v1/company-modules').set('x-csrf-token', a.csrf).send({ off: ['hrd', 'absensi', 'penggajian'] }).expect(200);
     await a.agent.post(`/api/v1/hr/employees/${ids.emp}/reveal`).set('x-csrf-token', a.csrf).send({ field: 'NIK', reason: 'Lapor BPJS bulan ini' }).expect(403);
     await a.agent.get('/api/v1/hr/access-log').expect(403);
-    await a.agent.put('/api/v1/company-modules').set('x-csrf-token', a.csrf).send({ on: ['hrd', 'absensi'] }).expect(200);
+    await a.agent.put('/api/v1/company-modules').set('x-csrf-token', a.csrf).send({ on: ['hrd', 'absensi', 'penggajian'] }).expect(200);
     expect((await a.agent.get('/api/v1/hr/access-log').expect(200)).body.length).toBeGreaterThan(0);
   });
 });

@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M11 HRD-2 Penggajian — spec disetujui, rencana implementasi v0.12.0
+**Fase saat ini:** M11 HRD-2 Penggajian — C1–C4 (mesin hitung & API) selesai; berikutnya C5 tampilan
 **Terakhir diupdate:** 2026-11-22
 
 ## Lingkungan
@@ -319,4 +319,9 @@
 - [x] Spec `.10x/specs/2026-11-22-hrd2-payroll-design.md`, ADR-041 (Proposed)
 - [x] Tinjauan spec oleh pemilik ("oke setuju", 2026-11-22); ADR-041 Accepted
 - [x] Rencana implementasi v0.12.0 (`.10x/decisions/engineering-manager/m11-payroll.md`, C1–C6)
-- [ ] C1 kontrak & mesin hitung `@vantor/payroll-core`
+- [x] C1 kontrak & mesin hitung `@vantor/payroll-core` (93 unit; kasus acuan kasir: bersih Rp 5.335.350, biaya perusahaan Rp 6.047.740)
+- [x] C2 skema `payroll` (migrasi `20261127100000_m11_payroll`), izin `payroll.*`, modul perusahaan `penggajian`, pengaturan, golongan, tarif bertanggal, profil gaji tersegel, `HrPayrollFacade`
+- [x] C3 siklus bulanan (butuh periode HRD tertutup) & mingguan, tanda cek, penyesuaian, hitung ulang, nominal tersamar tanpa `payroll.amount.view`
+- [x] C4 approval `PAYROLL` (HRD → Keuangan → Direktur ≥ 500 jt), jurnal `payroll.RunApproved`/`PaymentPaid`, tahap pembayaran transfer/tunai, file bank, gagal & bayar ulang, tutup siklus. Tes integrasi `m11-payroll.int.ts` 13/13. Catatan & TD-70..74 `decisions/sde/m11-payroll.md`
+- [ ] C5 tampilan HRD › Penggajian (+ seed demo)
+- [ ] C6 slip HP, asisten AI, rilis v0.12.0

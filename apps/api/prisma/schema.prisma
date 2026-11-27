@@ -10,7 +10,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["core", "inventory", "purchasing", "accounting", "sales", "distribution", "pos", "hr"]
+  schemas  = ["core", "inventory", "purchasing", "accounting", "sales", "distribution", "pos", "hr", "payroll"]
 }
 
 model Company {
@@ -2924,4 +2924,192 @@ model HrLeaveLedger {
   @@index([requestId])
   @@map("leave_ledger")
   @@schema("hr")
+}
+
+// ── M11 HRD-2 Penggajian (ADR-041): schema payroll ────────────────────────────────────────────
+
+/// Salary grade (golongan) with its default components.
+model PayGrade {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  code      String   @db.VarChar(8)
+  name      String   @db.VarChar(80)
+  frequency String   @db.VarChar(8) // MONTHLY | WEEKLY
+  taxMethod String   @map("tax_method") @db.VarChar(9) // GROSS | GROSS_UP
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  components PayComponent[]
+
+  @@unique([companyId, code])
+  @@map("grades")
+  @@schema("payroll")
+}
+
+model PayComponent {
+  id        String  @id @db.Uuid
+  gradeId   String  @map("grade_id") @db.Uuid
+  code      String  @db.VarChar(24)
+  label     String  @db.VarChar(80)
+  kind      String  @db.VarChar(8) // FIXED | PER_DAY
+  amount    Decimal @db.Decimal(18, 2)
+  sortOrder Int     @default(0) @map("sort_order")
+
+  grade PayGrade @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+
+  @@unique([gradeId, code])
+  @@map("components")
+  @@schema("payroll")
+}
+
+/// Salary profile of one employee from a date (history kept). Amounts are secret-box sealed (PY-R01).
+model PayProfile {
+  id            String   @id @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  employeeId    String   @map("employee_id") @db.Uuid
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  gradeId       String   @map("grade_id") @db.Uuid
+  frequency     String   @db.VarChar(8)
+  taxMethod     String   @map("tax_method") @db.VarChar(9)
+  /// sealed JSON: { basic, dailyWage, overrides }
+  amountsEnc    String   @map("amounts_enc")
+  bpjs          Json
+  reason        String   @db.VarChar(200)
+  createdBy     String   @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([employeeId, effectiveFrom])
+  @@index([companyId, employeeId])
+  @@map("profiles")
+  @@schema("payroll")
+}
+
+/// Statutory tariffs (TER, BPJS, PTKP, Pasal 17) by effective date (PY-R04).
+model PayTaxTable {
+  companyId     String   @map("company_id") @db.Uuid
+  version       String   @db.VarChar(16)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  data          Json
+  active        Boolean  @default(true)
+  createdBy     String?  @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([companyId, version])
+  @@map("tax_tables")
+  @@schema("payroll")
+}
+
+model PaySettings {
+  companyId String   @id @map("company_id") @db.Uuid
+  data      Json
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  @@map("settings")
+  @@schema("payroll")
+}
+
+/// One payroll run (siklus). Totals are aggregates (not sensitive); per-person amounts live sealed in lines.
+model PayRun {
+  id            String    @id @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  no            String    @db.VarChar(24)
+  kind          String    @db.VarChar(9) // BULANAN | MINGGUAN
+  periodFrom    DateTime  @map("period_from") @db.Date
+  periodTo      DateTime  @map("period_to") @db.Date
+  status        String    @db.VarChar(24)
+  tariffVersion String    @map("tariff_version") @db.VarChar(16)
+  totals        Json
+  createdBy     String    @map("created_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  calculatedAt  DateTime? @map("calculated_at") @db.Timestamptz(6)
+  submittedBy   String?   @map("submitted_by") @db.Uuid
+  submittedAt   DateTime? @map("submitted_at") @db.Timestamptz(6)
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(6)
+  paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
+  closedAt      DateTime? @map("closed_at") @db.Timestamptz(6)
+  rejectNote    String?   @map("reject_note") @db.VarChar(300)
+
+  lines       PayRunLine[]
+  adjustments PayAdjustment[]
+  payments    PayPayment[]
+
+  @@unique([companyId, no])
+  @@unique([companyId, kind, periodFrom])
+  @@map("runs")
+  @@schema("payroll")
+}
+
+model PayRunLine {
+  runId        String   @map("run_id") @db.Uuid
+  employeeId   String   @map("employee_id") @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  departmentId String   @map("department_id") @db.Uuid
+  /// sealed JSON: payslip result (lines, totals, warnings)
+  dataEnc      String   @map("data_enc")
+  attendance   Json
+  checks       String[] @default([]) @db.VarChar(24)
+  checked      Boolean  @default(false)
+
+  run PayRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@id([runId, employeeId])
+  @@map("run_lines")
+  @@schema("payroll")
+}
+
+model PayAdjustment {
+  id         String   @id @db.Uuid
+  runId      String   @map("run_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  code       String   @db.VarChar(24)
+  label      String   @db.VarChar(80)
+  /// sealed amount
+  amountEnc  String   @map("amount_enc")
+  taxable    Boolean
+  reason     String   @db.VarChar(200)
+  createdBy  String   @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  run PayRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, employeeId])
+  @@map("adjustments")
+  @@schema("payroll")
+}
+
+/// One payment stage of a run (transfer batch or cash) — a run may be paid in several stages.
+model PayPayment {
+  id            String   @id @db.Uuid
+  runId         String   @map("run_id") @db.Uuid
+  stage         Int
+  date          DateTime @db.Date
+  method        String   @db.VarChar(8) // TRANSFER | TUNAI
+  cashAccountId String   @map("cash_account_id") @db.Uuid
+  createdBy     String   @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  run   PayRun           @relation(fields: [runId], references: [id], onDelete: Cascade)
+  items PayPaymentItem[]
+
+  @@unique([runId, stage])
+  @@map("payments")
+  @@schema("payroll")
+}
+
+model PayPaymentItem {
+  paymentId  String    @map("payment_id") @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  /// sealed amount (PY-R01)
+  amountEnc  String    @map("amount_enc")
+  status     String    @db.VarChar(9) // TERTUNDA | DIBAYAR | GAGAL
+  reason     String?   @db.VarChar(200)
+  paidAt     DateTime? @map("paid_at") @db.Timestamptz(6)
+  eventId    String?   @map("event_id") @db.Uuid
+
+  payment PayPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@id([paymentId, employeeId])
+  @@map("payment_items")
+  @@schema("payroll")
 }
