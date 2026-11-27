@@ -127,7 +127,8 @@ export class PayrollRunsService {
       };
     });
     out.sort((a, b) => Number(b.checks.length > 0) - Number(a.checks.length > 0) || a.name.localeCompare(b.name));
-    return { ...this.dto(run, prev), lines: out, amountsVisible: amounts };
+    const gaps = ['DRAF', 'MENUNGGU_PERSETUJUAN'].includes(run.status) ? await this.approvals.unstaffedLevels(db, actor.companyId, PAYROLL_DOC_TYPE, (run.totals as RunTotalsDto).net ?? null, null) : [];
+    return { ...this.dto(run, prev), lines: out, amountsVisible: amounts, approverGaps: gaps.map((g) => `Tahap ${g.level}: ${g.roleName}`) };
   }
 
   private dto(r: RunRow, prev: RunRow | null): RunDto {
@@ -240,7 +241,7 @@ export class PayrollRunsService {
         workdays: s.workdays,
         employedWorkdays: s.employedWorkdays,
         ...this.components(profile, grade),
-        attendance: { present: s.present, absent: s.absent, lateMinutes: s.lateMinutes, overtime: s.overtime.map((o) => ({ hours: o.hours, kind: o.restDay ? 'REST_DAY' : 'WORKDAY' })) },
+        attendance: { present: !weekly && !s.scheduled && rules.fullDaysWhenUnscheduled ? Math.max(0, s.employedWorkdays - s.absent - s.paidLeave) : s.present, absent: s.absent, lateMinutes: s.lateMinutes, overtime: s.overtime.map((o) => ({ hours: o.hours, kind: o.restDay ? 'REST_DAY' : 'WORKDAY' })) },
         rules: { workWeek: rules.workWeek, absentDivisor: rules.absentDivisor, latePerMinute: Number(rules.latePerMinute), netFloorPct: rules.netFloorPct },
         tax: { method: profile?.taxMethod ?? 'GROSS', ptkp: PTKP_STATUSES.includes(e.ptkp as PtkpStatus) ? (e.ptkp as PtkpStatus) : 'TK/0', hasNpwp: e.hasNpwp },
         bpjs: { enrol: profile?.bpjs, risk: profile?.bpjs.risk, charge: weekly ? chargeWeeklyBpjs : true },
@@ -252,6 +253,7 @@ export class PayrollRunsService {
       const p = payslip(input);
       if (!profile) p.warnings.unshift('Profil gaji belum diisi — gaji dihitung nol.');
       if (!e.ptkp) p.warnings.push('Status PTKP belum diisi — dihitung TK/0.');
+      if (!weekly && !s.scheduled && rules.fullDaysWhenUnscheduled && profile) p.warnings.push('Tanpa jadwal di periode ini: tunjangan harian dihitung dari hari kerja kalender.');
       const previousNet = prevNet.get(e.id) ?? null;
       const checks = this.checks(e, p, profile, previousNet, from, to, rules.varianceAlertPct, rules.netFloorPct);
       const before = old.get(e.id);
@@ -444,11 +446,15 @@ export class PayrollRunsService {
     const r = await this.lock(tx, actor.companyId, runId);
     if (r.status !== 'MENUNGGU_PERSETUJUAN') return;
     await tx.payRun.update({ where: { id: runId }, data: { status: 'DISETUJUI', approvedAt: clock.now() } });
-    const byBranch = new Map<string, Omit<PayrollBranchAmounts, 'branchId'>>();
-    for (const l of await tx.payRunLine.findMany({ where: { runId } })) {
+    const lines = await tx.payRunLine.findMany({ where: { runId } });
+    const deptNames = new Map((await this.hr.employees(actor.companyId, ymd(r.periodFrom), ymd(r.periodTo), tx)).map((e) => [e.departmentId, e.departmentName]));
+    const byKey = new Map<string, PayrollBranchAmounts>();
+    for (const l of lines) {
       const a = journalAmounts(this.crypto.open<LineData>(l.dataEnc).payslip);
-      const b = byBranch.get(l.branchId);
-      byBranch.set(l.branchId, b ? (Object.fromEntries(Object.keys(a).map((k) => [k, Money.of(b[k as keyof typeof a]).plus(a[k as keyof typeof a]).toString()])) as typeof a) : a);
+      const key = `${l.branchId}|${l.departmentId}`;
+      const b = byKey.get(key);
+      const sum = b ? (Object.fromEntries(Object.keys(a).map((k) => [k, Money.of(b[k as keyof typeof a] as string).plus(a[k as keyof typeof a] as string).toString()])) as typeof a) : a;
+      byKey.set(key, { branchId: l.branchId, departmentName: deptNames.get(l.departmentId) ?? '—', ...sum });
     }
     await this.outbox.add(
       tx,
@@ -456,7 +462,7 @@ export class PayrollRunsService {
         type: PayrollEvents.RunApproved,
         aggregate: { type: 'PayRun', id: runId, documentNo: r.no },
         summary: { people: (r.totals as RunTotalsDto).people },
-        payload: { runId, runNo: r.no, date: ymd(r.periodTo), byBranch: [...byBranch.entries()].map(([branchId, a]) => ({ branchId, ...a })) },
+        payload: { runId, runNo: r.no, date: ymd(r.periodTo), byBranch: [...byKey.values()] },
       }),
     );
     await this.audit.record(tx, actor, { action: 'APPROVE', entity: 'payroll.run', entityId: runId, after: { no: r.no } });
@@ -465,6 +471,12 @@ export class PayrollRunsService {
   async reject(tx: Tx, actor: Actor, runId: string, note: string | null): Promise<void> {
     const n = await tx.payRun.updateMany({ where: { id: runId, companyId: actor.companyId, status: 'MENUNGGU_PERSETUJUAN' }, data: { status: 'DRAF', rejectNote: note?.slice(0, 300) ?? 'Ditolak' } });
     if (n.count) await this.audit.record(tx, actor, { action: 'REJECT', entity: 'payroll.run', entityId: runId, after: { note } });
+  }
+
+  /** The request was withdrawn in the shared Approval inbox: the run is a draft again. Idempotent. */
+  async backToDraft(tx: Tx, actor: Actor, runId: string): Promise<void> {
+    const n = await tx.payRun.updateMany({ where: { id: runId, companyId: actor.companyId, status: 'MENUNGGU_PERSETUJUAN' }, data: { status: 'DRAF', submittedAt: null, submittedBy: null } });
+    if (n.count) await this.audit.record(tx, actor, { action: 'WITHDRAW', entity: 'payroll.run', entityId: runId, after: { via: 'approvals' } });
   }
 
   /** The preparer pulls a run back from approval (also repairs a run whose request was cancelled in the inbox). */

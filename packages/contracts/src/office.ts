@@ -169,6 +169,10 @@ export const OFFICE_EVENT_KINDS = [
   'PERIOD_CLOSED',
   /** Share of active staff on approved leave today (`n` = 0–100 %): their desks stay empty. */
   'STAFF_ON_LEAVE',
+  /** M11: a payroll cycle approved (`n` = people, never amounts). */
+  'PAYROLL_APPROVED',
+  /** M11: salaries marked paid in one action (`n` = people, never amounts). */
+  'PAYROLL_PAID',
 ] as const;
 export type OfficeEventKind = (typeof OFFICE_EVENT_KINDS)[number];
 
@@ -284,6 +288,10 @@ export function narrate(e: OfficeEvent): Narration | null {
       return line(`Jadwal shift terbit${e.n ? ` (${e.n} perubahan)` : ''}.`, 'hrd', 2);
     case 'PERIOD_CLOSED':
       return line(`Rekap absen ${e.docNo ?? ''} dikunci HRD.`.replace('  ', ' '), 'hrd', 2);
+    case 'PAYROLL_APPROVED':
+      return line(`Siklus gaji${doc} disetujui${e.n ? ` (${e.n} karyawan)` : ''}.`, 'hrd', 2);
+    case 'PAYROLL_PAID':
+      return line(`Gaji dibayar${e.n ? ` ke ${e.n} karyawan` : ''}${doc ? ` (${e.docNo})` : ''}.`, 'fin', 2);
     case 'STORE_SALE':
     case 'KPI_SNAPSHOT':
     case 'STAFF_TAP':

@@ -215,7 +215,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Every day of a period for some employees, with the period's holidays (payroll, via hr/public). */
-  async periodDays(companyId: string, employeeIds: string[], from: string, to: string): Promise<{ days: Map<string, AttendanceDayDto[]>; holidays: Set<string>; minOvertime: number }> {
+  async periodDays(companyId: string, employeeIds: string[], from: string, to: string): Promise<{ days: Map<string, AttendanceDayDto[]>; holidays: Set<string>; minOvertime: number; overtime: { requireRequest: boolean; maxPerDay: number } }> {
     const c = await this.ctx(companyId, employeeIds, from, to);
     const settings = await this.settings.get(companyId);
     const days = new Map<string, AttendanceDayDto[]>();
@@ -224,7 +224,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
       for (let d = from; d <= to; d = addDays(d, 1)) list.push(this.day(c, id, d));
       days.set(id, list);
     }
-    return { days, holidays: c.holidays, minOvertime: settings.overtime.minCounted };
+    return { days, holidays: c.holidays, minOvertime: settings.overtime.minCounted, overtime: { requireRequest: settings.overtime.requireRequest, maxPerDay: settings.overtime.maxPerDay } };
   }
 
   async recap(companyId: string, month: string): Promise<MonthRowDto[]> {

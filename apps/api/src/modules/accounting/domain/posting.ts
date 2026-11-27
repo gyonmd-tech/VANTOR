@@ -294,18 +294,30 @@ export function payrollRunJournal(e: {
   runId: string;
   runNo: string;
   date: string;
-  byBranch: { branchId: string; salary: string; overtime: string; taxAllowance: string; bpjsEmployer: string; pph21: string; bpjsPayable: string; receivable: string; net: string }[];
+  byBranch: { branchId: string; departmentName?: string; salary: string; overtime: string; taxAllowance: string; bpjsEmployer: string; pph21: string; bpjsPayable: string; receivable: string; net: string }[];
 }): JournalDraft | null {
-  const lines = e.byBranch.flatMap((b) => [
-    ...signed({ key: 'SALARY_EXPENSE' }, b.salary, b.branchId),
-    ...signed({ key: 'OVERTIME_EXPENSE' }, b.overtime, b.branchId),
-    ...signed({ key: 'TAX_ALLOWANCE_EXPENSE' }, b.taxAllowance, b.branchId),
-    ...signed({ key: 'BPJS_EXPENSE' }, b.bpjsEmployer, b.branchId),
-    ...signed({ key: 'SALARY_PAYABLE' }, Money.zero().minus(b.net), b.branchId),
-    ...signed({ key: 'PPH21_PAYABLE' }, Money.zero().minus(b.pph21), b.branchId),
-    ...signed({ key: 'BPJS_PAYABLE' }, Money.zero().minus(b.bpjsPayable), b.branchId),
-    ...signed({ key: 'EMPLOYEE_RECEIVABLE' }, Money.zero().minus(b.receivable), b.branchId),
+  // Expenses per branch × department (memo names the department); payables summed per branch.
+  const expenses = e.byBranch.flatMap((b) => {
+    const memo = b.departmentName ? { memo: `Dept. ${b.departmentName}` } : {};
+    return [
+      ...signed({ key: 'SALARY_EXPENSE' }, b.salary, b.branchId, memo),
+      ...signed({ key: 'OVERTIME_EXPENSE' }, b.overtime, b.branchId, memo),
+      ...signed({ key: 'TAX_ALLOWANCE_EXPENSE' }, b.taxAllowance, b.branchId, memo),
+      ...signed({ key: 'BPJS_EXPENSE' }, b.bpjsEmployer, b.branchId, memo),
+    ];
+  });
+  const branches = new Map<string, { net: Money; pph21: Money; bpjs: Money; receivable: Money }>();
+  for (const b of e.byBranch) {
+    const t = branches.get(b.branchId) ?? { net: Money.zero(), pph21: Money.zero(), bpjs: Money.zero(), receivable: Money.zero() };
+    branches.set(b.branchId, { net: t.net.plus(b.net), pph21: t.pph21.plus(b.pph21), bpjs: t.bpjs.plus(b.bpjsPayable), receivable: t.receivable.plus(b.receivable) });
+  }
+  const payables = [...branches.entries()].flatMap(([branchId, t]) => [
+    ...signed({ key: 'SALARY_PAYABLE' }, Money.zero().minus(t.net), branchId),
+    ...signed({ key: 'PPH21_PAYABLE' }, Money.zero().minus(t.pph21), branchId),
+    ...signed({ key: 'BPJS_PAYABLE' }, Money.zero().minus(t.bpjs), branchId),
+    ...signed({ key: 'EMPLOYEE_RECEIVABLE' }, Money.zero().minus(t.receivable), branchId),
   ]);
+  const lines = [...expenses, ...payables];
   if (!lines.length) return null;
   return { date: e.date, sourceType: 'PAYROLL', sourceId: e.runId, sourceNo: e.runNo, description: `Penggajian ${e.runNo}`, lines };
 }

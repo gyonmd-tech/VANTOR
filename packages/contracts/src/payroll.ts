@@ -112,9 +112,11 @@ export const payrollSettingsSchema = z.object({
   workWeek: z.union([z.literal(5), z.literal(6)]),
   /** Day of month the monthly payroll is paid (1–31; later than the month's end = last day). */
   payDay: z.int().min(1).max(31),
+  /** Staff with no shift in the period (they do not clock in): per-day allowances count every workday employed. */
+  fullDaysWhenUnscheduled: z.boolean().default(true),
 });
 export type PayrollSettings = z.infer<typeof payrollSettingsSchema>;
-export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = { absentDivisor: 25, latePerMinute: '1000.00', netFloorPct: 60, varianceAlertPct: 15, workWeek: 6, payDay: 28 };
+export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = { absentDivisor: 25, latePerMinute: '1000.00', netFloorPct: 60, varianceAlertPct: 15, workWeek: 6, payDay: 28, fullDaysWhenUnscheduled: true };
 
 export type TaxTableDto = { version: string; effectiveFrom: string; active: boolean; createdAt: string; data: unknown };
 
@@ -198,7 +200,8 @@ export type RunDto = {
   /** Why the last approval was rejected (run is back in DRAF). */
   rejectNote: string | null;
 };
-export type RunDetailDto = RunDto & { lines: RunLineDto[]; amountsVisible: boolean };
+/** `approverGaps`: approval levels whose role has no active user — a submission would wait forever (TD-75). */
+export type RunDetailDto = RunDto & { lines: RunLineDto[]; amountsVisible: boolean; approverGaps: string[] };
 
 // ── Pembayaran ───────────────────────────────────────────────────────────────────────────────
 export const payPaymentCreateSchema = z.object({

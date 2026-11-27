@@ -57,6 +57,8 @@ describe('outbox → OfficeEvent (ADR-034)', () => {
     expect(toOfficeEvent(ev('hr.LeaveApproved', { ...named, summary: { days: 3 } }), code)).toMatchObject({ kind: 'LEAVE_APPROVED', n: 3, docNo: null });
     expect(toOfficeEvent(ev('hr.SchedulePublished', { summary: { changes: 42 } }), code)).toMatchObject({ kind: 'SCHEDULE_PUBLISHED', n: 42 });
     expect(toOfficeEvent(ev('hr.PeriodClosed', { aggregate: { type: 'HrPeriod', id: '2026-10', documentNo: '2026-10' } }), code)).toMatchObject({ kind: 'PERIOD_CLOSED', docNo: '2026-10' });
+    expect(toOfficeEvent(ev('payroll.RunApproved', { summary: { people: 49 } }), code)).toMatchObject({ kind: 'PAYROLL_APPROVED', n: 49, amount: null });
+    expect(toOfficeEvent(ev('payroll.PaymentPaid', { summary: { stage: 2, people: 12 } }), code)).toMatchObject({ kind: 'PAYROLL_PAID', n: 12, amount: null });
     const pct = toOfficeEvent(ev('hr.StaffOnLeaveChanged', { summary: { pct: 12 } }), code)!;
     expect(pct).toMatchObject({ kind: 'STAFF_ON_LEAVE', n: 12, branchCode: null });
     for (const e of [tap, pct]) {

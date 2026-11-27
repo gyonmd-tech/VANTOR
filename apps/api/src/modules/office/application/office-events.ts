@@ -35,6 +35,11 @@ export function toOfficeEvent(e: DomainEvent, branchCode: (branchId: string | nu
       return { ...base, kind: 'SCHEDULE_PUBLISHED', docNo: null, n: num(s.changes) };
     case 'hr.PeriodClosed':
       return { ...base, kind: 'PERIOD_CLOSED' };
+    // M11 — Penggajian: how many people, never how much (OF-R03).
+    case 'payroll.RunApproved':
+      return { ...base, kind: 'PAYROLL_APPROVED', n: num(s.people) };
+    case 'payroll.PaymentPaid':
+      return { ...base, kind: 'PAYROLL_PAID', n: num(s.people) };
     case 'hr.StaffOnLeaveChanged':
       return { ...base, kind: 'STAFF_ON_LEAVE', branchCode: null, docNo: null, n: num(s.pct) };
     case 'inventory.StockPosted':
