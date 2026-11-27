@@ -1,4 +1,4 @@
-# SDE — M11 HRD-2 Penggajian (C1–C5, v0.12.0)
+# SDE — M11 HRD-2 Penggajian (C1–C6, v0.12.0)
 
 ## Keputusan saat implementasi
 - Mesin hitung murni di `packages/payroll-core` (tanpa Nest/Prisma); API hanya menyiapkan masukan dan menyimpan hasil.
@@ -21,3 +21,12 @@
 - ~~**TD-74**~~ Seed demo golongan & profil — selesai di C5 (`seed-hr.ts` › `seedPayroll`).
 - **TD-75** Aturan approval bawaan memakai peran Manajer HRD; bila belum ada pengguna dengan peran itu (seperti DB demo), pengajuan gaji tidak bisa diputuskan. Perlu peringatan di halaman siklus/pengaturan approval bila peran penyetuju kosong.
 - **TD-76** Membatalkan permintaan dari kotak Approval umum tidak memberi tahu modul pemilik (berlaku untuk semua jenis dokumen). Penggajian punya "Tarik pengajuan" yang juga memulihkan siklus; perlu event `ApprovalCancelled` di mesin approval.
+- **TD-77** Kantor 3D: staf HRD/Keuangan bereaksi saat gaji dibayar (tanpa nominal) belum dibuat; butuh event timeline `payroll.PaymentPaid` di mart kantor.
+- **TD-78** Menu sidebar "Slip gaji" (izin `attendance.self`) masih tampil saat modul Penggajian mati; halamannya menolak dengan pesan. Menu bawah HP sudah mengikuti saklar.
+- **TD-79** Slip gaji belum mengirim notifikasi push/WA; penanda "baru" di daftar slip dan menu Absensi saja.
+
+## Slip di Absensi (C6)
+- Slip tampil hanya untuk siklus yang gaji orangnya sudah **dibayar** (item pembayaran DIBAYAR), status siklus dibayar sebagian/dibayar/ditutup.
+- PIN 6 angka (argon2) per karyawan; angka sama/berurutan ditolak; 5 kali salah → terkunci 15 menit; HR (`payroll.settings.manage`) bisa mereset.
+- Asisten AI `slip_saya` sengaja tanpa nominal agar PIN tidak bisa dilewati lewat chat.
+

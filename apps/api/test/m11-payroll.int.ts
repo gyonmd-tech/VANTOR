@@ -9,6 +9,9 @@ import type { PrismaService } from '../src/platform/prisma/prisma.service.js';
 import { OutboxService } from '../src/platform/outbox/outbox.service.js';
 import { HrCrypto } from '../src/modules/hr/sensitive.js';
 import { PayrollSetupService } from '../src/modules/payroll/setup.js';
+import { AssistantToolRegistry } from '../src/platform/assistant/tool-registry.js';
+import type { Actor } from '../src/platform/auth/actor.js';
+import { P, type MySlipDetailDto, type MySlipsDto } from '@vantor/contracts';
 
 let app: NestExpressApplication;
 let prisma: PrismaService;
@@ -230,6 +233,57 @@ describe('Penggajian › pembayaran (C4)', () => {
     expect(settled).toBeCloseTo(Number(r.totals.net), 2);
     const closed = (await post(fin, `/api/v1/payroll/runs/${runId}/close`).expect(201)).body as RunDetailDto;
     expect(closed.status).toBe('DITUTUP');
+  });
+});
+
+describe('Penggajian › slip di Absensi & Asisten AI (C6)', () => {
+  let me: S;
+  beforeAll(async () => {
+    me = await login('slip', 'KARYAWAN');
+    const u = await prisma.user.findUniqueOrThrow({ where: { username: user('slip') } });
+    await prisma.hrEmployee.update({ where: { id: emp.a }, data: { userId: u.id } });
+  });
+
+  it('slip muncul setelah dibayar; nominal hanya dengan PIN; PIN salah dihitung', async () => {
+    const l = (await me.agent.get('/api/v1/absensi/slips').expect(200)).body as MySlipsDto;
+    expect(l.hasPin).toBe(false);
+    const slip = l.slips.find((x) => x.runId === runId)!;
+    expect(slip).toMatchObject({ no: `GJ-${MONTH}`, isNew: true });
+    expect(JSON.stringify(l)).not.toContain('4608000');
+    await me.agent.post(`/api/v1/absensi/slips/${runId}/open`).set('x-csrf-token', me.csrf).send({ pin: '482915' }).expect(422);
+    await put(me, '/api/v1/absensi/slips/pin', { pin: '111111' }).expect(422);
+    await put(me, '/api/v1/absensi/slips/pin', { pin: '482915' }).expect(204);
+    await put(me, '/api/v1/absensi/slips/pin', { pin: '730184' }).expect(422); // changing needs the current PIN
+    const wrong = await me.agent.post(`/api/v1/absensi/slips/${runId}/open`).set('x-csrf-token', me.csrf).send({ pin: '000001' }).expect(422);
+    expect(JSON.stringify(wrong.body)).toContain('Sisa 4');
+    const d = (await me.agent.post(`/api/v1/absensi/slips/${runId}/open`).set('x-csrf-token', me.csrf).send({ pin: '482915' }).expect(200)).body as MySlipDetailDto;
+    expect(d).toMatchObject({ net: '4608000.00', bank: 'BCA •••• 7890', isNew: true });
+    expect(d.lines.some((x) => x.kind === 'EMPLOYER')).toBe(false);
+    expect(((await me.agent.get('/api/v1/absensi/slips').expect(200)).body as MySlipsDto).slips.find((x) => x.runId === runId)!.isNew).toBe(false);
+    // Someone else's run id (not paid to them) is not found.
+    await me.agent.post(`/api/v1/absensi/slips/${uuidv7()}/open`).set('x-csrf-token', me.csrf).send({ pin: '482915' }).expect(404);
+  });
+
+  it('HR mereset PIN yang lupa; karyawan biasa tidak bisa', async () => {
+    await me.agent.delete(`/api/v1/payroll/slip-pins/${emp.a}`).set('x-csrf-token', me.csrf).expect(403);
+    await hrd.agent.delete(`/api/v1/payroll/slip-pins/${emp.a}`).set('x-csrf-token', hrd.csrf).expect(204);
+    expect(((await me.agent.get('/api/v1/absensi/slips').expect(200)).body as MySlipsDto).hasPin).toBe(false);
+  });
+
+  it('Asisten AI: biaya gaji hanya agregat; slip_saya tanpa nominal', async () => {
+    const reg = app.get(AssistantToolRegistry);
+    const byName = new Map(reg.forActor(new Set([P.payroll.view, P.attendance.self])).map((t) => [t.name, t]));
+    const actor = (userId: string, perms: string[]): Actor => ({ userId, companyId, username: 'x', fullName: 'X', roles: [], roleIds: [], permissions: new Set(perms), branchIds: [branchId], sessionId: 's', requestId: 'r', ip: null });
+    const cost = await byName.get('biaya_gaji_periode')!.run(actor(uuidv7(), [P.payroll.view]), { bulan: MONTH });
+    expect(cost.data).toMatchObject({ siklus: expect.any(String), jumlah_karyawan: expect.any(Number) });
+    const names = (await prisma.hrEmployee.findMany({ where: { companyId }, select: { name: true } })).map((e) => e.name);
+    const blob = JSON.stringify(cost.data);
+    expect(names.some((n) => blob.includes(n))).toBe(false);
+    const u = await prisma.user.findUniqueOrThrow({ where: { username: user('slip') } });
+    const mine = await byName.get('slip_saya')!.run(actor(u.id, [P.attendance.self]), {});
+    expect(mine.data).toMatchObject({ jumlah_slip: expect.any(Number) });
+    expect(JSON.stringify(mine.data)).not.toContain('4608000');
+    expect(reg.forActor(new Set([P.attendance.self])).map((t) => t.name)).not.toContain('biaya_gaji_periode');
   });
 });
 

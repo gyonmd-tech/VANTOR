@@ -4,7 +4,8 @@ import clsx from 'clsx';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { IconCalendar, IconClock, IconPlus, IconUser } from '@/components/icons';
+import { IconCalc, IconCalendar, IconClock, IconPlus, IconUser } from '@/components/icons';
+import { useMe } from '@/features/auth/use-me';
 
 /**
  * Phone-first frame for the Absensi workspace (kanvas "Karyawan (HP)"): a 440 px column with a soft
@@ -17,7 +18,7 @@ export function PhoneScreen({ tint = '#EEF6D6', children, nav = true, label }: {
         {children}
         {nav ? <AbsensiNav /> : null}
       </section>
-      <p className="mt-2 text-center text-[11px] text-muted">Pratinjau dengan data contoh · masuk sebagai Dewi Santika (Kasir, Toko Bekasi)</p>
+      <p className="mt-2 text-center text-[11px] text-muted print:hidden">Pratinjau dengan data contoh · masuk sebagai Dewi Santika (Kasir, Toko Bekasi)</p>
     </div>
   );
 }
@@ -26,14 +27,18 @@ const ITEMS = [
   { href: '/absensi', label: 'Absen', Icon: IconClock, match: (p: string) => p === '/absensi' || p.startsWith('/absensi/riwayat') },
   { href: '/absensi/jadwal', label: 'Jadwal', Icon: IconCalendar, match: (p: string) => p.startsWith('/absensi/jadwal') },
   { href: '/absensi/ajukan', label: 'Ajukan', Icon: IconPlus, match: (p: string) => p.startsWith('/absensi/ajukan') },
+  { href: '/absensi/slip', label: 'Gaji', Icon: IconCalc, match: (p: string) => p.startsWith('/absensi/slip') },
   { href: '/absensi/saya', label: 'Saya', Icon: IconUser, match: (p: string) => p.startsWith('/absensi/saya') },
 ];
 
 export function AbsensiNav() {
   const path = usePathname() ?? '';
+  // Gaji follows the Penggajian module switch (ADR-037).
+  const payrollOff = useMe().data?.modulesOff?.includes('penggajian') ?? false;
+  const items = ITEMS.filter((i) => !(payrollOff && i.href === '/absensi/slip'));
   return (
-    <nav aria-label="Menu karyawan" className="sticky bottom-3 mt-auto grid grid-cols-4 rounded-[24px] bg-surface p-1.5 shadow-[0_8px_24px_rgb(15_20_27/0.08)]">
-      {ITEMS.map(({ href, label, Icon, match }) => {
+    <nav aria-label="Menu karyawan" className={clsx('sticky bottom-3 mt-auto grid rounded-[24px] bg-surface p-1.5 shadow-[0_8px_24px_rgb(15_20_27/0.08)] print:hidden', items.length === 5 ? 'grid-cols-5' : 'grid-cols-4')}>
+      {items.map(({ href, label, Icon, match }) => {
         const on = match(path);
         return (
           <Link key={href} href={href} aria-current={on ? 'page' : undefined} className={clsx('flex flex-col items-center gap-0.5 rounded-[18px] py-2 text-[11px]', on ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted')}>

@@ -4,6 +4,54 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-11-27 — Penggajian (HRD-2)
+
+### Ditambahkan
+- **Modul Penggajian** (Administrasi › Modul; butuh HRD dan Keuangan):
+  - **Struktur gaji:** golongan dengan komponen tetap dan per hari hadir, metode PPh 21 gross atau gross-up.
+  - **Profil gaji per karyawan:** gaji pokok atau upah harian, tanggal berlaku dengan riwayat, kepesertaan BPJS, dan alasan perubahan.
+  - **Tarif bertanggal:** BPJS (Kesehatan, JHT, JKK per risiko, JKM, JP dengan batas upah), PTKP, TER A/B/C (PP 58/2023), dan Pasal 17. Setiap siklus menyimpan versi tarif yang dipakainya.
+  - **Aturan hitung:** pembagi potongan alpa, potongan telat per menit, batas bawah gaji bersih, ambang selisih, dan hari kerja seminggu.
+- **Siklus gaji:**
+  - **Bulanan:** dihitung dari rekap kehadiran yang sudah dikunci HRD.
+  - **Mingguan:** untuk pekerja harian.
+  - **Isi hitungan:** prorata karyawan baru, uang makan per hari hadir, lembur PP 35/2021 (hari kerja dan libur), potongan alpa dan telat, BPJS, PPh 21 TER, serta hitungan setahun di Desember atau bulan keluar.
+  - **Tanda cek otomatis:** selisih dari siklus lalu, rekening kosong, gaji bersih di bawah batas, karyawan baru atau keluar, profil kosong. Baris bertanda wajib dicek sebelum diajukan.
+  - **Penyesuaian:** bonus atau potongan beralasan, lalu hitung ulang selama masih draf.
+- **Persetujuan:**
+  - **Alur:** lewat kotak Approval, dari Manajer HRD ke Manajer Keuangan; Direktur ikut menyetujui bila gaji bersih ≥ Rp 500 jt.
+  - **Pemisahan tugas:** pengaju tidak boleh menyetujui sendiri.
+  - **Tarik pengajuan:** siklus kembali ke draf.
+- **Pembayaran:**
+  - **Tahap:** transfer bank atau tunai, untuk semua orang atau orang terpilih, dari rekening kas/bank perusahaan.
+  - **File bank:** BCA, Mandiri, BRI, BNI, atau CSV umum. File dibuat saat diunduh dan tidak disimpan.
+  - **Status per orang:** dibayar atau gagal; yang gagal bisa dibayar ulang di tahap berikutnya.
+  - **Status siklus:** dibayar sebagian atau dibayar, lalu siklus bisa ditutup.
+- **Jurnal otomatis di Akuntansi:**
+  - **Saat disetujui:** beban gaji, lembur, BPJS perusahaan, dan tunjangan PPh dicatat ke utang gaji, utang PPh 21, utang BPJS, dan piutang karyawan, per cabang.
+  - **Saat dibayar:** utang gaji dilunasi dari rekening yang dipakai.
+  - **Akun baru:** 2-1210, 2-1410, 6-1110, 6-1120, 6-1130. Akun dan pemetaan ini ikut ditambahkan ke perusahaan yang sudah berjalan.
+- **Absensi › Gaji (HP):**
+  - Slip muncul setelah gaji karyawan ditandai dibayar.
+  - Dibuka dengan PIN 6 angka milik karyawan; terkunci 15 menit setelah 5 kali salah, dan HR bisa mereset PIN.
+  - Tanda slip baru, rincian pendapatan dan potongan, grafik gaji bersih sebelumnya, dan Simpan PDF lewat cetak browser.
+- **Asisten AI:**
+  - `biaya_gaji_periode`: total per siklus dan per cabang, tanpa nama.
+  - `slip_saya`: periode dan status slip sendiri, tanpa nominal; nominal tetap harus dibuka dengan PIN.
+- **Data demo:** `db:seed:hr` mengisi 5 golongan dan profil gaji untuk karyawan demo.
+
+### Keamanan
+- Nominal per orang (profil, slip, penyesuaian, item pembayaran) disimpan terenkripsi dengan `HR_DATA_KEY`.
+- Staf HRD melihat siklus tanpa nominal per orang; nominal utuh hanya untuk Manajer HRD dan Manajer Keuangan.
+- Audit tidak pernah memuat nominal per orang; pengunduhan file bank tercatat.
+
+### Catatan upgrade
+- Jalankan migrasi (`pnpm db:migrate` / `db:deploy`); ada 2 migrasi baru (skema `payroll`).
+- **Izin awal:** saat API dinyalakan, izin `payroll.*` diberikan sekali ke Manajer HRD (semua, plus memutuskan approval), Staf HRD (lihat, siapkan), dan Manajer Keuangan (lihat, nominal, bayar).
+- **Tarif dan aturan persetujuan:** tarif 2026 dan aturan persetujuan bawaan dibuat sekali per perusahaan.
+- **Penyetuju:** pastikan ada pengguna dengan peran Manajer HRD dan Manajer Keuangan; tanpa mereka, pengajuan gaji tidak bisa diputuskan.
+- **File bank:** cocokkan formatnya dengan kanal bank perusahaan sebelum dipakai sungguhan (TD-70).
+
 ## [0.11.2] — 2026-11-22 — Perbaikan batas modul HRD
 
 ### Diperbaiki

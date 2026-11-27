@@ -3,6 +3,8 @@ import { addDays, type HrDayStatus } from '@vantor/contracts';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
 import { HrAttendanceService } from '../attendance.service.js';
 import { HrCrypto } from '../sensitive.js';
+import { selfEmployee } from '../self.js';
+import type { Actor } from '../../../platform/auth/actor.js';
 
 /** One employee as payroll needs them (ADR-041 §4). Bank details are decrypted only here, server-side. */
 export type PayrollEmployee = {
@@ -90,6 +92,14 @@ export class HrPayrollFacade {
         bankAccount: account || null,
       };
     });
+  }
+
+  /** The employee behind the signed-in account, for their own payslips (bank shown masked by the caller). */
+  async self(actor: Actor): Promise<{ id: string; name: string; positionName: string; bankName: string | null; bankAccount: string | null }> {
+    const e = await selfEmployee(this.prisma, actor);
+    const [pos, sens] = await Promise.all([this.prisma.hrPosition.findUnique({ where: { id: e.positionId }, select: { name: true } }), this.prisma.hrEmployeeSensitive.findUnique({ where: { employeeId: e.id } })]);
+    const account = sens?.bankAccountEnc ? this.crypto.open(sens.bankAccountEnc).trim() : '';
+    return { id: e.id, name: e.name, positionName: pos?.name ?? '—', bankName: sens?.bankName?.trim() || null, bankAccount: account || null };
   }
 
   /** True when HR has closed the month (attendance final, PY-R02). */

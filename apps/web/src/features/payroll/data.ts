@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { P, type AdjustmentInput, type BankFormat, type GradeDto, type GradeInput, type PayAdjustmentDto, type PayCashAccountDto, type PayPaymentCreateInput, type PayPaymentDto, type PayPaymentMarkInput, type PayProfileDto, type PayProfileInput, type PayProfileRowDto, type PayrollSettings, type RunCreateInput, type RunDetailDto, type RunDto, type TaxTableDto } from '@vantor/contracts';
+import { P, type AdjustmentInput, type BankFormat, type GradeDto, type MySlipDetailDto, type MySlipsDto, type SlipPinSetInput, type GradeInput, type PayAdjustmentDto, type PayCashAccountDto, type PayPaymentCreateInput, type PayPaymentDto, type PayPaymentMarkInput, type PayProfileDto, type PayProfileInput, type PayProfileRowDto, type PayrollSettings, type RunCreateInput, type RunDetailDto, type RunDto, type TaxTableDto } from '@vantor/contracts';
 import { api } from '@/lib/api';
 import { useMe } from '@/features/auth/use-me';
 
@@ -49,6 +49,15 @@ export const useMarkPayment = () => usePayrollMutation(({ paymentId, input }: { 
 export const useSaveSettings = () => usePayrollMutation((s: PayrollSettings) => api<PayrollSettings>('/payroll/settings', { method: 'PUT', body: s }));
 export const useSaveGrade = () => usePayrollMutation(({ id, input }: { id: string | null; input: GradeInput }) => api<GradeDto>(id ? `/payroll/grades/${id}` : '/payroll/grades', { method: id ? 'PUT' : 'POST', body: input }));
 export const useSaveProfile = () => usePayrollMutation((i: PayProfileInput) => api<PayProfileDto>('/payroll/profiles', { method: 'POST', body: i }));
+
+/** Absensi › Gaji: the signed-in employee's own payslips (amounts only after the PIN). */
+export const useMySlips = () => useQuery({ queryKey: ['payroll', 'my-slips'], queryFn: () => api<MySlipsDto>('/absensi/slips') });
+export const useSetSlipPin = () => usePayrollMutation((i: SlipPinSetInput) => api<void>('/absensi/slips/pin', { method: 'PUT', body: i }));
+export function useOpenSlip() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ runId, pin }: { runId: string; pin: string }) => api<MySlipDetailDto>(`/absensi/slips/${runId}/open`, { method: 'POST', body: { pin } }), onSettled: () => qc.invalidateQueries({ queryKey: ['payroll', 'my-slips'] }) });
+}
+export const useResetSlipPin = () => usePayrollMutation((employeeId: string) => api<void>(`/payroll/slip-pins/${employeeId}`, { method: 'DELETE' }));
 
 /** Bank upload file: fetched with the session cookie, saved by the browser (never stored server-side). */
 export async function downloadBankFile(paymentId: string, format: BankFormat): Promise<void> {

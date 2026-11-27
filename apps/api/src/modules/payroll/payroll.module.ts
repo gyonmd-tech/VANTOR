@@ -6,13 +6,16 @@ import { PayrollSettingsService } from './settings.service.js';
 import { PayrollRunsService } from './runs.service.js';
 import { PayrollPaymentsService } from './payments.service.js';
 import { PayrollApprovalHandler } from './approval.handler.js';
+import { PayrollSlipsService } from './slips.service.js';
+import { AbsensiSlipsController, PayrollSlipPinsController } from './slips.controller.js';
+import { PayrollAssistantTools } from './payroll.tools.js';
 
 export { PAYROLL_PERMISSIONS } from './public/permissions.js';
 
 /** Penggajian (M11 HRD-2, ADR-041, PostgreSQL schema `payroll`): salary structure, runs, approval, payments. Reads HRD only through hr/public. */
 @Global()
 @Module({
-  controllers: [PayrollController],
-  providers: [PayrollCrypto, PayrollSetupService, PayrollSettingsService, PayrollRunsService, PayrollPaymentsService, PayrollApprovalHandler],
+  controllers: [PayrollController, AbsensiSlipsController, PayrollSlipPinsController],
+  providers: [PayrollCrypto, PayrollSetupService, PayrollSettingsService, PayrollRunsService, PayrollPaymentsService, PayrollApprovalHandler, PayrollSlipsService, PayrollAssistantTools],
 })
 export class PayrollModule {}

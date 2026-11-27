@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M11 HRD-2 Penggajian — C1–C5 selesai; berikutnya C6 (slip HP, asisten AI, rilis v0.12.0)
+**Fase saat ini:** M11 HRD-2 Penggajian — v0.12.0 siap rilis (menunggu izin merge/tag/push); berikutnya v0.12.1 kasbon, THR, bonus
 **Terakhir diupdate:** 2026-11-22
 
 ## Lingkungan
@@ -324,4 +324,4 @@
 - [x] C3 siklus bulanan (butuh periode HRD tertutup) & mingguan, tanda cek, penyesuaian, hitung ulang, nominal tersamar tanpa `payroll.amount.view`
 - [x] C4 approval `PAYROLL` (HRD → Keuangan → Direktur ≥ 500 jt), jurnal `payroll.RunApproved`/`PaymentPaid`, tahap pembayaran transfer/tunai, file bank, gagal & bayar ulang, tutup siklus. Tes integrasi `m11-payroll.int.ts` 13/13. Catatan & TD-70..74 `decisions/sde/m11-payroll.md`
 - [x] C5 tampilan HRD › Penggajian: dasbor & riwayat siklus, detail siklus (tabel, panel slip, tanda cek, penyesuaian, kirim/tarik pengajuan, tutup), pembayaran (tahap, rekening sumber, file bank, dibayar/gagal), profil gaji (riwayat, ubah gaji), struktur/tarif/aturan; seed demo 5 golongan + profil (TD-74 selesai); E2E `m11-penggajian.spec.ts`. Dicek di browser dev dengan Oktober 2026 (49 orang, bersih Rp 308 jt) sampai tahap persetujuan
-- [ ] C6 slip HP, asisten AI, rilis v0.12.0
+- [x] C6 Absensi › Gaji (PIN slip, slip baru, Simpan PDF), reset PIN oleh HR, alat AI `biaya_gaji_periode` & `slip_saya` (tanpa nominal), CHANGELOG [0.12.0]. Integrasi payroll 16/16, E2E m11 2/2. Kantor 3D bereaksi saat gaji dibayar ditunda (TD-77)

@@ -221,3 +221,29 @@ export type PayPaymentMarkInput = z.infer<typeof payPaymentMarkSchema>;
 export type PayPaymentItemDto = { employeeId: string; name: string; bankName: string | null; accountMasked: string | null; amount: string | null; status: PayItemStatus; reason: string | null; paidAt: string | null };
 export type PayCashAccountDto = { id: string; code: string; name: string; kind: string };
 export type PayPaymentDto = { id: string; runId: string; stage: number; date: string; method: 'TRANSFER' | 'TUNAI'; cashAccountId: string; items: PayPaymentItemDto[]; createdAt: string };
+
+// ── Slip gaji di Absensi (C6) ────────────────────────────────────────────────────────────────
+const pin = z.string().regex(/^\d{6}$/, 'PIN 6 angka.');
+export const slipPinSetSchema = z.object({ pin, currentPin: pin.optional() });
+export type SlipPinSetInput = z.infer<typeof slipPinSetSchema>;
+export const slipOpenSchema = z.object({ pin });
+export type SlipOpenInput = z.infer<typeof slipOpenSchema>;
+
+/** One payslip in the employee's list (no amounts until opened with the PIN). */
+export type MySlipDto = { runId: string; no: string; kind: PayRunKind; label: string; periodFrom: string; periodTo: string; paidAt: string | null; isNew: boolean };
+export type MySlipsDto = { hasPin: boolean; lockedUntil: string | null; slips: MySlipDto[] };
+export type MySlipDetailDto = MySlipDto & {
+  name: string;
+  job: string;
+  bank: string | null;
+  attendance: { present: number; absent: number; lateMinutes: number; overtimeHours: number };
+  lines: PayslipLineDto[];
+  earnings: string;
+  deductions: string;
+  pph21: string;
+  pph21Rate: number | null;
+  bpjsEmployer: string;
+  net: string;
+  /** Net pay of up to six earlier paid cycles of the same kind, oldest first. */
+  history: { label: string; net: string }[];
+};

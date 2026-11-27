@@ -108,6 +108,7 @@ export const ABSENSI_PAGES: NavLeaf[] = [
   { href: '/absensi/jadwal', label: 'Jadwal saya', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/riwayat', label: 'Riwayat absen', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/ajukan', label: 'Ajukan', perm: P.attendance.self, caption: 'Saya' },
+  { href: '/absensi/slip', label: 'Slip gaji', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/saya', label: 'Data saya', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/tim', label: 'Tim saya', perm: P.attendance.team, caption: 'Atasan' },
 ];

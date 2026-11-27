@@ -3050,6 +3050,8 @@ model PayRunLine {
   attendance   Json
   checks       String[] @default([]) @db.VarChar(24)
   checked      Boolean  @default(false)
+  /// First time the employee opened this payslip in Absensi (null = new).
+  slipViewedAt DateTime? @map("slip_viewed_at") @db.Timestamptz(6)
 
   run PayRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
@@ -3111,5 +3113,18 @@ model PayPaymentItem {
 
   @@id([paymentId, employeeId])
   @@map("payment_items")
+  @@schema("payroll")
+}
+
+/// The PIN an employee sets to open their payslips in Absensi (argon2 hash; locked after failures).
+model PaySlipPin {
+  employeeId  String    @id @map("employee_id") @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  pinHash     String    @map("pin_hash")
+  failed      Int       @default(0)
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("slip_pins")
   @@schema("payroll")
 }

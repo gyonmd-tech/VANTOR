@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
 // M11 C5: HRD › Penggajian pages on the API — dashboard, salary profiles, structure & tariffs, and a
@@ -5,11 +6,11 @@ import { expect, test, type Page } from '@playwright/test';
 const admin = { username: process.env.SEED_ADMIN_USERNAME ?? 'admin', password: process.env.SEED_ADMIN_PASSWORD ?? '' };
 const shots = process.env.PROFILE_SHOTS;
 
-async function login(page: Page) {
+async function login(page: Page, username = admin.username, password = admin.password) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
-  await page.getByLabel('Username').fill(admin.username);
-  await page.getByLabel('Kata sandi', { exact: true }).fill(admin.password);
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 90_000 });
 }
@@ -64,5 +65,45 @@ test('penggajian: dasbor, profil gaji, struktur & tarif, rincian slip', async ({
   await page.getByRole('tab', { name: 'Aturan hitung' }).filter({ visible: true }).click();
   await expect(page.getByTestId('payroll-rules').filter({ visible: true })).toContainText('Pembagi potongan alpa');
 
+  expect(errors).toEqual([]);
+});
+
+// The employee side: Absensi › Gaji asks for a slip PIN first (Dewi Santika from the HR demo seed gets a
+// fresh random password through the admin's reset; her PIN is reset again at the end).
+test('absensi › gaji: karyawan membuat PIN slip di HP', async ({ page, browser }) => {
+  test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
+  test.setTimeout(240_000);
+  await login(page);
+  const token = (await page.context().cookies()).find((c) => /csrf/i.test(c.name))?.value ?? '';
+  const h = { 'x-csrf-token': token };
+  const req = page.request;
+  const dewi = ((await (await req.get('/api/v1/hr/employees')).json()) as { id: string; name: string; userId: string | null }[]).find((e) => e.name === 'Dewi Santika');
+  expect(dewi, 'Dewi Santika from db:seed:hr').toBeTruthy();
+  let userId = dewi!.userId;
+  if (!userId) userId = ((await (await req.post(`/api/v1/hr/employees/${dewi!.id}/account`, { data: { username: 'dewi.santika' }, headers: h })).json()) as { userId: string }).userId;
+  const username = ((await (await req.get('/api/v1/users', { params: { q: 'dewi', pageSize: 200 } })).json()) as { data: { id: string; username: string }[] }).data.find((u) => u.id === userId)!.username;
+  const password = `Vt-${randomBytes(12).toString('base64url')}9a`;
+  expect((await req.post(`/api/v1/users/${userId}/reset-password`, { data: { password }, headers: h })).status()).toBeLessThan(300);
+  await req.delete(`/api/v1/payroll/slip-pins/${dewi!.id}`, { headers: h }); // start without a PIN (404 when none)
+
+  const ctx = await browser.newContext({ viewport: { width: 420, height: 900 }, locale: 'id-ID' });
+  const p = await ctx.newPage();
+  const errors: string[] = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await login(p, username, password);
+  await p.goto('/absensi/slip');
+  await expect(p.getByRole('navigation', { name: 'Menu karyawan' }).getByRole('link', { name: 'Gaji' })).toHaveAttribute('aria-current', 'page');
+  const setup = p.getByTestId('slip-pin-setup');
+  await expect(setup).toContainText('Buat PIN slip gaji');
+  for (const d of '482915') await setup.getByRole('button', { name: d, exact: true }).click();
+  await expect(setup).toContainText('Ulangi PIN');
+  for (const d of '482915') await setup.getByRole('button', { name: d, exact: true }).click();
+  await expect(p.getByTestId('slip-pin-setup')).toHaveCount(0);
+  // Either her paid slips (PIN pad) or the empty state.
+  await expect(p.getByTestId('slip-empty').or(p.getByTestId('slip-pin'))).toBeVisible();
+  if (shots) await p.screenshot({ path: `${shots}/m11-slip-hp.png` });
+  await ctx.close();
+
+  expect((await req.delete(`/api/v1/payroll/slip-pins/${dewi!.id}`, { headers: h })).status()).toBe(204);
   expect(errors).toEqual([]);
 });
