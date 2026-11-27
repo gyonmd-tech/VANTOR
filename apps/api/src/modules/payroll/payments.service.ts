@@ -34,6 +34,11 @@ export class PayrollPaymentsService {
     private readonly runs: PayrollRunsService,
   ) {}
 
+  /** Office cash & bank accounts a salary payment may leave from. */
+  cashAccounts(actor: Actor): Promise<{ id: string; code: string; name: string; kind: string }[]> {
+    return this.accounting.officeCashAccounts(this.prisma, actor.companyId);
+  }
+
   /** Net pay per employee of a run (only people with something to pay). */
   private async nets(db: Db, runId: string): Promise<Map<string, { net: string; branchId: string }>> {
     const out = new Map<string, { net: string; branchId: string }>();

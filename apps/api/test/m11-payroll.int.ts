@@ -169,6 +169,11 @@ describe('Penggajian › persetujuan & jurnal (C4)', () => {
   });
 
   it('staf mengajukan → Manajer HRD lalu Keuangan menyetujui → jurnal beban gaji ↔ utang', async () => {
+    const w = (await post(staff, `/api/v1/payroll/runs/${runId}/submit`).expect(201)).body as RunDetailDto;
+    expect(w.status).toBe('MENUNGGU_PERSETUJUAN');
+    // Pulled back: the approval request is cancelled and the run is a draft again.
+    expect(((await post(staff, `/api/v1/payroll/runs/${runId}/withdraw`).expect(201)).body as RunDetailDto).status).toBe('DRAF');
+    expect(await prisma.approvalRequest.count({ where: { docType: 'PAYROLL', docId: runId, status: 'PENDING' } })).toBe(0);
     const s = (await post(staff, `/api/v1/payroll/runs/${runId}/submit`).expect(201)).body as RunDetailDto;
     expect(s.status).toBe('MENUNGGU_PERSETUJUAN');
     await post(hrd, `/api/v1/payroll/runs/${runId}/recalculate`).expect(409);

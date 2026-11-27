@@ -99,6 +99,9 @@ export type PayProfileDto = {
   createdAt: string;
 };
 
+/** One active employee with their current salary profile (null = not set up yet). */
+export type PayProfileRowDto = { employeeId: string; code: string; name: string; branchCode: string; departmentName: string; positionName: string; employmentType: string; profile: PayProfileDto | null };
+
 // ── Pengaturan ───────────────────────────────────────────────────────────────────────────────
 export const payrollSettingsSchema = z.object({
   absentDivisor: z.int().min(0).max(31),
@@ -132,6 +135,7 @@ export const adjustmentInputSchema = z.object({
   reason: z.string().trim().min(3, 'Tulis alasannya.').max(200),
 });
 export type AdjustmentInput = z.infer<typeof adjustmentInputSchema>;
+export type PayAdjustmentDto = { id: string; employeeId: string; code: string; label: string; amount: string | null; taxable: boolean; reason: string; createdAt: string };
 
 export const PAY_CHECKS = ['SELISIH_NAIK', 'SELISIH_TURUN', 'REKENING_KOSONG', 'BERSIH_RENDAH', 'KARYAWAN_BARU', 'KARYAWAN_KELUAR', 'PROFIL_KOSONG', 'CICILAN_DITUNDA'] as const;
 export type PayCheck = (typeof PAY_CHECKS)[number];
@@ -191,6 +195,8 @@ export type RunDto = {
   submittedAt: string | null;
   approvedAt: string | null;
   paidAt: string | null;
+  /** Why the last approval was rejected (run is back in DRAF). */
+  rejectNote: string | null;
 };
 export type RunDetailDto = RunDto & { lines: RunLineDto[]; amountsVisible: boolean };
 
@@ -213,4 +219,5 @@ export const payPaymentMarkSchema = z.object({
 export type PayPaymentMarkInput = z.infer<typeof payPaymentMarkSchema>;
 
 export type PayPaymentItemDto = { employeeId: string; name: string; bankName: string | null; accountMasked: string | null; amount: string | null; status: PayItemStatus; reason: string | null; paidAt: string | null };
+export type PayCashAccountDto = { id: string; code: string; name: string; kind: string };
 export type PayPaymentDto = { id: string; runId: string; stage: number; date: string; method: 'TRANSFER' | 'TUNAI'; cashAccountId: string; items: PayPaymentItemDto[]; createdAt: string };

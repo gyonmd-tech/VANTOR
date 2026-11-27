@@ -145,6 +145,7 @@ export class PayrollRunsService {
       submittedAt: r.submittedAt?.toISOString() ?? null,
       approvedAt: r.approvedAt?.toISOString() ?? null,
       paidAt: r.paidAt?.toISOString() ?? null,
+      rejectNote: r.rejectNote,
     };
   }
 
@@ -464,6 +465,18 @@ export class PayrollRunsService {
   async reject(tx: Tx, actor: Actor, runId: string, note: string | null): Promise<void> {
     const n = await tx.payRun.updateMany({ where: { id: runId, companyId: actor.companyId, status: 'MENUNGGU_PERSETUJUAN' }, data: { status: 'DRAF', rejectNote: note?.slice(0, 300) ?? 'Ditolak' } });
     if (n.count) await this.audit.record(tx, actor, { action: 'REJECT', entity: 'payroll.run', entityId: runId, after: { note } });
+  }
+
+  /** The preparer pulls a run back from approval (also repairs a run whose request was cancelled in the inbox). */
+  async withdraw(actor: Actor, runId: string): Promise<RunDetailDto> {
+    await this.prisma.tx(async (tx) => {
+      const r = await this.lock(tx, actor.companyId, runId);
+      if (r.status !== 'MENUNGGU_PERSETUJUAN') throw new DomainError('PAYROLL_RUN_NOT_PENDING_CONFLICT', 'Siklus ini tidak sedang menunggu persetujuan.');
+      await this.approvals.cancel(tx, actor, PAYROLL_DOC_TYPE, runId);
+      await tx.payRun.update({ where: { id: runId }, data: { status: 'DRAF', submittedAt: null, submittedBy: null } });
+      await this.audit.record(tx, actor, { action: 'WITHDRAW', entity: 'payroll.run', entityId: runId, after: { no: r.no } });
+    });
+    return this.get(actor, runId);
   }
 
   async close(actor: Actor, runId: string): Promise<RunDetailDto> {

@@ -1,4 +1,4 @@
-# SDE — M11 HRD-2 Penggajian (C1–C4, v0.12.0)
+# SDE — M11 HRD-2 Penggajian (C1–C5, v0.12.0)
 
 ## Keputusan saat implementasi
 - Mesin hitung murni di `packages/payroll-core` (tanpa Nest/Prisma); API hanya menyiapkan masukan dan menyimpan hasil.
@@ -18,4 +18,6 @@
 - **TD-71** Tunjangan per hari dihitung dari hari hadir di absensi; staf tanpa jadwal/absen (mis. kantor yang tidak absen) mendapat 0. Perlu opsi "dibayar penuh per hari kerja" per golongan.
 - **TD-72** Jurnal penggajian per cabang saja; rencana menyebut per cabang/departemen (butuh dimensi departemen di jurnal).
 - **TD-73** Lembur memakai menit lembur absensi (bukan hanya pengajuan lembur yang disetujui); pastikan aturan HRD "lembur harus diajukan" diterapkan di absensi sebelum dipakai untuk gaji.
-- **TD-74** Seed demo (4 golongan, profil ±50 karyawan) belum dibuat — dikerjakan bersama tampilan C5.
+- ~~**TD-74**~~ Seed demo golongan & profil — selesai di C5 (`seed-hr.ts` › `seedPayroll`).
+- **TD-75** Aturan approval bawaan memakai peran Manajer HRD; bila belum ada pengguna dengan peran itu (seperti DB demo), pengajuan gaji tidak bisa diputuskan. Perlu peringatan di halaman siklus/pengaturan approval bila peran penyetuju kosong.
+- **TD-76** Membatalkan permintaan dari kotak Approval umum tidak memberi tahu modul pemilik (berlaku untuk semua jenis dokumen). Penggajian punya "Tarik pengajuan" yang juga memulihkan siklus; perlu event `ApprovalCancelled` di mesin approval.

@@ -161,6 +161,12 @@ export class PayrollController {
     return this.runs.submit(a, id);
   }
 
+  @Post('runs/:id/withdraw')
+  @RequirePermission(P.payroll.prepare)
+  withdraw(@CurrentActor() a: Actor, @Param('id', uuid) id: string): Promise<RunDetailDto> {
+    return this.runs.withdraw(a, id);
+  }
+
   @Post('runs/:id/close')
   @RequirePermission(P.payroll.pay)
   close(@CurrentActor() a: Actor, @Param('id', uuid) id: string): Promise<RunDetailDto> {
@@ -168,6 +174,12 @@ export class PayrollController {
   }
 
   // ── Pembayaran ──
+  @Get('cash-accounts')
+  @RequirePermission(P.payroll.pay)
+  cashAccounts(@CurrentActor() a: Actor) {
+    return this.payments.cashAccounts(a);
+  }
+
   @Get('runs/:id/payments')
   @RequirePermission(P.payroll.view)
   listPayments(@CurrentActor() a: Actor, @Param('id', uuid) id: string): Promise<PayPaymentDto[]> {
