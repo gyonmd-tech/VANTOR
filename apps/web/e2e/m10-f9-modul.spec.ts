@@ -23,27 +23,30 @@ test('modul: ketergantungan dijaga, mematikan menyembunyikan, menyalakan memulih
   await login(page);
   await page.goto('/admin/modules');
   await expect(page.getByRole('heading', { name: 'Modul perusahaan' })).toBeVisible();
-  await expect(page.getByTestId('modules-count')).toContainText(/\d+ dari 12 aktif/);
+  await expect(page.getByTestId('modules-count')).toContainText(/\d+ dari 13 aktif/);
   // The switch is company-wide now (B1): a run that stopped half-way may have left modules off.
   await expect(page.getByRole('group', { name: 'Kantor 3D', exact: true }).getByRole('switch')).toBeEnabled({ timeout: 30_000 });
   if (await page.getByRole('button', { name: 'Nyalakan semua' }).isVisible()) await page.getByRole('button', { name: 'Nyalakan semua' }).click();
-  await expect(page.getByTestId('modules-count')).toContainText('12 dari 12 aktif');
+  await expect(page.getByTestId('modules-count')).toContainText('13 dari 13 aktif');
 
   // HRD cannot be switched off while Absensi is on.
   const hrd = page.getByRole('group', { name: 'HRD', exact: true });
   await expect(hrd.getByRole('switch')).toBeDisabled();
   await expect(hrd.getByTestId('module-foot')).toContainText('Dipakai Absensi');
+  await expect(hrd.getByTestId('module-foot')).toContainText('Penggajian');
   await hrd.click();
-  await expect(page.getByTestId('impact')).toContainText('Tidak bisa dimatikan selama Absensi masih menyala');
+  await expect(page.getByTestId('impact')).toContainText('Tidak bisa dimatikan selama Absensi, Penggajian masih menyala');
   if (shots) await page.screenshot({ path: `${shots}/m10-f9-modul.png` });
 
-  // Absensi off, then HRD off.
+  // Absensi and Penggajian off, then HRD off.
   await page.getByRole('group', { name: 'Absensi', exact: true }).getByRole('switch').click();
   await expect(page.getByRole('status')).toContainText('Absensi dimatikan');
+  await page.getByRole('group', { name: 'Penggajian', exact: true }).getByRole('switch').click();
+  await expect(page.getByRole('status')).toContainText('Penggajian dimatikan');
   await expect(hrd.getByRole('switch')).toBeEnabled();
   await hrd.getByRole('switch').click();
-  await expect(page.getByTestId('modules-count')).toContainText('10 dari 12 aktif');
-  await expect(page.getByTestId('modules-count')).toContainText('mati: HRD, Absensi');
+  await expect(page.getByTestId('modules-count')).toContainText('10 dari 13 aktif');
+  await expect(page.getByTestId('modules-count')).toContainText(/mati: HRD, Absensi, Penggajian/);
 
   // Absensi now needs HRD first; one button turns both on.
   const absensi = page.getByRole('group', { name: 'Absensi', exact: true });
@@ -60,8 +63,10 @@ test('modul: ketergantungan dijaga, mematikan menyembunyikan, menyalakan memulih
   await page.goto('/admin/modules');
   await page.getByRole('group', { name: 'Absensi', exact: true }).click();
   await page.getByRole('button', { name: 'Nyalakan HRD, Absensi sekaligus' }).click();
-  await expect(page.getByTestId('modules-count')).toContainText('12 dari 12 aktif');
+  await expect(page.getByTestId('modules-count')).toContainText('12 dari 13 aktif');
   await expect(page.getByTestId('impact')).toContainText('Dinyalakan oleh Administrator');
+  await page.getByRole('group', { name: 'Penggajian', exact: true }).getByRole('switch').click();
+  await expect(page.getByTestId('modules-count')).toContainText('13 dari 13 aktif');
   await page.goto('/hrd');
   await expect(page.getByTestId('kpi-active')).toContainText('128');
 

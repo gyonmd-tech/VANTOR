@@ -1,0 +1,78 @@
+import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { P, RUN_STATUS_LABEL, type PayRunStatus, type RunTotalsDto } from '@vantor/contracts';
+import { z } from 'zod';
+import { AssistantToolRegistry, defineTool } from '../../platform/assistant/tool-registry.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { runLabel } from './runs.service.js';
+import { PayrollSlipsService } from './slips.service.js';
+
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const at = () => new Date().toISOString();
+
+/**
+ * Asisten AI tools of Penggajian (spec P12, AI-R03): only aggregates go to the model — totals per
+ * cycle and per branch, never a name or one person's pay. `slip_saya` tells the asker about their own
+ * slips without amounts: those stay behind the slip PIN in Absensi.
+ */
+@Injectable()
+export class PayrollAssistantTools implements OnModuleInit {
+  constructor(
+    private readonly registry: AssistantToolRegistry,
+    private readonly prisma: PrismaService,
+    private readonly slips: PayrollSlipsService,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.register(
+      defineTool({
+        name: 'biaya_gaji_periode',
+        description: 'Total biaya gaji satu siklus bulanan (bawaan: siklus terbaru): jumlah karyawan, bruto, gaji bersih, PPh 21, BPJS karyawan & perusahaan, lembur, total biaya perusahaan, per cabang, dibanding siklus sebelumnya. Hanya agregat, tanpa nama atau gaji per orang.',
+        permission: P.payroll.view,
+        input: z.object({ bulan: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('YYYY-MM; kosong = siklus bulanan terbaru') }),
+        step: 'Menghitung biaya gaji…',
+        run: async (a, i) => {
+          const runs = await this.prisma.payRun.findMany({ where: { companyId: a.companyId, kind: 'BULANAN', ...(i.bulan ? { periodFrom: { lte: new Date(`${i.bulan}-01T00:00:00Z`) } } : {}) }, orderBy: { periodFrom: 'desc' }, take: 2 });
+          const cur = runs[0];
+          if (!cur || (i.bulan && ymd(cur.periodFrom).slice(0, 7) !== i.bulan)) return { data: { ditemukan: false, bulan: i.bulan ?? null, catatan: 'Belum ada siklus bulanan untuk periode ini.' }, source: { label: 'HRD › Penggajian', path: '/hrd/penggajian', dataAt: at() } };
+          const t = cur.totals as RunTotalsDto;
+          const prev = runs[1] ? (runs[1].totals as RunTotalsDto) : null;
+          const n = (v: string | undefined) => Math.round(Number(v ?? 0));
+          return {
+            data: {
+              siklus: runLabel(cur.kind, ymd(cur.periodFrom), ymd(cur.periodTo)),
+              status: RUN_STATUS_LABEL[cur.status as PayRunStatus],
+              jumlah_karyawan: t.people,
+              bruto: n(t.gross),
+              gaji_bersih: n(t.net),
+              pph21: n(t.pph21),
+              bpjs_karyawan: n(t.bpjsEmployee),
+              bpjs_perusahaan: n(t.bpjsEmployer),
+              lembur: n(t.overtime),
+              biaya_perusahaan: n(t.employerCost),
+              per_cabang: t.byBranch.map((b) => ({ cabang: b.branchCode, karyawan: b.people, bruto: n(b.gross), biaya_perusahaan: n(b.employerCost) })),
+              siklus_sebelumnya: prev && runs[1] ? { siklus: runLabel(runs[1].kind, ymd(runs[1].periodFrom), ymd(runs[1].periodTo)), gaji_bersih: n(prev.net), biaya_perusahaan: n(prev.employerCost) } : null,
+              mata_uang: 'IDR',
+            },
+            table: { title: `Biaya gaji per cabang · ${cur.no}`, columns: ['Cabang', 'Karyawan', 'Bruto', 'Biaya perusahaan'], rows: t.byBranch.map((b) => [b.branchCode, String(b.people), `Rp ${n(b.gross).toLocaleString('id-ID')}`, `Rp ${n(b.employerCost).toLocaleString('id-ID')}`]) },
+            source: { label: `HRD › Penggajian › ${cur.no}`, path: `/hrd/penggajian/${cur.id}`, dataAt: at() },
+          };
+        },
+      }),
+      defineTool({
+        name: 'slip_saya',
+        description: 'Slip gaji milik penanya: periode terbaru yang sudah dibayar, tanggal dibayar, jumlah slip, dan apakah ada slip baru yang belum dibuka. Tidak memuat nominal — nominal hanya bisa dibuka di Absensi › Slip gaji dengan PIN.',
+        permission: P.attendance.self,
+        input: z.object({}),
+        step: 'Mencari slip gajimu…',
+        run: async (a) => {
+          const s = await this.slips.list(a);
+          const last = s.slips[0];
+          return {
+            data: { jumlah_slip: s.slips.length, slip_terbaru: last ? { periode: last.label, dibayar: last.paidAt?.slice(0, 10) ?? null, belum_dibuka: last.isNew } : null, slip_baru: s.slips.filter((x) => x.isNew).length, pin_sudah_dibuat: s.hasPin, catatan: 'Nominal gaji dibuka sendiri di Absensi › Slip gaji dengan PIN.' },
+            source: { label: 'Absensi › Slip gaji', path: '/absensi/slip', dataAt: at() },
+          };
+        },
+      }),
+    );
+  }
+}

@@ -15,6 +15,7 @@ import { HrMachinesService } from './machines.service.js';
 import { HrAttendanceController } from './attendance.controller.js';
 import { HrLeaveService } from './leave.service.js';
 import { HrOfficeFacade } from './public/office.facade.js';
+import { HrPayrollFacade } from './public/payroll.facade.js';
 import { HrAssistantTools } from './hr.tools.js';
 import { AbsensiLeaveController, HrLeaveController } from './leave.controller.js';
 
@@ -26,7 +27,7 @@ export { HrEmployeesService } from './employees.service.js';
 @Global()
 @Module({
   controllers: [HrController, HrScheduleController, AbsensiController, HrAttendanceController, HrLeaveController, AbsensiLeaveController],
-  providers: [HrCrypto, HrSensitiveService, HrRoleSyncService, HrOrgService, HrEmployeesService, HrEmployeesImporter, HrScheduleService, HrRequestsService, HrSettingsService, HrAttendanceService, HrMachinesService, HrLeaveService, HrOfficeFacade, HrAssistantTools],
-  exports: [HrCrypto, HrSensitiveService, HrEmployeesService, HrOfficeFacade],
+  providers: [HrCrypto, HrSensitiveService, HrRoleSyncService, HrOrgService, HrEmployeesService, HrEmployeesImporter, HrScheduleService, HrRequestsService, HrSettingsService, HrAttendanceService, HrMachinesService, HrLeaveService, HrOfficeFacade, HrPayrollFacade, HrAssistantTools],
+  exports: [HrCrypto, HrSensitiveService, HrEmployeesService, HrOfficeFacade, HrPayrollFacade],
 })
 export class HrModule {}

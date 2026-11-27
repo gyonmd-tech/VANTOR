@@ -11,6 +11,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { uuidv7 } from '@vantor/domain-kit';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { ALL_PERMISSIONS } from '../src/modules/permissions.js';
+import { setupPayrollCompany } from '../src/modules/payroll/setup.js';
+import type { Tx } from '../src/platform/prisma/prisma.service.js';
 import { DEFAULT_CASH_ACCOUNTS, DEFAULT_COA, DEFAULT_MAPPINGS, typeOfGroup } from '../src/modules/accounting/domain/default-coa.js';
 
 try {
@@ -76,6 +78,11 @@ const M9_GRANTS: Record<string, string[]> = {
   OPS_MANAGER: ['office.scene.view'],
   SALES_MANAGER: ['office.scene.view'],
   FINANCE_MANAGER: ['office.scene.view'],
+};
+
+/** M11 (ADR-041): finance sees amounts and pays salaries; HR roles get theirs from PayrollSetupService. */
+const M11_GRANTS: Record<string, string[]> = {
+  FINANCE_MANAGER: ['payroll.run.view', 'payroll.amount.view', 'payroll.run.pay'],
 };
 
 const ROLES: { code: string; name: string; permissions: string[] | 'ALL'; isSystem?: boolean }[] = [
@@ -210,7 +217,7 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
     roleIds[r.code] = role.id;
     // ADR-030: 'ALL' (ADMIN) excludes permissions marked admin: false (the simulator clock).
     // M9b (ADR-035): every role may ask the assistant (its tools still follow each role's permissions).
-    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : [...r.permissions, ...(M8_GRANTS[r.code] ?? []), ...(M9_GRANTS[r.code] ?? []), 'assistant.chat.use'];
+    const keys = r.permissions === 'ALL' ? ALL_PERMISSIONS.filter((p) => p.admin !== false).map((p) => p.key) : [...r.permissions, ...(M8_GRANTS[r.code] ?? []), ...(M9_GRANTS[r.code] ?? []), ...(M11_GRANTS[r.code] ?? []), 'assistant.chat.use'];
     await db.rolePermission.createMany({
       data: keys.map((k) => ({ roleId: role.id, permissionKey: k })),
       skipDuplicates: true,
@@ -354,6 +361,9 @@ export async function seed(db: PrismaClient = prisma, opts = { adminPassword: pr
       await db.posTerminal.upsert({ where: { companyId_code: { companyId: company.id, code } }, create: { id: uuidv7(), companyId: company.id, code, name: `Kasir ${n} ${store}`, branchId: branchByCode[store]!, warehouseId: wh.id, locationId: loc.id, receiptWidth: 80 }, update: {} });
     }
   }
+
+  // ─── M11: payroll tariffs + approval chain (only on first setup)
+  await setupPayrollCompany(db as unknown as Tx, company.id);
 
   // ─── M4: chart of accounts (SAK EP), posting keys and cash/bank accounts (never overwritten) ─
   const accountIds: Record<string, string> = {};

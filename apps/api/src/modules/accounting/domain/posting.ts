@@ -288,3 +288,38 @@ export function cashVoucherJournal(v: {
 export function reversalLines<T extends { debit: string; credit: string }>(lines: T[]): T[] {
   return lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit }));
 }
+
+/** Payroll approved (ADR-041 §6): expenses per branch ↔ salary, BPJS and PPh 21 payables. */
+export function payrollRunJournal(e: {
+  runId: string;
+  runNo: string;
+  date: string;
+  byBranch: { branchId: string; salary: string; overtime: string; taxAllowance: string; bpjsEmployer: string; pph21: string; bpjsPayable: string; receivable: string; net: string }[];
+}): JournalDraft | null {
+  const lines = e.byBranch.flatMap((b) => [
+    ...signed({ key: 'SALARY_EXPENSE' }, b.salary, b.branchId),
+    ...signed({ key: 'OVERTIME_EXPENSE' }, b.overtime, b.branchId),
+    ...signed({ key: 'TAX_ALLOWANCE_EXPENSE' }, b.taxAllowance, b.branchId),
+    ...signed({ key: 'BPJS_EXPENSE' }, b.bpjsEmployer, b.branchId),
+    ...signed({ key: 'SALARY_PAYABLE' }, Money.zero().minus(b.net), b.branchId),
+    ...signed({ key: 'PPH21_PAYABLE' }, Money.zero().minus(b.pph21), b.branchId),
+    ...signed({ key: 'BPJS_PAYABLE' }, Money.zero().minus(b.bpjsPayable), b.branchId),
+    ...signed({ key: 'EMPLOYEE_RECEIVABLE' }, Money.zero().minus(b.receivable), b.branchId),
+  ]);
+  if (!lines.length) return null;
+  return { date: e.date, sourceType: 'PAYROLL', sourceId: e.runId, sourceNo: e.runNo, description: `Penggajian ${e.runNo}`, lines };
+}
+
+/** Salaries paid out: salary payable per branch ↔ the cash/bank account. */
+export function payrollPaymentJournal(e: { paymentId: string; runNo: string; stage: number; date: string; cashAccountId: string; cashBranchId: string; byBranch: { branchId: string; amount: string }[] }): JournalDraft | null {
+  const total = Money.sum(e.byBranch.map((b) => Money.of(b.amount))).round();
+  if (total.isZero()) return null;
+  return {
+    date: e.date,
+    sourceType: 'PAYROLL_PAYMENT',
+    sourceId: e.paymentId,
+    sourceNo: e.runNo,
+    description: `Pembayaran gaji ${e.runNo} tahap ${e.stage}`,
+    lines: [...e.byBranch.flatMap((b) => dr({ key: 'SALARY_PAYABLE' }, b.amount, b.branchId)), ...cr({ accountId: e.cashAccountId }, total, e.cashBranchId)],
+  };
+}

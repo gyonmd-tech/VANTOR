@@ -16,3 +16,4 @@ Roadmap M0–M9 di docs/living/ROADMAP.md (± 26–29 minggu efektif). Ritual: b
 - [m9b-assistant](m9b-assistant.md) — M9b 7 tugas (v0.10.1)
 - [v0102-ui](v0102-ui.md) — v0.10.2 revisi tampilan, 7 tugas
 - [m10-hrd](m10-hrd.md) — M10 HRD-1 10 tugas (v0.11.0)
+- [m11-payroll](m11-payroll.md) — M11 HRD-2 Penggajian, 6 tugas C1–C6 (v0.12.0)

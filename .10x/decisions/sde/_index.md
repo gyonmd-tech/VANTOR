@@ -16,3 +16,4 @@ Pola acuan: modul `core/products`. Build API memakai `tsc` (lihat deviasi M0).
 - [m9a-office-3d](m9a-office-3d.md) — M9a Kantor 3D, TD-50..53
 - [m9b-assistant](m9b-assistant.md) — M9b Asisten AI, TD-54..57
 - [v0102-ui](v0102-ui.md) — v0.10.2 revisi tampilan, TD-58..59
+- [m11-payroll](m11-payroll.md) — M11 Penggajian C1–C6, TD-70..79

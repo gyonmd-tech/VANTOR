@@ -1,0 +1,249 @@
+import { z } from 'zod';
+import { moneyString } from './common';
+
+/**
+ * M11 HRD-2 Penggajian (spec 2026-11-22, ADR-041). The engine lives in @vantor/payroll-core; these are
+ * the wire shapes for settings, runs and payments. Amounts are money strings ("4800000.00").
+ */
+
+export const PAY_FREQUENCIES = ['MONTHLY', 'WEEKLY'] as const;
+export type PayFrequency = (typeof PAY_FREQUENCIES)[number];
+export const TAX_METHODS = ['GROSS', 'GROSS_UP'] as const;
+export type PayTaxMethod = (typeof TAX_METHODS)[number];
+export const COMPONENT_KINDS = ['FIXED', 'PER_DAY'] as const;
+export type PayComponentKind = (typeof COMPONENT_KINDS)[number];
+export const JKK_RISKS = ['SANGAT_RENDAH', 'RENDAH', 'SEDANG', 'TINGGI', 'SANGAT_TINGGI'] as const;
+export const RUN_KINDS = ['BULANAN', 'MINGGUAN'] as const;
+export type PayRunKind = (typeof RUN_KINDS)[number];
+export const RUN_STATUSES = ['DRAF', 'MENUNGGU_PERSETUJUAN', 'DISETUJUI', 'DIBAYAR_SEBAGIAN', 'DIBAYAR', 'DITUTUP'] as const;
+export type PayRunStatus = (typeof RUN_STATUSES)[number];
+export const PAY_ITEM_STATUSES = ['TERTUNDA', 'DIBAYAR', 'GAGAL'] as const;
+export type PayItemStatus = (typeof PAY_ITEM_STATUSES)[number];
+export const BANK_FORMATS = ['BCA', 'MANDIRI', 'BRI', 'BNI', 'CSV'] as const;
+export type BankFormat = (typeof BANK_FORMATS)[number];
+
+export const RUN_STATUS_LABEL: Record<PayRunStatus, string> = {
+  DRAF: 'Draf',
+  MENUNGGU_PERSETUJUAN: 'Menunggu persetujuan',
+  DISETUJUI: 'Disetujui',
+  DIBAYAR_SEBAGIAN: 'Dibayar sebagian',
+  DIBAYAR: 'Dibayar',
+  DITUTUP: 'Ditutup',
+};
+
+/** Approval document type for a payroll run (ADR-010 engine). */
+export const PAYROLL_DOC_TYPE = 'PAYROLL';
+
+const code = z.string().trim().regex(/^[A-Z0-9_]{2,24}$/, 'Kode huruf besar, angka, atau garis bawah (2–24).');
+const label = z.string().trim().min(2, 'Nama minimal 2 huruf.').max(80);
+const money = moneyString;
+
+// ── Struktur gaji ─────────────────────────────────────────────────────────────────────────────
+export const componentInputSchema = z.object({ code, label, kind: z.enum(COMPONENT_KINDS), amount: money });
+export type ComponentInput = z.infer<typeof componentInputSchema>;
+
+export const gradeInputSchema = z.object({
+  code: z.string().trim().regex(/^[A-Z0-9]{1,8}$/, 'Kode golongan 1–8 huruf/angka.'),
+  name: label,
+  frequency: z.enum(PAY_FREQUENCIES),
+  taxMethod: z.enum(TAX_METHODS),
+  components: z.array(componentInputSchema).max(20),
+});
+export type GradeInput = z.infer<typeof gradeInputSchema>;
+export type GradeDto = GradeInput & { id: string; people: number };
+
+// ── Profil gaji per karyawan ──────────────────────────────────────────────────────────────────
+export const bpjsEnrolmentSchema = z.object({
+  kesehatan: z.boolean(),
+  jht: z.boolean(),
+  jkk: z.boolean(),
+  jkm: z.boolean(),
+  jp: z.boolean(),
+  risk: z.enum(JKK_RISKS),
+});
+export type BpjsEnrolmentInput = z.infer<typeof bpjsEnrolmentSchema>;
+
+export const payProfileInputSchema = z
+  .object({
+    employeeId: z.uuid(),
+    effectiveFrom: z.iso.date(),
+    gradeId: z.uuid(),
+    frequency: z.enum(PAY_FREQUENCIES),
+    taxMethod: z.enum(TAX_METHODS),
+    /** Monthly basic pay (MONTHLY) — overrides the grade's POKOK. */
+    basic: money.nullable(),
+    /** Daily wage (WEEKLY). */
+    dailyWage: money.nullable(),
+    /** Per-person values for other grade components, by component code. */
+    overrides: z.record(z.string(), money).default({}),
+    bpjs: bpjsEnrolmentSchema,
+    reason: z.string().trim().min(3, 'Tulis alasan perubahan.').max(200),
+  })
+  .refine((p) => (p.frequency === 'WEEKLY' ? p.dailyWage !== null : p.basic !== null), { message: 'Isi gaji pokok (bulanan) atau upah harian (mingguan).', path: ['basic'] });
+export type PayProfileInput = z.infer<typeof payProfileInputSchema>;
+
+export type PayProfileDto = {
+  id: string;
+  employeeId: string;
+  effectiveFrom: string;
+  gradeId: string;
+  gradeCode: string;
+  frequency: PayFrequency;
+  taxMethod: PayTaxMethod;
+  /** Null when the viewer may not see amounts (PY-R01). */
+  basic: string | null;
+  dailyWage: string | null;
+  overrides: Record<string, string> | null;
+  bpjs: BpjsEnrolmentInput;
+  reason: string;
+  createdAt: string;
+};
+
+/** One active employee with their current salary profile (null = not set up yet). */
+export type PayProfileRowDto = { employeeId: string; code: string; name: string; branchCode: string; departmentName: string; positionName: string; employmentType: string; profile: PayProfileDto | null };
+
+// ── Pengaturan ───────────────────────────────────────────────────────────────────────────────
+export const payrollSettingsSchema = z.object({
+  absentDivisor: z.int().min(0).max(31),
+  latePerMinute: money,
+  netFloorPct: z.int().min(0).max(100),
+  /** A line is flagged when net pay moves more than this % against the previous run. */
+  varianceAlertPct: z.int().min(1).max(100),
+  workWeek: z.union([z.literal(5), z.literal(6)]),
+  /** Day of month the monthly payroll is paid (1–31; later than the month's end = last day). */
+  payDay: z.int().min(1).max(31),
+});
+export type PayrollSettings = z.infer<typeof payrollSettingsSchema>;
+export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = { absentDivisor: 25, latePerMinute: '1000.00', netFloorPct: 60, varianceAlertPct: 15, workWeek: 6, payDay: 28 };
+
+export type TaxTableDto = { version: string; effectiveFrom: string; active: boolean; createdAt: string; data: unknown };
+
+// ── Siklus ───────────────────────────────────────────────────────────────────────────────────
+export const runCreateSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('BULANAN'), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Bulan YYYY-MM') }),
+  z.object({ kind: z.literal('MINGGUAN'), weekStart: z.iso.date() }),
+]);
+export type RunCreateInput = z.infer<typeof runCreateSchema>;
+
+export const adjustmentInputSchema = z.object({
+  employeeId: z.uuid(),
+  code: z.string().trim().regex(/^[A-Z0-9_]{2,24}$/).default('PENYESUAIAN'),
+  label,
+  /** Positive = earning (bonus); negative = deduction. */
+  amount: z.string().regex(/^-?\d+(\.\d{1,2})?$/, 'Jumlah tidak valid.'),
+  taxable: z.boolean(),
+  reason: z.string().trim().min(3, 'Tulis alasannya.').max(200),
+});
+export type AdjustmentInput = z.infer<typeof adjustmentInputSchema>;
+export type PayAdjustmentDto = { id: string; employeeId: string; code: string; label: string; amount: string | null; taxable: boolean; reason: string; createdAt: string };
+
+export const PAY_CHECKS = ['SELISIH_NAIK', 'SELISIH_TURUN', 'REKENING_KOSONG', 'BERSIH_RENDAH', 'KARYAWAN_BARU', 'KARYAWAN_KELUAR', 'PROFIL_KOSONG', 'CICILAN_DITUNDA'] as const;
+export type PayCheck = (typeof PAY_CHECKS)[number];
+export const PAY_CHECK_LABEL: Record<PayCheck, string> = {
+  SELISIH_NAIK: 'Naik dari siklus lalu',
+  SELISIH_TURUN: 'Turun dari siklus lalu',
+  REKENING_KOSONG: 'Rekening kosong',
+  BERSIH_RENDAH: 'Gaji bersih di bawah batas',
+  KARYAWAN_BARU: 'Karyawan baru',
+  KARYAWAN_KELUAR: 'Karyawan keluar',
+  PROFIL_KOSONG: 'Profil gaji belum ada',
+  CICILAN_DITUNDA: 'Cicilan ditunda',
+};
+
+export type PayslipLineDto = { code: string; label: string; kind: 'EARNING' | 'DEDUCTION' | 'EMPLOYER'; amount: string; note?: string };
+
+export type RunLineDto = {
+  employeeId: string;
+  name: string;
+  job: string;
+  branchCode: string;
+  departmentName: string;
+  checks: PayCheck[];
+  checked: boolean;
+  /** Present/absent/overtime summary used for the payslip (not sensitive). */
+  attendance: { present: number; absent: number; lateMinutes: number; overtimeHours: number };
+  /** Null when the viewer may not see amounts. */
+  amounts: { earnings: string; pph21: string; bpjsEmployee: string; bpjsEmployer: string; deductions: string; net: string; previousNet: string | null } | null;
+  lines: PayslipLineDto[] | null;
+  warnings: string[];
+};
+
+export type RunTotalsDto = {
+  people: number;
+  gross: string;
+  net: string;
+  pph21: string;
+  bpjsEmployee: string;
+  bpjsEmployer: string;
+  overtime: string;
+  employerCost: string;
+  flagged: number;
+  byBranch: { branchId: string; branchCode: string; people: number; gross: string; employerCost: string }[];
+};
+
+export type RunDto = {
+  id: string;
+  no: string;
+  kind: PayRunKind;
+  periodFrom: string;
+  periodTo: string;
+  status: PayRunStatus;
+  tariffVersion: string;
+  totals: RunTotalsDto;
+  previousNet: string | null;
+  createdAt: string;
+  submittedAt: string | null;
+  approvedAt: string | null;
+  paidAt: string | null;
+  /** Why the last approval was rejected (run is back in DRAF). */
+  rejectNote: string | null;
+};
+export type RunDetailDto = RunDto & { lines: RunLineDto[]; amountsVisible: boolean };
+
+// ── Pembayaran ───────────────────────────────────────────────────────────────────────────────
+export const payPaymentCreateSchema = z.object({
+  /** Who is paid in this stage (empty = everyone still unpaid). */
+  employeeIds: z.array(z.uuid()).default([]),
+  date: z.iso.date(),
+  /** Bank/cash account the money leaves from (Accounting cash account). */
+  cashAccountId: z.uuid(),
+  method: z.enum(['TRANSFER', 'TUNAI']),
+});
+export type PayPaymentCreateInput = z.infer<typeof payPaymentCreateSchema>;
+
+export const payPaymentMarkSchema = z.object({
+  employeeIds: z.array(z.uuid()).min(1),
+  status: z.enum(['DIBAYAR', 'GAGAL']),
+  reason: z.string().trim().max(200).optional(),
+});
+export type PayPaymentMarkInput = z.infer<typeof payPaymentMarkSchema>;
+
+export type PayPaymentItemDto = { employeeId: string; name: string; bankName: string | null; accountMasked: string | null; amount: string | null; status: PayItemStatus; reason: string | null; paidAt: string | null };
+export type PayCashAccountDto = { id: string; code: string; name: string; kind: string };
+export type PayPaymentDto = { id: string; runId: string; stage: number; date: string; method: 'TRANSFER' | 'TUNAI'; cashAccountId: string; items: PayPaymentItemDto[]; createdAt: string };
+
+// ── Slip gaji di Absensi (C6) ────────────────────────────────────────────────────────────────
+const pin = z.string().regex(/^\d{6}$/, 'PIN 6 angka.');
+export const slipPinSetSchema = z.object({ pin, currentPin: pin.optional() });
+export type SlipPinSetInput = z.infer<typeof slipPinSetSchema>;
+export const slipOpenSchema = z.object({ pin });
+export type SlipOpenInput = z.infer<typeof slipOpenSchema>;
+
+/** One payslip in the employee's list (no amounts until opened with the PIN). */
+export type MySlipDto = { runId: string; no: string; kind: PayRunKind; label: string; periodFrom: string; periodTo: string; paidAt: string | null; isNew: boolean };
+export type MySlipsDto = { hasPin: boolean; lockedUntil: string | null; slips: MySlipDto[] };
+export type MySlipDetailDto = MySlipDto & {
+  name: string;
+  job: string;
+  bank: string | null;
+  attendance: { present: number; absent: number; lateMinutes: number; overtimeHours: number };
+  lines: PayslipLineDto[];
+  earnings: string;
+  deductions: string;
+  pph21: string;
+  pph21Rate: number | null;
+  bpjsEmployer: string;
+  net: string;
+  /** Net pay of up to six earlier paid cycles of the same kind, oldest first. */
+  history: { label: string; net: string }[];
+};

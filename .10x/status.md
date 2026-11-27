@@ -1,7 +1,7 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M8 Data Platform, Analitik & Ruang kerja — spec & ADR-030..032 ditulis, menunggu tinjauan pemilik
-**Terakhir diupdate:** 2026-11-14
+**Fase saat ini:** M11 HRD-2 Penggajian — v0.12.0 siap rilis (menunggu izin merge/tag/push); berikutnya v0.12.1 kasbon, THR, bonus
+**Terakhir diupdate:** 2026-11-22
 
 ## Lingkungan
 - Node 26.13 LTS (CI juga 26), pnpm 10.34, uv 0.11, Python 3.12 (via uv), PostgreSQL 16.14 native, Chrome untuk E2E.
@@ -301,3 +301,27 @@
 - [x] Web: furnitur sisi timur baru & warna ikut tema, orang dibangun dari skin (duduk, makan, lari, mengayuh, angkat beban, tap absen, mengepel), layar mesin absen berkilat, cahaya mengikuti jam replay, pilihan tema tersimpan; E2E `office-rooms` + `m9a-office`
 - [x] B8 di `feat/m10-b7-integration`: regresi penuh — integrasi 203/203, unit API 182/182, contracts 77/77, E2E 46/47 (1 dilewati: m9a butuh data dbt), typecheck & eslint bersih, `next build` produksi lulus (107 halaman). Temuan & perbaikan: build produksi rusak sejak F9 (`ModuleGate` + `usePathname` di luar Suspense → `<Suspense fallback={children}>`), kunci per karyawan untuk pengajuan bersamaan (uji: 201 + 409), batas impor mesin ±1,9 MB (muat batas API 2 MB), data rekan diminimalkan. Review `.10x/reviews/2026-11-19-m10-review.md`, keamanan UU PDP `decisions/security/m10-hrd.md`, utang TD-60..69 `decisions/sde/m10-hrd.md`. CHANGELOG [0.11.0] + catatan upgrade (`HR_DATA_KEY` wajib di produksi). Usulan: `next build` di CI
   - Disetujui pemilik: di-merge ke `main` (`01b1e16`), tag `v0.11.0`, di-push ke GitHub (2026-11-19). **M10 HRD-1 selesai.**
+
+## v0.11.1 – v0.11.2 (2026-11-20 – 2026-11-22)
+- [x] v0.11.1 revisi tampilan 10 halaman HRD — merge, tag, push (2026-11-22)
+- [x] v0.11.2 perbaikan batas modul (CI merah sejak v0.11.0: office → hr internals, 2 impor melingkar) — merge, tag, push
+- [ ] CI E2E hijau: PR #1 (sapuan 3D hanya lokal, selektor B6) — menunggu CI & persetujuan merge
+- [ ] Revisi tampilan 6 halaman Absensi HP — ditunda pemilik
+
+## M11 HRD-2 Penggajian — brainstorm (2026-11-22)
+- [x] Q1 **B** bulanan (tetap/kontrak/magang) + mingguan (harian/lepas)
+- [x] Q2 **C** PPh 21 gross/gross-up per golongan/karyawan (bawaan gross), TER bulanan/harian, hitung setahun Desember/keluar
+- [x] Q3 **C** file bank massal + tunai + status per orang + kirim ulang + pembayaran dipecah
+- [x] Q4 **C** THR otomatis + siklus bonus berbasis aturan + bonus manual
+- [x] Q5 **C** kasbon & pinjaman dari HP, cicilan otomatis berbatas, pelunasan dipercepat, potong saat keluar, tunda cicilan
+- [x] Q6 **C** approval M1a (tahap & ambang, pemisahan tugas, HP, kotak Approval umum → TD-60)
+- [x] Q7 **B** tiga rilis: v0.12.0 inti, v0.12.1 kasbon/pinjaman/THR/bonus, v0.12.2 laporan & pajak tahunan
+- [x] Spec `.10x/specs/2026-11-22-hrd2-payroll-design.md`, ADR-041 (Proposed)
+- [x] Tinjauan spec oleh pemilik ("oke setuju", 2026-11-22); ADR-041 Accepted
+- [x] Rencana implementasi v0.12.0 (`.10x/decisions/engineering-manager/m11-payroll.md`, C1–C6)
+- [x] C1 kontrak & mesin hitung `@vantor/payroll-core` (93 unit; kasus acuan kasir: bersih Rp 5.335.350, biaya perusahaan Rp 6.047.740)
+- [x] C2 skema `payroll` (migrasi `20261127100000_m11_payroll`), izin `payroll.*`, modul perusahaan `penggajian`, pengaturan, golongan, tarif bertanggal, profil gaji tersegel, `HrPayrollFacade`
+- [x] C3 siklus bulanan (butuh periode HRD tertutup) & mingguan, tanda cek, penyesuaian, hitung ulang, nominal tersamar tanpa `payroll.amount.view`
+- [x] C4 approval `PAYROLL` (HRD → Keuangan → Direktur ≥ 500 jt), jurnal `payroll.RunApproved`/`PaymentPaid`, tahap pembayaran transfer/tunai, file bank, gagal & bayar ulang, tutup siklus. Tes integrasi `m11-payroll.int.ts` 13/13. Catatan & TD-70..74 `decisions/sde/m11-payroll.md`
+- [x] C5 tampilan HRD › Penggajian: dasbor & riwayat siklus, detail siklus (tabel, panel slip, tanda cek, penyesuaian, kirim/tarik pengajuan, tutup), pembayaran (tahap, rekening sumber, file bank, dibayar/gagal), profil gaji (riwayat, ubah gaji), struktur/tarif/aturan; seed demo 5 golongan + profil (TD-74 selesai); E2E `m11-penggajian.spec.ts`. Dicek di browser dev dengan Oktober 2026 (49 orang, bersih Rp 308 jt) sampai tahap persetujuan
+- [x] C6 Absensi › Gaji (PIN slip, slip baru, Simpan PDF), reset PIN oleh HR, alat AI `biaya_gaji_periode` & `slip_saya` (tanpa nominal), CHANGELOG [0.12.0]. Integrasi payroll 16/16, E2E m11 2/2. Kantor 3D bereaksi saat gaji dibayar ditunda (TD-77)

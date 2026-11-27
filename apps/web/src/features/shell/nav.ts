@@ -94,6 +94,9 @@ export const HRD_PAGES: NavLeaf[] = [
   { href: '/hrd/kehadiran', label: 'Kehadiran', perm: P.hr.attendance, caption: 'Waktu kerja' },
   { href: '/hrd/rekap', label: 'Rekap & tutup periode', perm: P.hr.attendance, caption: 'Waktu kerja' },
   { href: '/hrd/cuti', label: 'Cuti & lembur', perm: P.hr.decide, caption: 'Waktu kerja' },
+  { href: '/hrd/penggajian', label: 'Siklus gaji', perm: P.payroll.view, exact: true, caption: 'Penggajian' },
+  { href: '/hrd/penggajian/profil', label: 'Profil gaji', perm: P.payroll.view, caption: 'Penggajian' },
+  { href: '/hrd/penggajian/struktur', label: 'Struktur & tarif', perm: P.payroll.view, caption: 'Penggajian' },
   { href: '/hrd/pengaturan', label: 'Pengaturan HRD', perm: P.hr.settings, caption: 'Pengaturan' },
   { href: '/hrd/log-akses', label: 'Log akses data', perm: P.hr.audit, caption: 'Pengaturan' },
   { href: '/hrd/mulai', label: 'Panduan mulai', perm: P.hr.settings, caption: 'Pengaturan' },
@@ -105,6 +108,7 @@ export const ABSENSI_PAGES: NavLeaf[] = [
   { href: '/absensi/jadwal', label: 'Jadwal saya', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/riwayat', label: 'Riwayat absen', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/ajukan', label: 'Ajukan', perm: P.attendance.self, caption: 'Saya' },
+  { href: '/absensi/slip', label: 'Slip gaji', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/saya', label: 'Data saya', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/tim', label: 'Tim saya', perm: P.attendance.team, caption: 'Atasan' },
 ];

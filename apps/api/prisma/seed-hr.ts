@@ -70,6 +70,7 @@ async function main() {
     await seedSchedule(company.id);
     await seedAttendance(company.id);
     await seedLeave(company.id);
+    await seedPayroll(company.id);
     return;
   }
   const crypto = new HrCrypto(new AppConfig());
@@ -160,6 +161,7 @@ async function main() {
   await seedSchedule(company.id);
   await seedAttendance(company.id);
   await seedLeave(company.id);
+  await seedPayroll(company.id);
 }
 
 // ── B4: shifts, holiday calendar, published schedule (60 days back, 45 ahead) ───────────────
@@ -224,6 +226,42 @@ async function seedSchedule(companyId: string) {
   for (let i = 0; i < rows.length; i += 1000) await prisma.hrScheduleEntry.createMany({ data: rows.slice(i, i + 1000) });
   await prisma.hrSchedulePublication.create({ data: { id: uuidv7(), companyId, publishedBy: (await prisma.user.findFirstOrThrow({ where: { username: 'admin' } })).id, changes: rows.length } });
   console.log(`HR schedule: ${SHIFTS.length} shifts, ${holidays.size} holidays, ${rows.length} schedule days.`);
+}
+
+// ── M11: payroll grades & a salary profile for every demo employee (TD-74) ─────────────────────
+const GRADES = [
+  { code: 'I', name: 'Staf pemula', frequency: 'MONTHLY', taxMethod: 'GROSS', components: [['POKOK', 'Gaji pokok', 'FIXED', 3_700_000], ['MAKAN', 'Uang makan', 'PER_DAY', 25_000], ['TRANSPORT', 'Tunjangan transport', 'FIXED', 300_000]] },
+  { code: 'II', name: 'Staf', frequency: 'MONTHLY', taxMethod: 'GROSS', components: [['POKOK', 'Gaji pokok', 'FIXED', 4_500_000], ['MAKAN', 'Uang makan', 'PER_DAY', 25_000], ['TRANSPORT', 'Tunjangan transport', 'FIXED', 400_000]] },
+  { code: 'III', name: 'Supervisor', frequency: 'MONTHLY', taxMethod: 'GROSS', components: [['POKOK', 'Gaji pokok', 'FIXED', 6_500_000], ['JABATAN', 'Tunjangan jabatan', 'FIXED', 1_000_000], ['MAKAN', 'Uang makan', 'PER_DAY', 30_000]] },
+  { code: 'IV', name: 'Manajer & direksi', frequency: 'MONTHLY', taxMethod: 'GROSS_UP', components: [['POKOK', 'Gaji pokok', 'FIXED', 12_000_000], ['JABATAN', 'Tunjangan jabatan', 'FIXED', 3_000_000]] },
+  { code: 'H', name: 'Pekerja harian', frequency: 'WEEKLY', taxMethod: 'GROSS', components: [['MAKAN', 'Uang makan', 'PER_DAY', 20_000]] },
+] as const;
+
+async function seedPayroll(companyId: string) {
+  if (await prisma.payGrade.count({ where: { companyId } })) return console.log('Payroll demo grades already present.');
+  const crypto = new HrCrypto(new AppConfig());
+  const gid = new Map<string, string>();
+  for (const g of GRADES) {
+    const id = uuidv7();
+    gid.set(g.code, id);
+    await prisma.payGrade.create({ data: { id, companyId, code: g.code, name: g.name, frequency: g.frequency, taxMethod: g.taxMethod, components: { create: g.components.map(([code, label, kind, amount], i) => ({ id: uuidv7(), code, label, kind, amount, sortOrder: i })) } } });
+  }
+  const admin = await prisma.user.findFirstOrThrow({ where: { username: 'admin' } });
+  const positions = new Map((await prisma.hrPosition.findMany({ where: { companyId } })).map((p) => [p.id, p]));
+  const people = await prisma.hrEmployee.findMany({ where: { companyId, active: true } });
+  const bpjs = { kesehatan: true, jht: true, jkk: true, jkm: true, jp: true, risk: 'SANGAT_RENDAH' };
+  const round = (n: number) => Math.round(n / 50_000) * 50_000;
+  for (const e of people) {
+    const pos = positions.get(e.positionId);
+    const level = pos?.level ?? 'Staf';
+    const daily = e.employmentType === 'HARIAN';
+    const grade = daily ? 'H' : level === 'Direksi' || level === 'Manajer' ? 'IV' : level === 'Supervisor' ? 'III' : e.employmentType === 'MAGANG' || rnd() < 0.4 ? 'I' : 'II';
+    const base = { I: 3_700_000, II: 4_500_000, III: 6_500_000, IV: level === 'Direksi' ? 25_000_000 : 12_000_000, H: 0 }[grade];
+    const amounts = { basic: daily ? null : `${round(base * (1 + rnd() * 0.25))}.00`, dailyWage: daily ? `${Math.round((140_000 + rnd() * 40_000) / 5_000) * 5_000}.00` : null, overrides: {} };
+    const from = e.joinDate > new Date('2026-01-01') ? e.joinDate : new Date('2026-01-01T00:00:00Z');
+    await prisma.payProfile.create({ data: { id: uuidv7(), companyId, employeeId: e.id, effectiveFrom: from, gradeId: gid.get(grade)!, frequency: daily ? 'WEEKLY' : 'MONTHLY', taxMethod: grade === 'IV' ? 'GROSS_UP' : 'GROSS', amountsEnc: crypto.seal(JSON.stringify(amounts)), bpjs, reason: 'Data awal (demo)', createdBy: admin.id } });
+  }
+  console.log(`Payroll demo: ${GRADES.length} grades, ${people.length} salary profiles.`);
 }
 
 main()
