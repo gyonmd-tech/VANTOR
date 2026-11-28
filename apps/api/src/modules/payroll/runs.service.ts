@@ -27,6 +27,7 @@ import { HrPayrollFacade, type PayrollEmployee } from '../hr/public/payroll.faca
 import { PayrollEvents, type PayrollBranchAmounts, type PayrollRunApprovedPayload } from './public/events.js';
 import { PayrollCrypto } from './crypto.js';
 import { PayrollSettingsService, type EffectiveProfile, type GradeWithComponents } from './settings.service.js';
+import { ensureDefaultRules } from './setup.js';
 
 type Db = Tx | PrismaService;
 type RunRow = Prisma.PayRunGetPayload<object>;
@@ -127,6 +128,7 @@ export class PayrollRunsService {
       };
     });
     out.sort((a, b) => Number(b.checks.length > 0) - Number(a.checks.length > 0) || a.name.localeCompare(b.name));
+    if (run.status === 'DRAF' && db === this.prisma) await this.prisma.tx((tx) => ensureDefaultRules(tx, actor.companyId));
     const gaps = ['DRAF', 'MENUNGGU_PERSETUJUAN'].includes(run.status) ? await this.approvals.unstaffedLevels(db, actor.companyId, PAYROLL_DOC_TYPE, (run.totals as RunTotalsDto).net ?? null, null) : [];
     return { ...this.dto(run, prev), lines: out, amountsVisible: amounts, approverGaps: gaps.map((g) => `Tahap ${g.level}: ${g.roleName}`) };
   }
@@ -419,6 +421,7 @@ export class PayrollRunsService {
       const open = lines.filter((l) => l.checks.length && !l.checked).length;
       if (open) throw new DomainError('PAYROLL_RUN_UNCHECKED_CONFLICT', `${open} baris bertanda belum dicek. Cek semua baris bertanda sebelum mengajukan.`);
       const t = r.totals as RunTotalsDto;
+      await ensureDefaultRules(tx, actor.companyId); // a level whose role appeared after setup (fresh installs)
       await tx.payRun.update({ where: { id: runId }, data: { status: 'MENUNGGU_PERSETUJUAN', submittedBy: actor.userId, submittedAt: clock.now(), rejectNote: null } });
       const res = await this.approvals.submit(tx, actor, {
         docType: PAYROLL_DOC_TYPE,
