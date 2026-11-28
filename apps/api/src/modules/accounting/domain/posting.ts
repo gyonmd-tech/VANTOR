@@ -335,3 +335,14 @@ export function payrollPaymentJournal(e: { paymentId: string; runNo: string; sta
     lines: [...e.byBranch.flatMap((b) => dr({ key: 'SALARY_PAYABLE' }, b.amount, b.branchId)), ...cr({ accountId: e.cashAccountId }, total, e.cashBranchId)],
   };
 }
+
+/** Kasbon/loan disbursed (receivable ↑, cash ↓) or repaid early (cash ↑, receivable ↓) — v0.12.2. */
+export function payrollLoanJournal(e: { kind: 'DISBURSED' | 'REPAID'; refId: string; refNo: string; date: string; cashAccountId: string; cashBranchId: string; byBranch: { branchId: string; amount: string }[] }): JournalDraft | null {
+  const total = Money.sum(e.byBranch.map((b) => Money.of(b.amount))).round();
+  if (total.isZero()) return null;
+  const out = e.kind === 'DISBURSED';
+  const receivable = e.byBranch.flatMap((b) => (out ? dr : cr)({ key: 'EMPLOYEE_RECEIVABLE' }, b.amount, b.branchId));
+  const cash = (out ? cr : dr)({ accountId: e.cashAccountId }, total, e.cashBranchId);
+  return { date: e.date, sourceType: out ? 'LOAN_DISBURSEMENT' : 'LOAN_REPAYMENT', sourceId: e.refId, sourceNo: e.refNo, description: `${out ? 'Pencairan kasbon/pinjaman' : 'Pelunasan kasbon/pinjaman'} ${e.refNo}`, lines: out ? [...receivable, ...cash] : [...cash, ...receivable] };
+}
+

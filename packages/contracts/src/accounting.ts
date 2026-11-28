@@ -85,6 +85,8 @@ export const JOURNAL_SOURCE_TYPES = {
   POS_SETTLEMENT: 'Pencairan EDC/QRIS',
   PAYROLL: 'Penggajian',
   PAYROLL_PAYMENT: 'Pembayaran gaji',
+  LOAN_DISBURSEMENT: 'Pencairan kasbon/pinjaman',
+  LOAN_REPAYMENT: 'Pelunasan kasbon/pinjaman',
 } as const;
 export type JournalSourceType = keyof typeof JOURNAL_SOURCE_TYPES;
 

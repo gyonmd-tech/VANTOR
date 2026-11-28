@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { uuidv7 } from '@vantor/domain-kit';
-import { P, PAYROLL_DOC_TYPE } from '@vantor/contracts';
+import { LOAN_DOC_TYPE, P, PAYROLL_DOC_TYPE } from '@vantor/contracts';
 import { TARIFFS_2026 } from '@vantor/payroll-core';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
@@ -57,25 +57,31 @@ export async function setupPayrollCompany(tx: Tx, companyId: string): Promise<bo
     await tx.payTaxTable.create({ data: { companyId, version: TARIFF_2026_VERSION, effectiveFrom: new Date(`${TARIFF_2026_VERSION}T00:00:00Z`), data: TARIFFS_2026 as unknown as Prisma.InputJsonValue } });
     created = true;
   }
-  return (await ensureDefaultRules(tx, companyId)) || created;
+  const a = await ensureDefaultRules(tx, companyId);
+  const b = await ensureDefaultRules(tx, companyId, LOAN_DOC_TYPE);
+  return a || b || created;
 }
 
 const RULES_MARKER = 'payroll.default_rules';
+/** Kasbon & loans: Finance decides after the supervisor and HR (v0.12.2). */
+const LOAN_RULES: { level: number; role: string; minAmount: string | null }[] = [{ level: 1, role: 'FINANCE_MANAGER', minAmount: null }];
 
 /**
  * The default approval chain, one level at a time: a level whose role does not exist yet (e.g. the HR
  * roles on a fresh install, created when the API first starts) is added as soon as the role appears.
  * Levels already handled are remembered in core.settings, so a rule an admin deleted never returns.
  */
-export async function ensureDefaultRules(tx: Tx, companyId: string): Promise<boolean> {
-  const row = await tx.setting.findUnique({ where: { companyId_key: { companyId, key: RULES_MARKER } } });
+export async function ensureDefaultRules(tx: Tx, companyId: string, docType: string = PAYROLL_DOC_TYPE): Promise<boolean> {
+  const MARKER = docType === PAYROLL_DOC_TYPE ? RULES_MARKER : `payroll.default_rules.${docType}`;
+  const DEFAULTS = docType === LOAN_DOC_TYPE ? LOAN_RULES : DEFAULT_RULES;
+  const row = await tx.setting.findUnique({ where: { companyId_key: { companyId, key: MARKER } } });
   const done = new Set(((row?.value as { levels?: number[] } | null)?.levels ?? []) as number[]);
   // Installs from v0.12.0 already have their chain: treat existing levels as handled.
-  const existing = await tx.approvalRule.findMany({ where: { companyId, docType: PAYROLL_DOC_TYPE }, select: { level: true } });
-  if (!row && existing.length) for (const r of DEFAULT_RULES) done.add(r.level);
+  const existing = await tx.approvalRule.findMany({ where: { companyId, docType }, select: { level: true } });
+  if (!row && existing.length) for (const r of DEFAULTS) done.add(r.level);
   let changed = !row && existing.length > 0;
   let created = false;
-  for (const r of DEFAULT_RULES) {
+  for (const r of DEFAULTS) {
     if (done.has(r.level)) continue;
     if (existing.some((e) => e.level === r.level)) {
       done.add(r.level);
@@ -84,13 +90,13 @@ export async function ensureDefaultRules(tx: Tx, companyId: string): Promise<boo
     }
     const role = await tx.role.findUnique({ where: { code: r.role } });
     if (!role) continue;
-    await tx.approvalRule.create({ data: { id: uuidv7(), companyId, docType: PAYROLL_DOC_TYPE, level: r.level, approverRoleId: role.id, minAmount: r.minAmount } });
+    await tx.approvalRule.create({ data: { id: uuidv7(), companyId, docType, level: r.level, approverRoleId: role.id, minAmount: r.minAmount } });
     done.add(r.level);
     changed = created = true;
   }
   if (changed) {
     const value = { levels: [...done].sort() } as Prisma.InputJsonValue;
-    await tx.setting.upsert({ where: { companyId_key: { companyId, key: RULES_MARKER } }, create: { companyId, key: RULES_MARKER, value }, update: { value } });
+    await tx.setting.upsert({ where: { companyId_key: { companyId, key: MARKER } }, create: { companyId, key: MARKER, value }, update: { value } });
   }
   return created;
 }

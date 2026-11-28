@@ -199,8 +199,10 @@ export function sensitiveAccess(role: HrRole, kind: SensitiveKind): SensitiveAcc
 export type ApprovalRule = { hrStepForLeaveOverDays: number; hrStepForOvertime: boolean; hrStepForData: boolean };
 export const DEFAULT_APPROVAL_RULE: ApprovalRule = { hrStepForLeaveOverDays: 3, hrStepForOvertime: false, hrStepForData: true };
 /** The steps a new request goes through, in order. */
-export function approvalSteps(kind: 'CUTI' | 'LEMBUR' | 'TUKAR' | 'KOREKSI' | 'DATA', o: { days?: number; rule?: ApprovalRule }): ('REKAN' | 'ATASAN' | 'HR')[] {
+export function approvalSteps(kind: 'CUTI' | 'LEMBUR' | 'TUKAR' | 'KOREKSI' | 'DATA' | 'PINJAMAN' | 'TUNDA', o: { days?: number; rule?: ApprovalRule }): ('REKAN' | 'ATASAN' | 'HR')[] {
   const rule = o.rule ?? DEFAULT_APPROVAL_RULE;
+  // Kasbon/loans and deferrals: the supervisor, then HR; Finance follows in the Approval inbox.
+  if (kind === 'PINJAMAN' || kind === 'TUNDA') return ['ATASAN', 'HR'];
   if (kind === 'DATA') return rule.hrStepForData ? ['HR'] : [];
   if (kind === 'TUKAR') return ['REKAN', 'ATASAN'];
   if (kind === 'LEMBUR') return rule.hrStepForOvertime ? ['ATASAN', 'HR'] : ['ATASAN'];

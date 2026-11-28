@@ -3128,3 +3128,89 @@ model PaySlipPin {
   @@map("slip_pins")
   @@schema("payroll")
 }
+
+/// Kasbon or loan of one employee (v0.12.2, LN-R02: amounts sealed).
+model PayLoan {
+  id          String    @id @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  employeeId  String    @map("employee_id") @db.Uuid
+  kind        String    @db.VarChar(8) // KASBON | PINJAMAN
+  status      String    @db.VarChar(18)
+  amountEnc   String    @map("amount_enc")
+  tenor       Int
+  reason      String    @db.VarChar(200)
+  requestId   String?   @map("request_id") @db.Uuid
+  createdBy   String    @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  approvedAt  DateTime? @map("approved_at") @db.Timestamptz(6)
+  disbursedAt DateTime? @map("disbursed_at") @db.Date
+  closedAt    DateTime? @map("closed_at") @db.Timestamptz(6)
+
+  installments PayLoanInstallment[]
+
+  @@index([companyId, status])
+  @@index([employeeId])
+  @@map("loans")
+  @@schema("payroll")
+}
+
+model PayLoanInstallment {
+  loanId    String  @map("loan_id") @db.Uuid
+  seq       Int
+  dueMonth  String  @map("due_month") @db.VarChar(7)
+  amountEnc String  @map("amount_enc")
+  status    String  @db.VarChar(12) // JADWAL | TERPOTONG | LUNAS_CEPAT
+  runId     String? @map("run_id") @db.Uuid
+
+  loan PayLoan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@id([loanId, seq])
+  @@map("loan_installments")
+  @@schema("payroll")
+}
+
+/// One disbursement batch (cash or a bank-file transfer) of approved loans.
+model PayLoanDisbursement {
+  id            String   @id @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  date          DateTime @db.Date
+  method        String   @db.VarChar(8)
+  cashAccountId String   @map("cash_account_id") @db.Uuid
+  createdBy     String   @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  items PayLoanDisbursementItem[]
+
+  @@map("loan_disbursements")
+  @@schema("payroll")
+}
+
+model PayLoanDisbursementItem {
+  disbursementId String  @map("disbursement_id") @db.Uuid
+  loanId         String  @map("loan_id") @db.Uuid
+  status         String  @db.VarChar(6) // PROSES | CAIR | GAGAL
+  reason         String? @db.VarChar(200)
+
+  disbursement PayLoanDisbursement @relation(fields: [disbursementId], references: [id], onDelete: Cascade)
+
+  @@id([disbursementId, loanId])
+  @@index([loanId])
+  @@map("loan_disbursement_items")
+  @@schema("payroll")
+}
+
+/// Prepayments and deferrals of a loan (history; amounts sealed).
+model PayLoanEvent {
+  id        String   @id @db.Uuid
+  loanId    String   @map("loan_id") @db.Uuid
+  kind      String   @db.VarChar(10) // PELUNASAN | TUNDA
+  amountEnc String?  @map("amount_enc")
+  months    Int?
+  note      String?  @db.VarChar(200)
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([loanId])
+  @@map("loan_events")
+  @@schema("payroll")
+}

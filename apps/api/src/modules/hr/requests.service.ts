@@ -30,7 +30,7 @@ import { HrLeaveService } from './leave.service.js';
 import { HrSensitiveService } from './sensitive.js';
 import { UsersFacade } from '../core/users/public/users.facade.js';
 import { OutboxService } from '../../platform/outbox/outbox.service.js';
-import { HrEvents, HrOfficeFacade, hrEvent, systemEvent } from './public/office.facade.js';
+import { HrEvents, HrOfficeFacade, hrEvent, systemEvent, type PayrollRequestDecidedPayload } from './public/office.facade.js';
 
 export { toRequest } from './self.js';
 type SwapPayload = { swap: NonNullable<HrRequestDto['swap']> };
@@ -106,7 +106,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async steps(db: Tx, companyId: string, kind: 'CUTI' | 'LEMBUR' | 'DATA', supervisorId: string | null, days?: number): Promise<ApprovalStep[]> {
+  private async steps(db: Tx, companyId: string, kind: 'CUTI' | 'LEMBUR' | 'DATA' | 'PINJAMAN' | 'TUNDA', supervisorId: string | null, days?: number): Promise<ApprovalStep[]> {
     const rule = (await this.settings.get(companyId)).approval;
     void db;
     // The HR step belongs to nobody in particular: anyone with hr.request.decide may take it.
@@ -134,6 +134,24 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Rows with who asked (name, job), for lists. */
+  /** M11 v0.12.2: Penggajian files a kasbon/loan or deferral request for the employee (via hr/public). */
+  async submitPayrollRequest(tx: Tx, actor: Actor, a: { employeeId: string; kind: 'PINJAMAN' | 'TUNDA'; payload: { loan?: object; deferral?: object }; reason: string }): Promise<string> {
+    await this.lock(tx, a.employeeId);
+    const e = await tx.hrEmployee.findUniqueOrThrow({ where: { id: a.employeeId }, select: { supervisorId: true } });
+    const today = new Date().toISOString().slice(0, 10);
+    const { row } = await this.create(tx, actor, { kind: a.kind, employeeId: a.employeeId, steps: await this.steps(tx, actor.companyId, a.kind, e.supervisorId), reason: a.reason, payload: a.payload, from: today, to: today });
+    await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.request', entityId: row.id, after: { kind: a.kind } });
+    return row.id;
+  }
+
+  /** Tells Penggajian how a kasbon/loan or deferral request ended. */
+  private async payrollDecided(tx: Tx, actor: Actor, q: { id: string; kind: string; payload: Prisma.JsonValue }, status: 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN', note: string | null): Promise<void> {
+    if (q.kind !== 'PINJAMAN' && q.kind !== 'TUNDA') return;
+    const p = (q.payload ?? {}) as { loan?: { loanId: string }; deferral?: { loanId: string; months: number; fromMonth: string } };
+    const payload: PayrollRequestDecidedPayload = { requestId: q.id, kind: q.kind, status, loanId: p.loan?.loanId ?? p.deferral?.loanId ?? '', months: p.deferral?.months, fromMonth: p.deferral?.fromMonth, note };
+    await this.outbox.add(tx, hrEvent(actor, HrEvents.PayrollRequestDecided, { aggregate: { type: 'HrRequest', id: q.id }, summary: { kind: q.kind, status }, payload }));
+  }
+
   async named(rows: ReqRow[]): Promise<HrRequestDto[]> {
     const emps = await this.prisma.hrEmployee.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.employeeId))] } }, select: { id: true, name: true, positionId: true } });
     const pos = await this.prisma.hrPosition.findMany({ where: { id: { in: [...new Set(emps.map((e) => e.positionId))] } }, select: { id: true, name: true } });
@@ -328,6 +346,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
       const status: HrRequestStatus = input.decision === 'TOLAK' ? 'DITOLAK' : next ? 'MENUNGGU' : 'DISETUJUI';
       if (status === 'DISETUJUI') await this.apply(tx, actor, toRequest({ ...q, steps: steps as unknown as Prisma.JsonValue }), q.payload);
       if (status === 'DITOLAK') await this.leave.release(tx, id);
+      if (status !== 'MENUNGGU') await this.payrollDecided(tx, actor, q, status, step.note);
       const row = await tx.hrRequest.update({
         where: { id },
         data: { steps: steps as unknown as Prisma.InputJsonValue, status, waitingRole: next?.role ?? null, waitingApproverId: next?.approverId ?? null, closedAt: status === 'MENUNGGU' ? null : new Date() },
@@ -345,6 +364,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
       if (q.status !== 'MENUNGGU') throw new DomainError('HR_REQUEST_CONFLICT', 'Pengajuan ini sudah selesai.');
       const row = await tx.hrRequest.update({ where: { id }, data: { status: 'DIBATALKAN', waitingRole: null, waitingApproverId: null, closedAt: new Date() } });
       await this.leave.release(tx, id);
+      await this.payrollDecided(tx, actor, q, 'DIBATALKAN', null);
       await this.audit.record(tx, actor, { action: 'CANCEL', entity: 'hr.request', entityId: id });
       return toRequest(row);
     });
@@ -356,6 +376,7 @@ export class HrRequestsService implements OnModuleInit, OnModuleDestroy {
    * yet (payroll reads approved overtime in HRD-2).
    */
   private async apply(tx: Tx, actor: Actor, q: HrRequestDto, payload?: Prisma.JsonValue): Promise<void> {
+    if (q.loan || q.deferral) return; // Penggajian acts on hr.PayrollRequestDecided
     if (q.leave) {
       const l = q.leave;
       const t = await this.leave.type(tx, actor.companyId, l.leaveTypeId);

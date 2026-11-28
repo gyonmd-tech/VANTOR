@@ -114,9 +114,20 @@ export const payrollSettingsSchema = z.object({
   payDay: z.int().min(1).max(31),
   /** Staff with no shift in the period (they do not clock in): per-day allowances count every workday employed. */
   fullDaysWhenUnscheduled: z.boolean().default(true),
+  /** Kasbon & loan rules (v0.12.2, Q1 B). */
+  loans: z
+    .object({
+      kasbonPct: z.int().min(0).max(100),
+      kasbonPerYear: z.int().min(0).max(12),
+      loanTiers: z.array(z.object({ minMonths: z.int().min(0).max(600), multiple: z.number().min(0).max(24) })).min(1).max(8),
+      maxTenor: z.int().min(1).max(60),
+      deferPerYear: z.int().min(0).max(12),
+      deferMaxMonths: z.int().min(1).max(6),
+    })
+    .default({ kasbonPct: 50, kasbonPerYear: 2, loanTiers: [{ minMonths: 0, multiple: 0 }, { minMonths: 12, multiple: 2 }, { minMonths: 36, multiple: 4 }], maxTenor: 12, deferPerYear: 2, deferMaxMonths: 2 }),
 });
 export type PayrollSettings = z.infer<typeof payrollSettingsSchema>;
-export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = { absentDivisor: 25, latePerMinute: '1000.00', netFloorPct: 60, varianceAlertPct: 15, workWeek: 6, payDay: 28, fullDaysWhenUnscheduled: true };
+export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = { absentDivisor: 25, latePerMinute: '1000.00', netFloorPct: 60, varianceAlertPct: 15, workWeek: 6, payDay: 28, fullDaysWhenUnscheduled: true, loans: { kasbonPct: 50, kasbonPerYear: 2, loanTiers: [{ minMonths: 0, multiple: 0 }, { minMonths: 12, multiple: 2 }, { minMonths: 36, multiple: 4 }], maxTenor: 12, deferPerYear: 2, deferMaxMonths: 2 } };
 
 export type TaxTableDto = { version: string; effectiveFrom: string; active: boolean; createdAt: string; data: unknown };
 
@@ -250,3 +261,62 @@ export type MySlipDetailDto = MySlipDto & {
   /** Net pay of up to six earlier paid cycles of the same kind, oldest first. */
   history: { label: string; net: string }[];
 };
+
+// ── Kasbon & pinjaman (v0.12.2) ──────────────────────────────────────────────────────────────
+export const LOAN_KINDS = ['KASBON', 'PINJAMAN'] as const;
+export type LoanKind = (typeof LOAN_KINDS)[number];
+/** LN-R03. */
+export const LOAN_STATUSES = ['DIAJUKAN', 'MENUNGGU_KEUANGAN', 'DISETUJUI', 'CAIR_PROSES', 'BERJALAN', 'LUNAS', 'DITOLAK', 'DIBATALKAN'] as const;
+export type LoanStatus = (typeof LOAN_STATUSES)[number];
+export const LOAN_STATUS_LABEL: Record<LoanStatus, string> = {
+  DIAJUKAN: 'Diajukan (atasan/HR)',
+  MENUNGGU_KEUANGAN: 'Menunggu Keuangan',
+  DISETUJUI: 'Disetujui, belum cair',
+  CAIR_PROSES: 'Pencairan diproses',
+  BERJALAN: 'Berjalan',
+  LUNAS: 'Lunas',
+  DITOLAK: 'Ditolak',
+  DIBATALKAN: 'Dibatalkan',
+};
+export const LOAN_DOC_TYPE = 'LOAN';
+
+export const loanRequestSchema = z
+  .object({
+    kind: z.enum(LOAN_KINDS),
+    amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Jumlah tidak valid.'),
+    tenor: z.int().min(1).max(60),
+    reason: z.string().trim().min(3, 'Tulis keperluannya.').max(200),
+  })
+  .refine((v) => v.kind === 'PINJAMAN' || v.tenor === 1, { message: 'Kasbon dilunasi sekali potong (tenor 1).', path: ['tenor'] });
+export type LoanRequestInput = z.infer<typeof loanRequestSchema>;
+
+export const loanDeferSchema = z.object({ months: z.int().min(1).max(6), reason: z.string().trim().min(3).max(200) });
+export type LoanDeferInput = z.infer<typeof loanDeferSchema>;
+
+export const loanDisburseSchema = z.object({ loanIds: z.array(z.uuid()).min(1), date: z.iso.date(), cashAccountId: z.uuid(), method: z.enum(['TRANSFER', 'TUNAI']) });
+export type LoanDisburseInput = z.infer<typeof loanDisburseSchema>;
+export const loanDisburseMarkSchema = z.object({ loanIds: z.array(z.uuid()).min(1), status: z.enum(['CAIR', 'GAGAL']), reason: z.string().trim().max(200).optional() });
+export type LoanDisburseMarkInput = z.infer<typeof loanDisburseMarkSchema>;
+export const loanPrepaySchema = z.object({ amount: z.string().regex(/^\d+(\.\d{1,2})?$/), date: z.iso.date(), cashAccountId: z.uuid(), note: z.string().trim().max(200).optional() });
+export type LoanPrepayInput = z.infer<typeof loanPrepaySchema>;
+
+export type LoanInstallmentDto = { seq: number; dueMonth: string; amount: string | null; status: 'JADWAL' | 'TERPOTONG' | 'LUNAS_CEPAT'; runNo: string | null };
+export type LoanDto = {
+  id: string;
+  employeeId: string;
+  name: string;
+  branchCode: string;
+  kind: LoanKind;
+  status: LoanStatus;
+  /** Null when the viewer may not see amounts (PY-R01). */
+  amount: string | null;
+  outstanding: string | null;
+  tenor: number;
+  reason: string;
+  requestedAt: string;
+  disbursedAt: string | null;
+  disbursement: { id: string; method: 'TRANSFER' | 'TUNAI'; status: 'PROSES' | 'CAIR' | 'GAGAL'; reason: string | null } | null;
+  installments: LoanInstallmentDto[];
+  defersThisYear: number;
+};
+export type MyLoansDto = { loans: LoanDto[]; limits: { kasbonMax: string; loanMax: string; maxTenor: number; kasbonLeft: number; tenureMonths: number } | null };
