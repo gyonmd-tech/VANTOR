@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M11 HRD-2 — v0.12.2 kasbon & pinjaman (spec disetujui 2026-11-28, implementasi D1–D6); v0.12.3 THR & bonus; v0.12.4 laporan & pajak tahunan
+**Fase saat ini:** M11 HRD-2 — v0.12.2 kasbon & pinjaman siap rilis; berikutnya v0.12.3 THR & bonus (perlu kolom agama karyawan), v0.12.4 laporan & pajak tahunan
 **Terakhir diupdate:** 2026-11-22
 
 ## Lingkungan
@@ -337,5 +337,5 @@
 ## M11 v0.12.2 kasbon & pinjaman — brainstorm (2026-11-28)
 - [x] Q1 B berjenjang masa kerja · Q2 C pencairan + file bank · Q3 C THR per agama otomatis · Q4 C bonus + insentif penjualan · Q5 C tunda/piutang/pelunasan · Q6 B dua rilis (v0.12.2 pinjaman, v0.12.3 THR & bonus, v0.12.4 laporan)
 - [x] Spec `.10x/specs/2026-11-28-m11-kasbon-thr-bonus.md` disetujui pemilik ("oke setuju")
-- [ ] D1 logika pinjaman · D2 skema & pengajuan · D3 pencairan · D4 cicilan · D5 tampilan · D6 rilis
+- [x] D1 logika pinjaman (payroll-core +9 unit) · D2 skema & pengajuan lewat HR requests (PINJAMAN/TUNDA) + Approval LOAN · D3 pencairan tunai/file bank + jurnal · D4 cicilan di siklus, tunda, pelunasan, karyawan keluar · D5 tampilan HRD/HP + Asisten AI · D6 tes: integrasi m11-loans 8/8, E2E m11-kasbon, axe
 
