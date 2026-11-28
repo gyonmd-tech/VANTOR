@@ -4,6 +4,10 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Diperbaiki
+- Aturan approval Penggajian di instalasi baru: tahap Manajer HRD kini dibuat begitu perannya ada (saat API menyala atau saat siklus diajukan), bukan hilang karena seed berjalan sebelum peran HR dibuat. Tahap yang dihapus admin tidak muncul lagi.
+- E2E alur penuh Penggajian tidak lagi mengubah kata sandi akun demo `manajer.keuangan`.
+
 ## [0.12.1] — 2026-11-28 — Penyempurnaan Penggajian
 
 ### Ditambahkan

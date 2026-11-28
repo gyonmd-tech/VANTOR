@@ -50,16 +50,49 @@ export class PayrollSetupService implements OnApplicationBootstrap {
   }
 }
 
-/** First-time payroll setup of one company (also used by the seed). Returns false when already done. */
+/** First-time payroll setup of one company (also used by the seed): tariffs once, then the default approval chain. */
 export async function setupPayrollCompany(tx: Tx, companyId: string): Promise<boolean> {
-  if (await tx.payTaxTable.count({ where: { companyId } })) return false;
-  await tx.payTaxTable.create({ data: { companyId, version: TARIFF_2026_VERSION, effectiveFrom: new Date(`${TARIFF_2026_VERSION}T00:00:00Z`), data: TARIFFS_2026 as unknown as Prisma.InputJsonValue } });
-  if (await tx.approvalRule.count({ where: { companyId, docType: PAYROLL_DOC_TYPE } })) return true;
-  for (const r of DEFAULT_RULES) {
-    const role = await tx.role.findUnique({ where: { code: r.role } });
-    if (role) await tx.approvalRule.create({ data: { id: uuidv7(), companyId, docType: PAYROLL_DOC_TYPE, level: r.level, approverRoleId: role.id, minAmount: r.minAmount } });
+  let created = false;
+  if (!(await tx.payTaxTable.count({ where: { companyId } }))) {
+    await tx.payTaxTable.create({ data: { companyId, version: TARIFF_2026_VERSION, effectiveFrom: new Date(`${TARIFF_2026_VERSION}T00:00:00Z`), data: TARIFFS_2026 as unknown as Prisma.InputJsonValue } });
+    created = true;
   }
-  return true;
+  return (await ensureDefaultRules(tx, companyId)) || created;
+}
+
+const RULES_MARKER = 'payroll.default_rules';
+
+/**
+ * The default approval chain, one level at a time: a level whose role does not exist yet (e.g. the HR
+ * roles on a fresh install, created when the API first starts) is added as soon as the role appears.
+ * Levels already handled are remembered in core.settings, so a rule an admin deleted never returns.
+ */
+export async function ensureDefaultRules(tx: Tx, companyId: string): Promise<boolean> {
+  const row = await tx.setting.findUnique({ where: { companyId_key: { companyId, key: RULES_MARKER } } });
+  const done = new Set(((row?.value as { levels?: number[] } | null)?.levels ?? []) as number[]);
+  // Installs from v0.12.0 already have their chain: treat existing levels as handled.
+  const existing = await tx.approvalRule.findMany({ where: { companyId, docType: PAYROLL_DOC_TYPE }, select: { level: true } });
+  if (!row && existing.length) for (const r of DEFAULT_RULES) done.add(r.level);
+  let changed = !row && existing.length > 0;
+  let created = false;
+  for (const r of DEFAULT_RULES) {
+    if (done.has(r.level)) continue;
+    if (existing.some((e) => e.level === r.level)) {
+      done.add(r.level);
+      changed = true;
+      continue;
+    }
+    const role = await tx.role.findUnique({ where: { code: r.role } });
+    if (!role) continue;
+    await tx.approvalRule.create({ data: { id: uuidv7(), companyId, docType: PAYROLL_DOC_TYPE, level: r.level, approverRoleId: role.id, minAmount: r.minAmount } });
+    done.add(r.level);
+    changed = created = true;
+  }
+  if (changed) {
+    const value = { levels: [...done].sort() } as Prisma.InputJsonValue;
+    await tx.setting.upsert({ where: { companyId_key: { companyId, key: RULES_MARKER } }, create: { companyId, key: RULES_MARKER, value }, update: { value } });
+  }
+  return created;
 }
 
 const GRANT_MARKER = 'payroll.role_grants';

@@ -8,7 +8,7 @@ import { ADMIN_PASSWORD, createTestApp, loginAs } from './helpers.js';
 import type { PrismaService } from '../src/platform/prisma/prisma.service.js';
 import { OutboxService } from '../src/platform/outbox/outbox.service.js';
 import { HrCrypto } from '../src/modules/hr/sensitive.js';
-import { PayrollSetupService } from '../src/modules/payroll/setup.js';
+import { ensureDefaultRules, PayrollSetupService } from '../src/modules/payroll/setup.js';
 import { fallbackWorkdays } from '../src/modules/hr/public/payroll.facade.js';
 import { monthEnd } from '../src/modules/payroll/runs.service.js';
 import { AssistantToolRegistry } from '../src/platform/assistant/tool-registry.js';
@@ -117,6 +117,23 @@ describe('Penggajian › pengaturan & profil (C2)', () => {
     expect(row.amountsEnc).not.toContain('4800000');
     const seen = (await staff.agent.get(`/api/v1/payroll/profiles/${emp.a}`).expect(200)).body as PayProfileDto[];
     expect(seen[0]!.basic).toBeNull();
+  });
+});
+
+describe('Penggajian › aturan approval bawaan', () => {
+  it('dibuat per tahap sekali; tahap yang dihapus admin tidak muncul lagi', async () => {
+    const id = uuidv7();
+    await prisma.company.create({ data: { id, code: `PY${RUN.slice(-6)}`, name: `Uji aturan ${RUN}` } });
+    expect(await prisma.tx((tx) => ensureDefaultRules(tx, id))).toBe(true);
+    const rules = await prisma.approvalRule.findMany({ where: { companyId: id, docType: 'PAYROLL' }, orderBy: { level: 'asc' } });
+    expect(rules.map((r) => r.level)).toEqual([1, 2, 3]);
+    expect(await prisma.tx((tx) => ensureDefaultRules(tx, id))).toBe(false);
+    await prisma.approvalRule.delete({ where: { id: rules[2]!.id } });
+    await prisma.tx((tx) => ensureDefaultRules(tx, id));
+    expect(await prisma.approvalRule.count({ where: { companyId: id, docType: 'PAYROLL' } })).toBe(2);
+    await prisma.approvalRule.deleteMany({ where: { companyId: id } });
+    await prisma.setting.deleteMany({ where: { companyId: id } });
+    await prisma.company.delete({ where: { id } });
   });
 });
 

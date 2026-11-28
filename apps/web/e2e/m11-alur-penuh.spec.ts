@@ -3,11 +3,12 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from '@
 
 // M11 spec E2E: HR prepares a cycle → checks flags → HRD manager and Finance approve from the phone →
 // bank file → mark paid → the employee opens her slip with a PIN. Test accounts (Rini Kartika as
-// Manajer HRD, manajer.keuangan, Dewi Santika) get fresh random passwords through the admin's reset,
-// so nothing is stored. Each run pays one demo month: the latest month without a finished cycle,
+// Manajer HRD, Dewi Santika) get fresh random passwords through the admin's reset, so nothing is stored;
+// manajer.keuangan is a seeded demo user and signs in with SEED_DEMO_PASSWORD (other tests use it too). Each run pays one demo month: the latest month without a finished cycle,
 // whose attendance period is locked first.
 const admin = { username: process.env.SEED_ADMIN_USERNAME ?? 'admin', password: process.env.SEED_ADMIN_PASSWORD ?? '' };
 const shots = process.env.PROFILE_SHOTS;
+const demoPassword = process.env.SEED_DEMO_PASSWORD ?? '';
 const pw = () => `Vt-${randomBytes(12).toString('base64url')}9a`;
 
 async function login(page: Page, username: string, password: string) {
@@ -44,7 +45,7 @@ async function account(req: APIRequestContext, h: Record<string, string>, emp: E
 }
 
 test('alur penuh: siklus → setujui dari HP → bayar → slip dengan PIN', async ({ page, browser }) => {
-  test.skip(!admin.password, 'SEED_ADMIN_PASSWORD not set');
+  test.skip(!admin.password || !demoPassword, 'SEED_ADMIN_PASSWORD / SEED_DEMO_PASSWORD not set');
   test.setTimeout(420_000);
   await page.setViewportSize({ width: 1600, height: 960 });
   await login(page, admin.username, admin.password);
@@ -59,10 +60,7 @@ test('alur penuh: siklus → setujui dari HP → bayar → slip dengan PIN', asy
   expect(rini && dewi, 'Rini Kartika & Dewi Santika from db:seed:hr').toBeTruthy();
   const hrd = await account(req, h, rini!, 'rini.kartika', 'MANAJER_HRD');
   const dw = await account(req, h, dewi!, 'dewi.santika');
-  const finUser = ((await (await req.get('/api/v1/users', { params: { q: 'manajer.keuangan', pageSize: 50 } })).json()) as { data: { id: string; username: string }[] }).data.find((u) => u.username === 'manajer.keuangan');
-  expect(finUser, 'manajer.keuangan from db:seed').toBeTruthy();
-  const fin = { username: finUser!.username, password: pw() };
-  expect((await req.post(`/api/v1/users/${finUser!.id}/reset-password`, { data: { password: fin.password }, headers: h })).status()).toBeLessThan(300);
+  const fin = { username: 'manajer.keuangan', password: demoPassword };
 
   // The month: latest one without a finished monthly cycle (reuse a draft), attendance locked first.
   const runs = (await (await req.get('/api/v1/payroll/runs')).json()) as { id: string; kind: string; periodFrom: string; status: string }[];
