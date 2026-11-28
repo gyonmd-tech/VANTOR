@@ -8,6 +8,7 @@ import { IconDownload, IconLock } from '@/components/icons';
 import { PhoneScreen } from '@/features/hr/pages/absensi/shell';
 import { useMySlips, useOpenSlip, useSetSlipPin } from '../data';
 import { errText, rp } from '../ui';
+import { MyLoansCard } from './my-loans';
 
 const WIB = (iso: string | null) => (iso ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso)) : '—');
 
@@ -38,6 +39,7 @@ export function MySlipView() {
         ) : null}
       </header>
 
+      <MyLoansCard />
       {!data ? (
         <p className="text-sm text-muted">{list.error ? errText(list.error) : 'Memuat…'}</p>
       ) : !data.hasPin ? (

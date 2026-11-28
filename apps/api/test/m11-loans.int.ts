@@ -9,6 +9,9 @@ import type { PrismaService } from '../src/platform/prisma/prisma.service.js';
 import { OutboxService } from '../src/platform/outbox/outbox.service.js';
 import { HrCrypto } from '../src/modules/hr/sensitive.js';
 import { PayrollSetupService } from '../src/modules/payroll/setup.js';
+import { AssistantToolRegistry } from '../src/platform/assistant/tool-registry.js';
+import type { Actor } from '../src/platform/auth/actor.js';
+import { P } from '@vantor/contracts';
 
 let app: NestExpressApplication;
 let prisma: PrismaService;
@@ -175,6 +178,19 @@ describe('Kasbon & pinjaman (v0.12.2)', () => {
     expect(l.status).toBe('LUNAS');
     const repaid = await prisma.journalEntry.findMany({ where: { sourceType: 'LOAN_REPAYMENT', lines: { some: { companyId } } }, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 2 });
     expect(repaid.length).toBe(2);
+  });
+
+  it('Asisten AI: pinjaman saya (milik sendiri) dan ringkasan HR tanpa nama', async () => {
+    const reg = app.get(AssistantToolRegistry);
+    const tools = new Map(reg.forActor(new Set([P.attendance.self, P.payroll.view])).map((t) => [t.name, t]));
+    const actor = (userId: string, perms: string[]): Actor => ({ userId, companyId, username: 'x', fullName: 'X', roles: [], roleIds: [], permissions: new Set(perms), branchIds: [branchId], sessionId: 's', requestId: 'r', ip: null });
+    const u = await prisma.user.findUniqueOrThrow({ where: { username: user('borrower') } });
+    const mine = await tools.get('sisa_pinjaman_saya')!.run(actor(u.id, [P.attendance.self]), {});
+    expect(mine.data).toMatchObject({ batas_baru: { pinjaman_maks: 16_000_000 } });
+    const hr = await tools.get('pinjaman_karyawan')!.run(actor(uuidv7(), [P.payroll.view, P.payroll.amounts]), {});
+    const names = (await prisma.hrEmployee.findMany({ where: { companyId }, select: { name: true } })).map((e) => e.name);
+    expect(names.some((n) => JSON.stringify(hr.data).includes(n))).toBe(false);
+    expect(reg.forActor(new Set([P.attendance.self])).map((t) => t.name)).not.toContain('pinjaman_karyawan');
   });
 
   it('karyawan biasa tidak melihat daftar pinjaman semua orang', async () => {

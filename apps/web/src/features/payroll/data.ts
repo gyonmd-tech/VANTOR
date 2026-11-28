@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { P, type AdjustmentInput, type BankFormat, type GradeDto, type MySlipDetailDto, type MySlipsDto, type SlipPinSetInput, type GradeInput, type PayAdjustmentDto, type PayCashAccountDto, type PayPaymentCreateInput, type PayPaymentDto, type PayPaymentMarkInput, type PayProfileDto, type PayProfileInput, type PayProfileRowDto, type PayrollSettings, type RunCreateInput, type RunDetailDto, type RunDto, type TaxTableDto } from '@vantor/contracts';
+import { P, type AdjustmentInput, type BankFormat, type GradeDto, type LoanDeferInput, type LoanDisburseInput, type LoanDisburseMarkInput, type LoanDto, type LoanPrepayInput, type LoanRequestInput, type LoanStatus, type MyLoansDto, type MySlipDetailDto, type MySlipsDto, type SlipPinSetInput, type GradeInput, type PayAdjustmentDto, type PayCashAccountDto, type PayPaymentCreateInput, type PayPaymentDto, type PayPaymentMarkInput, type PayProfileDto, type PayProfileInput, type PayProfileRowDto, type PayrollSettings, type RunCreateInput, type RunDetailDto, type RunDto, type TaxTableDto } from '@vantor/contracts';
 import { api } from '@/lib/api';
 import { useMe } from '@/features/auth/use-me';
 
@@ -59,9 +59,24 @@ export function useOpenSlip() {
 }
 export const useResetSlipPin = () => usePayrollMutation((employeeId: string) => api<void>(`/payroll/slip-pins/${employeeId}`, { method: 'DELETE' }));
 
+/** Kasbon & pinjaman (v0.12.2). */
+export const useMyLoans = () => useQuery({ queryKey: ['payroll', 'my-loans'], queryFn: () => api<MyLoansDto>('/absensi/loans') });
+export const useRequestLoan = () => usePayrollMutation((i: LoanRequestInput) => api<LoanDto>('/absensi/loans', { method: 'POST', body: i }));
+export const useDeferLoan = () => usePayrollMutation(({ id, input }: { id: string; input: LoanDeferInput }) => api<void>(`/absensi/loans/${id}/defer`, { method: 'POST', body: input }));
+export const useLoans = (status?: LoanStatus) => useQuery({ queryKey: ['payroll', 'loans', status ?? 'all'], queryFn: () => api<LoanDto[]>('/payroll/loans', { query: { status } }) });
+export const useLoanLeavers = () => useQuery({ queryKey: ['payroll', 'loans', 'leavers'], queryFn: () => api<LoanDto[]>('/payroll/loans/leavers') });
+export const useDisburseLoans = () => usePayrollMutation((i: LoanDisburseInput) => api<{ id: string }>('/payroll/loans/disbursements', { method: 'POST', body: i }));
+export const useMarkDisbursement = () => usePayrollMutation(({ id, input }: { id: string; input: LoanDisburseMarkInput }) => api<void>(`/payroll/loans/disbursements/${id}/mark`, { method: 'POST', body: input }));
+export const usePrepayLoan = () => usePayrollMutation(({ id, input }: { id: string; input: LoanPrepayInput }) => api<void>(`/payroll/loans/${id}/prepay`, { method: 'POST', body: input }));
+/** HR's step on a kasbon/loan or deferral request (the shared HR request decision). */
+export const useDecideLoanRequest = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ id, decision, note }: { id: string; decision: 'SETUJU' | 'TOLAK'; note?: string }) => api(`/absensi/requests/${id}/decide`, { method: 'POST', body: { decision, note } }), onSuccess: () => qc.invalidateQueries() });
+};
+
 /** Bank upload file: fetched with the session cookie, saved by the browser (never stored server-side). */
-export async function downloadBankFile(paymentId: string, format: BankFormat): Promise<void> {
-  const res = await fetch(`/api/v1/payroll/payments/${paymentId}/file?format=${format}`, { credentials: 'include' });
+export async function downloadBankFile(paymentId: string, format: BankFormat, path = 'payroll/payments'): Promise<void> {
+  const res = await fetch(`/api/v1/${path}/${paymentId}/file?format=${format}`, { credentials: 'include' });
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail ?? 'File bank gagal dibuat.');
   const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `gaji-${format.toLowerCase()}.csv`;
   const url = URL.createObjectURL(await res.blob());

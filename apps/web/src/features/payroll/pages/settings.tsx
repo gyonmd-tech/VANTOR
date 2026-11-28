@@ -22,7 +22,7 @@ const rpN = (n: number) => rp(String(n));
 /** Pengaturan › Penggajian: salary structure per grade, statutory tariffs, and the calculation rules. */
 export function PayrollSettingsView() {
   const access = usePayrollAccess();
-  const [tab, setTab] = useState<'struktur' | 'tarif' | 'aturan'>('struktur');
+  const [tab, setTab] = useState<'struktur' | 'tarif' | 'aturan' | 'pinjaman'>('struktur');
   if (access.ready && !access.view) return <NoAccess />;
   return (
     <div className="flex flex-col gap-3">
@@ -43,9 +43,10 @@ export function PayrollSettingsView() {
           { key: 'struktur', label: 'Struktur gaji' },
           { key: 'tarif', label: 'Tarif BPJS & PPh 21' },
           { key: 'aturan', label: 'Aturan hitung' },
+          { key: 'pinjaman', label: 'Kasbon & pinjaman' },
         ]}
       />
-      {tab === 'struktur' ? <Structure canEdit={access.settings} /> : tab === 'tarif' ? <TariffView /> : <Rules canEdit={access.settings} />}
+      {tab === 'struktur' ? <Structure canEdit={access.settings} /> : tab === 'tarif' ? <TariffView /> : tab === 'pinjaman' ? <LoanRules canEdit={access.settings} /> : <Rules canEdit={access.settings} />}
     </div>
   );
 }
@@ -354,3 +355,67 @@ function Rules({ canEdit }: { canEdit: boolean }) {
     </section>
   );
 }
+
+function LoanRules({ canEdit }: { canEdit: boolean }) {
+  const s = usePayrollSettings();
+  const save = useSaveSettings();
+  const [f, setF] = useState<PayrollSettings | null>(null);
+  const v = f ?? s.data;
+  if (!v) return <p className={clsx(card, 'p-6 text-sm text-muted')}>Memuat…</p>;
+  const L = v.loans;
+  const set = (p: Partial<PayrollSettings['loans']>) => setF({ ...v, loans: { ...L, ...p } });
+  const n = (label: string, value: number, on: (x: number) => void, suffix: string, hint: string) => (
+    <label className="flex flex-col gap-1.5 text-sm font-medium">
+      {label}
+      <span className="flex items-center gap-2">
+        <Input className="w-24" inputMode="numeric" disabled={!canEdit} value={String(value)} onChange={(e) => on(Number(e.target.value.replace(/[^\d.]/g, '') || 0))} />
+        <span className="text-xs text-muted">{suffix}</span>
+      </span>
+      <span className="text-xs font-normal text-muted">{hint}</span>
+    </label>
+  );
+  return (
+    <section className={clsx(card, 'flex max-w-3xl flex-col gap-4 p-5')} data-testid="loan-rules">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {n('Batas kasbon', L.kasbonPct, (x) => set({ kasbonPct: x }), '% gaji pokok', 'Dipotong sekali di gaji berikutnya.')}
+        {n('Kasbon per tahun', L.kasbonPerYear, (x) => set({ kasbonPerYear: x }), 'kali', 'Jatah pengajuan kasbon dalam satu tahun kalender.')}
+        {n('Tenor pinjaman maksimal', L.maxTenor, (x) => set({ maxTenor: x }), 'bulan', 'Tanpa bunga; cicilan = pokok ÷ tenor.')}
+        {n('Tunda cicilan per tahun', L.deferPerYear, (x) => set({ deferPerYear: x }), 'kali', 'Diajukan karyawan, disetujui atasan lalu HR.')}
+        {n('Lama tunda maksimal', L.deferMaxMonths, (x) => set({ deferMaxMonths: x }), 'bulan', 'Per pengajuan tunda.')}
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-semibold">Plafon pinjaman menurut masa kerja</p>
+        <table className="w-full max-w-md text-[13px]">
+          <thead>
+            <tr className="text-left text-[11px] font-semibold tracking-wide text-muted uppercase">
+              <th className="pb-2">Masa kerja mulai</th>
+              <th className="pb-2">Plafon (× gaji pokok)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {L.loanTiers.map((t, i) => (
+              <tr key={i}>
+                <td className="py-1 pr-2">
+                  <Input className="h-9 w-24" inputMode="numeric" disabled={!canEdit} value={String(t.minMonths)} onChange={(e) => set({ loanTiers: L.loanTiers.map((x, j) => (j === i ? { ...x, minMonths: Number(e.target.value.replace(/\D/g, '') || 0) } : x)) })} aria-label={`Masa kerja tingkat ${i + 1} (bulan)`} />
+                </td>
+                <td className="py-1">
+                  <Input className="h-9 w-24" inputMode="decimal" disabled={!canEdit} value={String(t.multiple)} onChange={(e) => set({ loanTiers: L.loanTiers.map((x, j) => (j === i ? { ...x, multiple: Number(e.target.value.replace(/[^\d.]/g, '') || 0) } : x)) })} aria-label={`Plafon tingkat ${i + 1}`} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-1 text-xs text-muted">Masa kerja dalam bulan. Plafon 0 = belum boleh meminjam.</p>
+      </div>
+      {save.error ? <p className="rounded-card bg-danger-soft px-3 py-2 text-sm text-danger">{errText(save.error)}</p> : null}
+      {canEdit ? (
+        <div className="flex justify-end">
+          <Button size="sm" disabled={!f || save.isPending} onClick={() => save.mutate(v, { onSuccess: () => setF(null) })} data-testid="loan-rules-save">
+            Simpan aturan pinjaman
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
