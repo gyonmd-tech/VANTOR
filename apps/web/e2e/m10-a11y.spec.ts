@@ -41,6 +41,10 @@ const PAGES: [string, number][] = [
   ['/absensi/ajukan', 390],
   ['/absensi/saya', 390],
   ['/absensi/tim', 390],
+  ['/hrd/penggajian', 1440],
+  ['/hrd/penggajian/profil', 1440],
+  ['/hrd/penggajian/struktur', 1440],
+  ['/absensi/slip', 390],
   ['/admin/modules', 1440],
 ];
 

@@ -113,6 +113,14 @@ export function PayrollRunView({ id }: { id: string }) {
         ) : null}
       </div>
 
+      {r.approverGaps.length && (draft || r.status === 'MENUNGGU_PERSETUJUAN') ? (
+        <p role="alert" className="flex items-start gap-2 rounded-card bg-danger-soft px-4 py-3 text-sm text-danger" data-testid="approver-gaps">
+          <IconAlertCircle size={16} className="mt-0.5 shrink-0" />
+          <span>
+            Belum ada pengguna untuk penyetuju {r.approverGaps.join(', ')} — pengajuan tidak akan bisa diputuskan. Beri peran itu ke seseorang di Administrasi › Pengguna, atau ubah aturan approval PAYROLL.
+          </span>
+        </p>
+      ) : null}
       {r.rejectNote && draft ? (
         <p role="status" className="flex items-start gap-2 rounded-card bg-danger-soft px-4 py-3 text-sm text-danger">
           <IconAlertCircle size={16} className="mt-0.5 shrink-0" /> Ditolak saat persetujuan: {r.rejectNote}. Perbaiki lalu kirim ulang.
@@ -216,7 +224,7 @@ function Row({ l, active, onOpen }: { l: RunLineDto; active: boolean; onOpen: ()
     <tr className={clsx('cursor-pointer transition', active ? 'bg-hr-soft' : 'hover:bg-surface-2/60')} onClick={onOpen} data-testid="pay-line">
       <td className="py-2.5">
         <span className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white" style={{ background: avatarColor(l.name) }}>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-[#0F141B]" style={{ background: avatarColor(l.name) }}>
             {initialsOf(l.name)}
           </span>
           <span className="min-w-0">
@@ -254,7 +262,7 @@ function LinePanel({ r, l, canEdit, onClose, onAdjust }: { r: RunDetailDto; l: R
   return (
     <aside className={clsx(card, 'flex h-fit flex-col gap-4 p-5 xl:sticky xl:top-4')} aria-label={`Rincian ${l.name}`} data-testid="line-panel">
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white" style={{ background: avatarColor(l.name) }}>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-[#0F141B]" style={{ background: avatarColor(l.name) }}>
           {initialsOf(l.name)}
         </span>
         <div className="min-w-0 flex-1">

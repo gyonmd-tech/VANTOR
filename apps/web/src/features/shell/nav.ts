@@ -7,7 +7,8 @@ import { useActiveWorkspace } from '@/features/workspace/workspace';
 import type { WorkspaceId } from '@vantor/contracts';
 
 /** One page in the menu. `exact`: active only on that path (module landing pages). */
-export type NavLeaf = { href: string; label: string; perm?: string; exact?: boolean; caption?: string };
+/** `module`: also hidden while that company module is switched off (for pages whose permission belongs to another module). */
+export type NavLeaf = { href: string; label: string; perm?: string; exact?: boolean; caption?: string; module?: import('@vantor/contracts').ModuleId };
 /** A sidebar entry: a page, a module with sub-pages, or a module not built yet. */
 export type NavNode = {
   key: string;
@@ -108,7 +109,7 @@ export const ABSENSI_PAGES: NavLeaf[] = [
   { href: '/absensi/jadwal', label: 'Jadwal saya', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/riwayat', label: 'Riwayat absen', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/ajukan', label: 'Ajukan', perm: P.attendance.self, caption: 'Saya' },
-  { href: '/absensi/slip', label: 'Slip gaji', perm: P.attendance.self, caption: 'Saya' },
+  { href: '/absensi/slip', label: 'Slip gaji', perm: P.attendance.self, module: 'penggajian', caption: 'Saya' },
   { href: '/absensi/saya', label: 'Data saya', perm: P.attendance.self, caption: 'Saya' },
   { href: '/absensi/tim', label: 'Tim saya', perm: P.attendance.team, caption: 'Atasan' },
 ];
@@ -163,7 +164,8 @@ export function useNavTree(): { sections: NavSection[]; pending: number } {
   const hydrated = useHydrated();
   const count = useApprovalCount();
   const perms = new Set(me?.permissions ?? []);
-  const can = (l: NavLeaf) => !l.perm || perms.has(l.perm);
+  const off = new Set(me?.modulesOff ?? []);
+  const can = (l: NavLeaf) => (!l.perm || perms.has(l.perm)) && !(l.module && off.has(l.module));
   const pending = hydrated ? (count.data?.pending ?? 0) : 0;
   const inventory = INVENTORY_PAGES.filter(can);
   const admin = ADMIN_PAGES.filter(can);

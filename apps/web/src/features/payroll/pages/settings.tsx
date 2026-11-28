@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { COMPONENT_KINDS, type GradeDto, type GradeInput, type PayrollSettings } from '@vantor/contracts';
 import { Button, Input } from '@/components/ui';
 import { IconPlus } from '@/components/icons';
-import { Segmented, TabStrip } from '@/features/hr/ui';
+import { Segmented, Switch, TabStrip } from '@/features/hr/ui';
 import { useGrades, usePayrollAccess, usePayrollSettings, useSaveGrade, useSaveSettings, useTaxTables } from '../data';
 import { card, errText, NoAccess, rp } from '../ui';
 
@@ -323,6 +323,11 @@ function Rules({ canEdit }: { canEdit: boolean }) {
         {num('netFloorPct', 'Batas bawah gaji bersih', 'Cicilan kasbon tidak boleh membuat gaji bersih di bawah persen ini dari bruto; sisanya ditunda.', '%')}
         {num('varianceAlertPct', 'Tandai selisih di atas', 'Baris ditandai bila gaji bersih naik/turun lebih dari ini dibanding siklus lalu.', '%')}
         {num('payDay', 'Tanggal gajian bulanan', 'Untuk kalender & pengingat. Lewat akhir bulan = hari terakhir.')}
+        <div className="flex flex-col gap-1.5 text-sm font-medium">
+          Staf tanpa jadwal shift
+          <Switch label="Tunjangan harian dihitung dari hari kerja kalender" checked={v.fullDaysWhenUnscheduled} disabled={!canEdit} onChange={(x) => set({ fullDaysWhenUnscheduled: x })} />
+          <span className="text-xs font-normal text-muted">Untuk staf yang tidak absen (mis. kantor tanpa jadwal): uang makan dll. dihitung dari hari kerja di bulan itu. Mati = hanya hari hadir tercatat.</span>
+        </div>
         <div className="flex flex-col gap-1.5 text-sm font-medium">
           Hari kerja seminggu
           <Segmented

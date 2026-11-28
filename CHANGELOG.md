@@ -4,6 +4,24 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.12.1] — 2026-11-28 — Penyempurnaan Penggajian
+
+### Ditambahkan
+- **Peringatan penyetuju kosong:** halaman siklus memberi tahu bila tahap persetujuan belum punya pengguna, sebelum pengajuan macet.
+- **Aturan staf tanpa jadwal:** tunjangan harian staf yang tidak absen dihitung dari hari kerja kalender (bisa dimatikan di Aturan hitung).
+- **Kantor 3D:** staf HRD dan Keuangan bereaksi saat siklus gaji disetujui dan saat gaji dibayar (hanya jumlah orang, tanpa nominal).
+- **Notifikasi slip:** slip gaji baru muncul di notifikasi Absensi.
+- Jenis dokumen **Penggajian** di kotak Approval dan pengaturan aturan approval.
+
+### Diubah
+- **Lembur:** bila aturan HRD "lembur harus diajukan" aktif, gaji hanya membayar lembur yang disetujui, sampai batas harian.
+- **Jurnal gaji:** beban dirinci per departemen (memo "Dept. …") di tiap cabang.
+
+### Diperbaiki
+- Membatalkan pengajuan dari kotak Approval kini mengembalikan dokumennya (termasuk siklus gaji) ke draf; sebelumnya siklus tetap terkunci.
+- Menu "Slip gaji" disembunyikan saat modul Penggajian dimatikan.
+- Kontras inisial avatar di halaman Penggajian.
+
 ## [0.12.0] — 2026-11-27 — Penggajian (HRD-2)
 
 ### Ditambahkan

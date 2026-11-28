@@ -84,7 +84,7 @@ export function PayProfilesView() {
                   <tr key={r.employeeId} onClick={() => setSel(r.employeeId === sel ? null : r.employeeId)} className={clsx('cursor-pointer', sel === r.employeeId ? 'bg-hr-soft' : 'hover:bg-surface-2/60')} data-testid="profile-row">
                     <td className="py-2.5">
                       <span className="flex items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white" style={{ background: avatarColor(r.name) }}>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-[#0F141B]" style={{ background: avatarColor(r.name) }}>
                           {initialsOf(r.name)}
                         </span>
                         <span className="min-w-0">
@@ -134,7 +134,7 @@ function ProfilePanel({ row, grades, canEdit, onClose }: { row: PayProfileRowDto
   return (
     <aside className={clsx(card, 'flex h-fit flex-col gap-4 p-5 xl:sticky xl:top-4')} aria-label={`Profil gaji ${row.name}`} data-testid="profile-panel">
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white" style={{ background: avatarColor(row.name) }}>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-[#0F141B]" style={{ background: avatarColor(row.name) }}>
           {initialsOf(row.name)}
         </span>
         <div className="min-w-0 flex-1">
