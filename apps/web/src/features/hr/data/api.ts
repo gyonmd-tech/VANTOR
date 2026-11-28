@@ -94,14 +94,14 @@ export const apiHrd: Partial<HrdData> = {
 };
 
 const toRow = (q: HrRequestDto): HrRequestRow => ({ ...q, employeeName: q.employeeName ?? '—', employeeJob: q.employeeJob ?? '—', waitingFor: q.status === 'MENUNGGU' ? (q.steps.find((s) => s.decision === null) ?? null) : null });
-const LABEL: Record<string, string> = { CUTI: 'Cuti', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Perubahan data' };
+const LABEL: Record<string, string> = { CUTI: 'Cuti', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Perubahan data', PINJAMAN: 'Kasbon/pinjaman', TUNDA: 'Tunda cicilan' };
 /** In-app notifications derived from my requests (same wording as the sample source). */
 function notificationsFrom(reqs: HrRequestDto[], me: HrEmployeeRowDto, bal: LeaveBalanceDto): HrNotification[] {
   const out: HrNotification[] = [];
   for (const q of reqs.map(toRow)) {
     const decided = q.steps.filter((x) => x.decision && x.at);
     const last = decided[decided.length - 1];
-    if (q.status === 'DISETUJUI') out.push({ id: `n-${q.id}`, at: last?.at ?? q.createdAt, title: `${LABEL[q.kind]} disetujui 🎉`, body: q.leave ? `${q.leave.days} hari · sisa cuti kamu ${bal.balance} hari.` : 'Sudah berlaku.', tone: 'ok', href: '/absensi/ajukan' });
+    if (q.status === 'DISETUJUI') out.push({ id: `n-${q.id}`, at: last?.at ?? q.createdAt, title: `${LABEL[q.kind]} disetujui 🎉`, body: q.leave ? `${q.leave.days} hari · sisa cuti kamu ${bal.balance} hari.` : q.loan ? 'Lanjut ke Keuangan untuk dicairkan.' : 'Sudah berlaku.', tone: 'ok', href: '/absensi/ajukan' });
     else if (q.status === 'DITOLAK') out.push({ id: `n-${q.id}`, at: last?.at ?? q.createdAt, title: `${LABEL[q.kind]} belum bisa disetujui`, body: last?.note ? `“${last.note}” — mau pilih tanggal lain?` : 'Hubungi atasanmu untuk detailnya.', tone: 'bad', href: '/absensi/ajukan' });
     else if (q.waitingFor) out.push({ id: `n-${q.id}`, at: last?.at ?? q.createdAt, title: last ? `${q.waitingFor.role === 'HR' ? 'Atasan sudah setuju' : 'Rekan sudah setuju'} — ${LABEL[q.kind].toLowerCase()}` : `${LABEL[q.kind]} terkirim`, body: `Menunggu ${q.waitingFor.role === 'HR' ? 'HR' : q.waitingFor.role === 'REKAN' ? 'rekanmu' : 'atasanmu'}. Biasanya dijawab dalam 1 hari.`, tone: 'info', href: '/absensi/ajukan' });
   }

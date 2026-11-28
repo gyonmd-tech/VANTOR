@@ -5,6 +5,7 @@ import { AssistantToolRegistry, defineTool } from '../../platform/assistant/tool
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { runLabel } from './runs.service.js';
 import { PayrollSlipsService } from './slips.service.js';
+import { PayrollLoansService } from './loans.service.js';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const at = () => new Date().toISOString();
@@ -20,6 +21,7 @@ export class PayrollAssistantTools implements OnModuleInit {
     private readonly registry: AssistantToolRegistry,
     private readonly prisma: PrismaService,
     private readonly slips: PayrollSlipsService,
+    private readonly loans: PayrollLoansService,
   ) {}
 
   onModuleInit(): void {
@@ -70,6 +72,50 @@ export class PayrollAssistantTools implements OnModuleInit {
           return {
             data: { jumlah_slip: s.slips.length, slip_terbaru: last ? { periode: last.label, dibayar: last.paidAt?.slice(0, 10) ?? null, belum_dibuka: last.isNew } : null, slip_baru: s.slips.filter((x) => x.isNew).length, pin_sudah_dibuat: s.hasPin, catatan: 'Nominal gaji dibuka sendiri di Absensi › Slip gaji dengan PIN.' },
             source: { label: 'Absensi › Slip gaji', path: '/absensi/slip', dataAt: at() },
+          };
+        },
+      }),
+      defineTool({
+        name: 'sisa_pinjaman_saya',
+        description: 'Kasbon/pinjaman milik penanya: status, sisa, cicilan berikutnya dan bulannya, berapa cicilan lagi, serta batas pengajuan baru. Hanya data penanya sendiri.',
+        permission: P.attendance.self,
+        input: z.object({}),
+        step: 'Mengecek pinjamanmu…',
+        run: async (a) => {
+          const m = await this.loans.mine(a);
+          const open = m.loans.filter((l) => !['LUNAS', 'DITOLAK', 'DIBATALKAN'].includes(l.status));
+          return {
+            data: {
+              pinjaman_aktif: open.map((l) => {
+                const next = l.installments.find((i) => i.status === 'JADWAL');
+                return { jenis: l.kind === 'KASBON' ? 'kasbon' : 'pinjaman', status: l.status, jumlah: Math.round(Number(l.amount ?? 0)), sisa: Math.round(Number(l.outstanding ?? 0)), cicilan_berikutnya: next ? { bulan: next.dueMonth, jumlah: Math.round(Number(next.amount ?? 0)) } : null, cicilan_tersisa: l.installments.filter((i) => i.status === 'JADWAL').length };
+              }),
+              batas_baru: m.limits ? { kasbon_maks: Math.round(Number(m.limits.kasbonMax)), pinjaman_maks: Math.round(Number(m.limits.loanMax)), tenor_maks_bulan: m.limits.maxTenor, sisa_jatah_kasbon_tahun_ini: m.limits.kasbonLeft } : null,
+              mata_uang: 'IDR',
+            },
+            source: { label: 'Absensi › Gaji', path: '/absensi/slip', dataAt: at() },
+          };
+        },
+      }),
+      defineTool({
+        name: 'pinjaman_karyawan',
+        description: 'Ringkasan kasbon & pinjaman karyawan untuk HR/Keuangan: jumlah per status, total sisa piutang karyawan, yang siap dicairkan, dan yang milik karyawan keluar. Hanya agregat, tanpa nama.',
+        permission: P.payroll.view,
+        input: z.object({}),
+        step: 'Merangkum pinjaman karyawan…',
+        run: async (a) => {
+          const all = await this.loans.list(a);
+          const leavers = await this.loans.leaversOpen(a);
+          const count = (s: string) => all.filter((l) => l.status === s).length;
+          const masked = all.some((l) => l.amount === null);
+          return {
+            data: {
+              per_status: { diajukan: count('DIAJUKAN'), menunggu_keuangan: count('MENUNGGU_KEUANGAN'), siap_cair: count('DISETUJUI'), proses_cair: count('CAIR_PROSES'), berjalan: count('BERJALAN'), lunas: count('LUNAS') },
+              total_sisa_piutang: masked ? null : Math.round(all.filter((l) => l.status === 'BERJALAN').reduce((x, l) => x + Number(l.outstanding ?? 0), 0)),
+              pinjaman_karyawan_keluar: leavers.length,
+              mata_uang: 'IDR',
+            },
+            source: { label: 'HRD › Penggajian › Kasbon & pinjaman', path: '/hrd/penggajian/pinjaman', dataAt: at() },
           };
         },
       }),

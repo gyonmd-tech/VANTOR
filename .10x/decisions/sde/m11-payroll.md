@@ -30,3 +30,12 @@
 - PIN 6 angka (argon2) per karyawan; angka sama/berurutan ditolak; 5 kali salah → terkunci 15 menit; HR (`payroll.settings.manage`) bisa mereset.
 - Asisten AI `slip_saya` sengaja tanpa nominal agar PIN tidak bisa dilewati lewat chat.
 
+## Kasbon & pinjaman (v0.12.2)
+- Pengajuan memakai `hr.requests` (jenis baru PINJAMAN, TUNDA) agar atasan & HR memutuskan di tempat biasa; HR mengirim `hr.PayrollRequestDecided`, Penggajian lalu mengajukan ke kotak Approval (docType LOAN, bawaan Manajer Keuangan, dibuat per tahap seperti PAYROLL).
+- Nominal pinjaman & cicilan disegel (LN-R02). Nominal ikut di payload pengajuan HR supaya atasan tahu jumlahnya.
+- Cicilan dicatat TERPOTONG hanya saat siklus disetujui (LN-R04); potongan sebagian → sisa jadi cicilan baru bulan berikutnya; tak terpotong sama sekali → digeser sebulan.
+- Pelunasan memotong dari cicilan terakhir (tenor memendek, cicilan bulanan tetap).
+- Karyawan keluar: batas gaji bersih 0% di siklus bulan keluar, semua sisa cicilan diambil; sisanya tetap BERJALAN dan tampil di "pinjaman karyawan keluar".
+- **TD-80** Potong sisa pinjaman dari THR/bonus karyawan keluar menyusul di v0.12.3.
+- **TD-81** Pembatalan permintaan LOAN di kotak Approval oleh orang lain selain pengaju belum ada; pinjaman MENUNGGU_KEUANGAN hanya bisa dibatalkan pengaju (HR yang memutuskan tahap terakhir).
+

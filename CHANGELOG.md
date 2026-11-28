@@ -4,9 +4,40 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.12.2] — 2026-11-28 — Kasbon & pinjaman karyawan
+
+### Ditambahkan
+- **Pengajuan dari HP** (Absensi › Ajukan › Kasbon):
+  - Kasbon atau pinjaman, dengan batas yang langsung terlihat dan perkiraan potongan per bulan.
+  - **Kasbon:** maks 50% gaji pokok, dipotong sekali di gaji berikutnya, 2× setahun.
+  - **Pinjaman:** tanpa bunga, tenor sampai 12 bulan. Plafon menurut masa kerja: belum boleh di bawah 1 tahun, 2× gaji pokok untuk 1–3 tahun, 4× di atas 3 tahun.
+  - Semua angka bisa diubah HR.
+- **Persetujuan:** atasan (Tim saya) → HR (Penggajian › Kasbon & pinjaman) → Manajer Keuangan (kotak Approval, jenis "Kasbon & pinjaman karyawan").
+- **Pencairan:**
+  - Tunai atau transfer, dengan file bank BCA/Mandiri/BRI/BNI/CSV.
+  - Status cair/gagal; yang gagal bisa dicairkan ulang.
+  - Jurnal piutang karyawan ↔ kas/bank.
+- **Cicilan otomatis di siklus gaji:**
+  - Dipotong dalam batas gaji bersih; kekurangannya pindah ke bulan berikutnya saat siklus disetujui.
+  - Karyawan yang keluar melunasi sisanya dari gaji terakhir, dan yang belum tertagih tetap tercatat sebagai piutang.
+- **Tunda & pelunasan:**
+  - **Tunda cicilan:** 1–2 bulan, 2× setahun, diajukan dari HP dan disetujui atasan lalu HR.
+  - **Pelunasan lebih cepat:** dicatat Keuangan dan memotong dari cicilan terakhir.
+- **Tampilan:**
+  - **HRD › Penggajian › Kasbon & pinjaman:** keputusan HR, siap cair, pencairan diproses, berjalan dengan kartu pinjaman, selesai, dan peringatan pinjaman milik karyawan keluar.
+  - **Tab aturan:** "Kasbon & pinjaman" di Struktur & tarif.
+  - **HP › Gaji:** sisa, cicilan berikutnya, dan tombol tunda.
+- **Asisten AI:**
+  - `sisa_pinjaman_saya`: pinjaman milik penanya sendiri.
+  - `pinjaman_karyawan`: ringkasan untuk HR/Keuangan, tanpa nama.
+
 ### Diperbaiki
 - Aturan approval Penggajian di instalasi baru: tahap Manajer HRD kini dibuat begitu perannya ada (saat API menyala atau saat siklus diajukan), bukan hilang karena seed berjalan sebelum peran HR dibuat. Tahap yang dihapus admin tidak muncul lagi.
 - E2E alur penuh Penggajian tidak lagi mengubah kata sandi akun demo `manajer.keuangan`.
+
+### Catatan upgrade
+- Jalankan migrasi (`pnpm db:migrate` / `db:deploy`); ada 1 migrasi baru (tabel pinjaman di skema `payroll`).
+- Aturan approval bawaan "Kasbon & pinjaman karyawan" (Manajer Keuangan) dibuat otomatis begitu perannya ada.
 
 ## [0.12.1] — 2026-11-28 — Penyempurnaan Penggajian
 

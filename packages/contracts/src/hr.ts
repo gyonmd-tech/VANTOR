@@ -290,7 +290,7 @@ export type LedgerKind = keyof typeof LEDGER_KINDS;
 export type LeaveLedgerEntryDto = { id: string; employeeId: string; leaveTypeId: string; date: string; amount: number; kind: LedgerKind; note: string; by: string; requestId: string | null };
 
 // ── Requests & approvals (H6–H9) ─────────────────────────────────────────────────────────────
-export const REQUEST_KINDS = { CUTI: 'Cuti & izin', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Ubah data diri' } as const;
+export const REQUEST_KINDS = { CUTI: 'Cuti & izin', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Ubah data diri', PINJAMAN: 'Kasbon & pinjaman', TUNDA: 'Tunda cicilan' } as const;
 export type HrRequestKind = keyof typeof REQUEST_KINDS;
 export type ApprovalStepRole = 'REKAN' | 'ATASAN' | 'HR';
 export type ApprovalStep = { role: ApprovalStepRole; approverId: string | null; decision: 'SETUJU' | 'TOLAK' | null; at: string | null; note: string | null };
@@ -309,6 +309,10 @@ export type HrRequestDto = {
   swap?: { date: string; withEmployeeId: string; myShiftId: string | null; theirShiftId: string | null };
   correction?: { date: string; kind: 'IN' | 'OUT'; time: string; why: string };
   data?: { field: string; from: string; to: string };
+  /** M11 v0.12.2: a kasbon/loan request (decided by the supervisor and HR, then Finance in Approval). */
+  loan?: { loanId: string; kind: 'KASBON' | 'PINJAMAN'; amount: string; tenor: number };
+  /** M11 v0.12.2: postpone a loan's instalments. */
+  deferral?: { loanId: string; months: number; fromMonth: string };
   /** Filled by the API for lists (who asked, their job). */
   employeeName?: string;
   employeeJob?: string;

@@ -7,13 +7,13 @@ import { InventoryFacade } from '../../inventory/public/inventory.facade.js';
 import { PurchasingEvents, type PurchasingEventPayload } from '../../purchasing/public/events.js';
 import { PurchasingFacade } from '../../purchasing/public/purchasing.facade.js';
 import { SalesEvents, type SalesMoneyPayload } from '../../sales/public/events.js';
-import { PayrollEvents, type PayrollPaymentPaidPayload, type PayrollRunApprovedPayload } from '../../payroll/public/events.js';
-import { debitNoteAmount, goodsReceiptJournal, jakartaDate, payrollPaymentJournal, payrollRunJournal, purchaseReturnJournal, salesInvoiceJournal, salesReturnJournal, stockJournal, supplierInvoiceJournal, type JournalDraft } from '../domain/posting.js';
+import { PayrollEvents, type PayrollLoanCashPayload, type PayrollPaymentPaidPayload, type PayrollRunApprovedPayload } from '../../payroll/public/events.js';
+import { debitNoteAmount, goodsReceiptJournal, jakartaDate, payrollLoanJournal, payrollPaymentJournal, payrollRunJournal, purchaseReturnJournal, salesInvoiceJournal, salesReturnJournal, stockJournal, supplierInvoiceJournal, type JournalDraft } from '../domain/posting.js';
 import { LedgerService, type PostedJournal } from './ledger.service.js';
 import { AccountingScope, toDate } from './support.js';
 
 /** Event types that produce journals (ADR-017 §3). */
-export const POSTED_EVENT_TYPES = [InventoryEvents.StockPosted, PurchasingEvents.GoodsReceived, PurchasingEvents.PurchaseReturned, PurchasingEvents.SupplierInvoiceReady, SalesEvents.InvoicePosted, SalesEvents.ReturnReceived, PayrollEvents.RunApproved, PayrollEvents.PaymentPaid];
+export const POSTED_EVENT_TYPES = [InventoryEvents.StockPosted, PurchasingEvents.GoodsReceived, PurchasingEvents.PurchaseReturned, PurchasingEvents.SupplierInvoiceReady, SalesEvents.InvoicePosted, SalesEvents.ReturnReceived, PayrollEvents.RunApproved, PayrollEvents.PaymentPaid, PayrollEvents.LoanDisbursed, PayrollEvents.LoanRepaid];
 
 /**
  * Turns one stored event into its journal (and AP sub-ledger rows). Used by the outbox handler for
@@ -99,6 +99,12 @@ export class EventPoster {
         const p = event.payload as PayrollPaymentPaidPayload;
         const cash = await tx.cashAccount.findFirstOrThrow({ where: { id: p.cashAccountId, companyId } });
         return payrollPaymentJournal({ ...p, cashAccountId: cash.accountId, cashBranchId: cash.branchId });
+      }
+      case PayrollEvents.LoanDisbursed:
+      case PayrollEvents.LoanRepaid: {
+        const p = event.payload as PayrollLoanCashPayload;
+        const cash = await tx.cashAccount.findFirstOrThrow({ where: { id: p.cashAccountId, companyId } });
+        return payrollLoanJournal({ kind: event.type === PayrollEvents.LoanDisbursed ? 'DISBURSED' : 'REPAID', ...p, cashAccountId: cash.accountId, cashBranchId: cash.branchId });
       }
       default:
         return null;

@@ -28,6 +28,7 @@ import { PayrollEvents, type PayrollBranchAmounts, type PayrollRunApprovedPayloa
 import { PayrollCrypto } from './crypto.js';
 import { PayrollSettingsService, type EffectiveProfile, type GradeWithComponents } from './settings.service.js';
 import { ensureDefaultRules } from './setup.js';
+import { PayrollLoansService, type DueInstallment } from './loans.service.js';
 
 type Db = Tx | PrismaService;
 type RunRow = Prisma.PayRunGetPayload<object>;
@@ -36,7 +37,8 @@ const day = (s: string) => new Date(`${s}T00:00:00Z`);
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
 /** Sealed per-person result of one run (PY-R01). */
-export type LineData = { payslip: Payslip; previousNet: string | null };
+/** Sealed per-person result of one run (PY-R01); `installments` = loan instalments considered (v0.12.2). */
+export type LineData = { payslip: Payslip; previousNet: string | null; installments?: DueInstallment[] };
 type Attendance = { present: number; absent: number; lateMinutes: number; overtimeHours: number; workdays: number; paidLeave: number };
 
 /** Last day of a YYYY-MM month. */
@@ -93,6 +95,7 @@ export class PayrollRunsService {
     private readonly crypto: PayrollCrypto,
     private readonly hr: HrPayrollFacade,
     private readonly settings: PayrollSettingsService,
+    private readonly loans: PayrollLoansService,
   ) {}
 
   // ── Read ──
@@ -229,6 +232,9 @@ export class PayrollRunsService {
     await tx.payRunLine.deleteMany({ where: { runId } });
 
     const december = from.slice(5, 7) === '12';
+    const leavingIds = new Set(people.filter((e) => !!e.leftOn && e.leftOn >= from && e.leftOn <= to).map((e) => e.id));
+    // Loan instalments (v0.12.2): monthly runs, or the month's first weekly run for daily workers.
+    const due = !weekly || Number(from.slice(8, 10)) <= 7 ? await this.loans.dueFor(tx, companyId, people.map((e) => e.id), to.slice(0, 7), leavingIds) : new Map<string, DueInstallment[]>();
     const chargeWeeklyBpjs = weekly && Number(from.slice(8, 10)) <= 7; // weekly workers: BPJS once a month, in the month's first week
     const rows: Prisma.PayRunLineCreateManyInput[] = [];
     const slips: { e: PayrollEmployee; p: Payslip; checks: PayCheck[] }[] = [];
@@ -244,11 +250,12 @@ export class PayrollRunsService {
         employedWorkdays: s.employedWorkdays,
         ...this.components(profile, grade),
         attendance: { present: !weekly && !s.scheduled && rules.fullDaysWhenUnscheduled ? Math.max(0, s.employedWorkdays - s.absent - s.paidLeave) : s.present, absent: s.absent, lateMinutes: s.lateMinutes, overtime: s.overtime.map((o) => ({ hours: o.hours, kind: o.restDay ? 'REST_DAY' : 'WORKDAY' })) },
-        rules: { workWeek: rules.workWeek, absentDivisor: rules.absentDivisor, latePerMinute: Number(rules.latePerMinute), netFloorPct: rules.netFloorPct },
+        // Someone leaving settles everything: no net floor for their last pay (L8).
+        rules: { workWeek: rules.workWeek, absentDivisor: rules.absentDivisor, latePerMinute: Number(rules.latePerMinute), netFloorPct: leaving ? 0 : rules.netFloorPct },
         tax: { method: profile?.taxMethod ?? 'GROSS', ptkp: PTKP_STATUSES.includes(e.ptkp as PtkpStatus) ? (e.ptkp as PtkpStatus) : 'TK/0', hasNpwp: e.hasNpwp },
         bpjs: { enrol: profile?.bpjs, risk: profile?.bpjs.risk, charge: weekly ? chargeWeeklyBpjs : true },
         adjustments: adjustments.filter((a) => a.employeeId === e.id).map((a) => ({ code: a.code, label: a.label, amount: this.crypto.open<string>(a.amountEnc), taxable: a.taxable })),
-        installments: [],
+        installments: (due.get(e.id) ?? []).map((d) => ({ ref: d.ref, label: d.label, amount: d.amount })),
         annual: !weekly && (december || leaving) && y ? { months: y.months, grossBefore: y.gross.toString(), pensionBefore: y.pension.toString(), withheldBefore: y.withheld.toString() } : undefined,
         tariffs,
       };
@@ -264,7 +271,7 @@ export class PayrollRunsService {
         employeeId: e.id,
         branchId: e.branchId,
         departmentId: e.departmentId,
-        dataEnc: this.crypto.seal<LineData>({ payslip: p, previousNet }),
+        dataEnc: this.crypto.seal<LineData>({ payslip: p, previousNet, installments: due.get(e.id) ?? [] }),
         attendance: { present: s.present, absent: s.absent, lateMinutes: s.lateMinutes, overtimeHours: s.overtime.reduce((a, o) => a + o.hours, 0), workdays: s.workdays, paidLeave: s.paidLeave } satisfies Attendance,
         checks,
         checked: !!before && before.checked && before.checks.join() === checks.join(),
@@ -450,6 +457,13 @@ export class PayrollRunsService {
     if (r.status !== 'MENUNGGU_PERSETUJUAN') return;
     await tx.payRun.update({ where: { id: runId }, data: { status: 'DISETUJUI', approvedAt: clock.now() } });
     const lines = await tx.payRunLine.findMany({ where: { runId } });
+    // Loan instalments taken by this run (LN-R04).
+    for (const l of lines) {
+      const d = this.crypto.open<LineData>(l.dataEnc);
+      if (!d.installments?.length) continue;
+      const taken = d.payslip.lines.filter((x) => x.code.startsWith('CICIL:')).map((x) => ({ ref: x.code.slice(6), amount: x.amount }));
+      await this.loans.recordTaken(tx, runId, ymd(r.periodTo).slice(0, 7), taken, d.installments);
+    }
     const deptNames = new Map((await this.hr.employees(actor.companyId, ymd(r.periodFrom), ymd(r.periodTo), tx)).map((e) => [e.departmentId, e.departmentName]));
     const byKey = new Map<string, PayrollBranchAmounts>();
     for (const l of lines) {

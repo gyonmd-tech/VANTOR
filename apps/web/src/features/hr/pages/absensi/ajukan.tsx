@@ -9,20 +9,26 @@ import { DateInput } from '@/components/date-picker';
 import { useColleagueDecide, useEmployees, useHrLookups, useHrRequests, useMyDays, useMyEmployee, useMyRequests, useMySchedule, useSchedule, useSubmitLeave, useSubmitOvertime, useSubmitSwap, type HrRequestRow } from '../../data';
 import { avatarColor, dayName, fmtDate, initialsOf, monthName } from '../../format';
 import { PhoneScreen } from './shell';
-import { IconCheck, IconChevronRight, IconMail, IconPencil, IconStethoscope, IconSun, IconSwap, IconTimer } from '@/components/icons';
+import { IconCalc, IconCheck, IconChevronRight, IconMail, IconPencil, IconStethoscope, IconSun, IconSwap, IconTimer } from '@/components/icons';
+import { useMe } from '@/features/auth/use-me';
+import { LoanRequestForm } from '@/features/payroll/pages/my-loans';
 
-type Kind = 'cuti' | 'lembur' | 'tukar' | 'koreksi';
+type Kind = 'cuti' | 'lembur' | 'tukar' | 'koreksi' | 'kasbon';
 const KINDS: { key: Kind; icon: ReactNode; name: string; color: string }[] = [
   { key: 'cuti', icon: <IconSun size={18} />, name: 'Cuti / izin', color: '#7DB213' },
   { key: 'lembur', icon: <IconTimer size={18} />, name: 'Lembur', color: '#A16207' },
   { key: 'tukar', icon: <IconSwap size={18} />, name: 'Tukar shift', color: '#4338CA' },
   { key: 'koreksi', icon: <IconPencil size={18} />, name: 'Koreksi absen', color: '#2F6FE4' },
+  { key: 'kasbon', icon: <IconCalc size={18} />, name: 'Kasbon', color: '#3F6212' },
 ];
-const LABEL: Record<HrRequestKind, string> = { CUTI: 'Cuti & izin', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Ubah data diri' };
+const LABEL: Record<HrRequestKind, string> = { CUTI: 'Cuti & izin', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Ubah data diri', PINJAMAN: 'Kasbon & pinjaman', TUNDA: 'Tunda cicilan' };
 
 export function AjukanView() {
   const me = useMyEmployee();
   const [kind, setKind] = useState<Kind>('cuti');
+  // Kasbon follows the Penggajian module switch (ADR-037).
+  const payrollOff = useMe().data?.modulesOff?.includes('penggajian') ?? false;
+  const kinds = KINDS.filter((k) => !(payrollOff && k.key === 'kasbon'));
   const [done, setDone] = useState<HrRequestRow | null>(null);
   const lead = me.data?.supervisorName ? `Bu ${me.data.supervisorName.split(' ')[0]}` : 'atasan';
   return (
@@ -32,17 +38,17 @@ export function AjukanView() {
       ) : (
         <>
           <h1 className="text-[22px] leading-7 font-semibold">Mau ajukan apa?</h1>
-          <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Jenis pengajuan">
-            {KINDS.map((k) => (
+          <div className={clsx('grid gap-2', kinds.length === 5 ? 'grid-cols-5' : 'grid-cols-4')} role="radiogroup" aria-label="Jenis pengajuan">
+            {kinds.map((k) => (
               <button key={k.key} type="button" role="radio" aria-checked={kind === k.key} onClick={() => setKind(k.key)} className={clsx('flex h-[86px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1', kind === k.key ? 'bg-primary text-primary-foreground shadow-[0_10px_22px_rgb(15_20_27/0.15)]' : 'bg-surface')}>
                 <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full text-[15px]" style={{ background: kind === k.key ? k.color : `${k.color}1F`, color: kind === k.key ? '#fff' : k.color }}>
                   {k.icon}
                 </span>
-                <span className="text-center text-[11.5px] leading-[14px] font-semibold">{k.name}</span>
+                <span className="text-center text-[11px] leading-[14px] font-semibold">{k.name}</span>
               </button>
             ))}
           </div>
-          {kind === 'cuti' ? <LeaveForm lead={lead} onSent={setDone} /> : kind === 'lembur' ? <OvertimeForm lead={lead} onSent={setDone} /> : kind === 'tukar' ? <SwapForm onSent={setDone} /> : <CorrectionList />}
+          {kind === 'cuti' ? <LeaveForm lead={lead} onSent={setDone} /> : kind === 'lembur' ? <OvertimeForm lead={lead} onSent={setDone} /> : kind === 'tukar' ? <SwapForm onSent={setDone} /> : kind === 'kasbon' ? <LoanRequestForm /> : <CorrectionList />}
         </>
       )}
       <MyRequests />

@@ -17,6 +17,7 @@ export const APPROVAL_DOC_TYPES = {
   SRT: 'Retur penjualan',
   TRIP_EXPENSE: 'Biaya perjalanan (di atas batas)',
   PAYROLL: 'Penggajian (siklus gaji)',
+  LOAN: 'Kasbon & pinjaman karyawan',
   TEST: 'Uji aturan (simulasi)',
 } as const;
 export type ApprovalDocType = keyof typeof APPROVAL_DOC_TYPES;

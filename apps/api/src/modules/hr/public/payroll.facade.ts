@@ -4,6 +4,7 @@ import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.
 import { HrAttendanceService } from '../attendance.service.js';
 import { HrCrypto } from '../sensitive.js';
 import { selfEmployee } from '../self.js';
+import { HrRequestsService } from '../requests.service.js';
 import type { Actor } from '../../../platform/auth/actor.js';
 
 /** One employee as payroll needs them (ADR-041 §4). Bank details are decrypted only here, server-side. */
@@ -57,7 +58,13 @@ export class HrPayrollFacade {
     private readonly prisma: PrismaService,
     private readonly attendance: HrAttendanceService,
     private readonly crypto: HrCrypto,
+    private readonly requests: HrRequestsService,
   ) {}
+
+  /** Files a kasbon/loan or deferral request into the supervisor → HR flow (v0.12.2); returns the request id. */
+  submitRequest(tx: Tx, actor: Actor, a: { employeeId: string; kind: 'PINJAMAN' | 'TUNDA'; payload: { loan?: object; deferral?: object }; reason: string }): Promise<string> {
+    return this.requests.submitPayrollRequest(tx, actor, a);
+  }
 
   /** Employees who worked at some point in [from, to] (active, or left inside the period). */
   async employees(companyId: string, from: string, to: string, db: Tx | PrismaService = this.prisma): Promise<PayrollEmployee[]> {
@@ -97,11 +104,11 @@ export class HrPayrollFacade {
   }
 
   /** The employee behind the signed-in account, for their own payslips (bank shown masked by the caller). */
-  async self(actor: Actor): Promise<{ id: string; name: string; positionName: string; bankName: string | null; bankAccount: string | null }> {
+  async self(actor: Actor): Promise<{ id: string; name: string; positionName: string; bankName: string | null; bankAccount: string | null; joinDate: string; branchId: string }> {
     const e = await selfEmployee(this.prisma, actor);
     const [pos, sens] = await Promise.all([this.prisma.hrPosition.findUnique({ where: { id: e.positionId }, select: { name: true } }), this.prisma.hrEmployeeSensitive.findUnique({ where: { employeeId: e.id } })]);
     const account = sens?.bankAccountEnc ? this.crypto.open(sens.bankAccountEnc).trim() : '';
-    return { id: e.id, name: e.name, positionName: pos?.name ?? '—', bankName: sens?.bankName?.trim() || null, bankAccount: account || null };
+    return { id: e.id, name: e.name, positionName: pos?.name ?? '—', bankName: sens?.bankName?.trim() || null, bankAccount: account || null, joinDate: ymd(e.joinDate), branchId: e.branchId };
   }
 
   /** True when HR has closed the month (attendance final, PY-R02). */

@@ -22,7 +22,7 @@ const GROUP: Record<HrDayStatus, 'in' | 'late' | 'wait' | 'off' | 'bad'> = {
   IZIN: 'off',
   LIBUR: 'off',
 };
-const KIND: Record<HrRequestRow['kind'], string> = { CUTI: 'Cuti', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Ubah data' };
+const KIND: Record<HrRequestRow['kind'], string> = { CUTI: 'Cuti', LEMBUR: 'Lembur', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen', DATA: 'Ubah data', PINJAMAN: 'Kasbon & pinjaman', TUNDA: 'Tunda cicilan' };
 
 export function TimView() {
   const team = useMyTeam();
@@ -127,7 +127,11 @@ function Approval({ r, today, onDone }: { r: HrRequestRow; today: string; onDone
         ? `${fmtDate(r.swap.date, { short: true, today })} · tukar dengan ${(employees.data ?? []).find((e) => e.id === r.swap!.withEmployeeId)?.name ?? ''} (sudah setuju)`
         : r.correction
           ? `${fmtDate(r.correction.date, { short: true, today })} · absen ${r.correction.kind === 'OUT' ? 'pulang' : 'masuk'} ${r.correction.time.replace(':', '.')}`
-          : '';
+          : r.loan
+            ? `${r.loan.kind === 'KASBON' ? 'Kasbon' : 'Pinjaman'} Rp ${Number(r.loan.amount).toLocaleString('id-ID')}${r.loan.kind === 'PINJAMAN' ? ` · ${r.loan.tenor} bulan` : ' · potong gaji berikutnya'}${r.reason ? ` · ${r.reason}` : ''}`
+            : r.deferral
+              ? `Tunda cicilan ${r.deferral.months} bulan mulai ${r.deferral.fromMonth}${r.reason ? ` · ${r.reason}` : ''}`
+              : '';
   const next = r.steps.slice(r.steps.indexOf(r.waitingFor!) + 1).some((s) => s.role === 'HR');
   // mutateAsync, not mutate's onSuccess: the card leaves the list (unmounts) once decided, and
   // React Query skips a per-call onSuccess after unmount — the confirmation would never show.

@@ -14,7 +14,11 @@ export const HrEvents = {
   SchedulePublished: 'hr.SchedulePublished',
   PeriodClosed: 'hr.PeriodClosed',
   StaffOnLeaveChanged: 'hr.StaffOnLeaveChanged',
+  /** A kasbon/loan or deferral request finished its supervisor/HR steps (payload: requestId, kind, status, loanId). */
+  PayrollRequestDecided: 'hr.PayrollRequestDecided',
 } as const;
+
+export type PayrollRequestDecidedPayload = { requestId: string; kind: 'PINJAMAN' | 'TUNDA'; status: 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN'; loanId: string; months?: number; fromMonth?: string; note?: string | null };
 
 /** Events raised by the server itself (machines, hourly jobs): no person behind them. */
 export function systemEvent(companyId: string, type: string, o: { branchId?: string | null; aggregate: DomainEvent['aggregate']; summary: DomainEvent['summary'] }): DomainEvent {
