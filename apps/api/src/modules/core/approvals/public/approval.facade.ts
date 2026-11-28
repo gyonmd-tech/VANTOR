@@ -90,11 +90,35 @@ export class ApprovalFacade {
   }
 
   async cancel(tx: Tx, actor: Actor, docType: string, docId: string): Promise<boolean> {
-    const r = await tx.approvalRequest.updateMany({
-      where: { companyId: actor.companyId, docType, docId, status: 'PENDING' },
-      data: { status: 'CANCELLED', currentLevel: null, decidedAt: clock.now() },
-    });
-    return r.count > 0;
+    const open = await tx.approvalRequest.findMany({ where: { companyId: actor.companyId, docType, docId, status: 'PENDING' }, select: { id: true, docNo: true, branchId: true } });
+    if (!open.length) return false;
+    await tx.approvalRequest.updateMany({ where: { id: { in: open.map((r) => r.id) } }, data: { status: 'CANCELLED', currentLevel: null, decidedAt: clock.now() } });
+    // The owning module learns about it, also when the requester withdrew from the shared inbox (TD-76).
+    for (const r of open) {
+      await this.outbox.add(
+        tx,
+        makeEvent<ApprovalEventPayload>(actor, {
+          type: ApprovalEvents.Cancelled,
+          branchId: r.branchId,
+          aggregate: { type: 'ApprovalRequest', id: r.id, documentNo: r.docNo },
+          summary: { docType },
+          payload: { requestId: r.id, docType, docId, docNo: r.docNo, decidedBy: actor.userId },
+        }),
+      );
+    }
+    return true;
+  }
+
+  /** Approval levels that would apply to a document but whose approver role has no active user (TD-75). */
+  async unstaffedLevels(db: Tx | PrismaService, companyId: string, docType: string, amount: string | null, branchId: string | null): Promise<{ level: number; roleName: string }[]> {
+    const rules = await db.approvalRule.findMany({ where: { companyId, docType, isActive: true } });
+    const plan = planSteps(rules.map(toRule), { docType, amount, branchId });
+    const out: { level: number; roleName: string }[] = [];
+    for (const s of plan) {
+      const users = await db.userRole.count({ where: { roleId: s.approverRoleId, user: { companyId, isActive: true } } });
+      if (!users) out.push({ level: s.level, roleName: (await db.role.findUnique({ where: { id: s.approverRoleId }, select: { name: true } }))?.name ?? '?' });
+    }
+    return out;
   }
 }
 

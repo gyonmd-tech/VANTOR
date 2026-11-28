@@ -127,7 +127,13 @@ export const apiAbsensi: Partial<AbsensiData> = {
   submitOvertime: async (input) => toRow(await api<HrRequestDto>('/absensi/requests/overtime', { method: 'POST', body: input })),
   submitDataChange: async (field, from, to) => toRow(await api<HrRequestDto>('/absensi/requests/data', { method: 'POST', body: { field, from, to } })),
   colleagueDecide: async (requestId, decision) => toRow(await api<HrRequestDto>(`/absensi/requests/${requestId}/decide`, { method: 'POST', body: decision === 'TOLAK' ? { decision, note: 'Rekan tidak bisa' } : { decision } })),
-  myNotifications: async () => notificationsFrom(await api<HrRequestDto[]>('/absensi/requests'), await api<HrEmployeeRowDto>('/absensi/me'), await api<LeaveBalanceDto>('/absensi/leave/balance')),
+  myNotifications: async () => {
+    const base = notificationsFrom(await api<HrRequestDto[]>('/absensi/requests'), await api<HrEmployeeRowDto>('/absensi/me'), await api<LeaveBalanceDto>('/absensi/leave/balance'));
+    // M11 (TD-79): a new payslip shows up as a notification; amounts stay behind the slip PIN.
+    const slips = await api<{ slips: { runId: string; label: string; paidAt: string | null; isNew: boolean }[] }>('/absensi/slips').catch(() => ({ slips: [] }));
+    const fresh: HrNotification[] = slips.slips.filter((x) => x.isNew).map((x) => ({ id: `slip-${x.runId}`, at: x.paidAt ?? new Date().toISOString(), title: `Slip gaji ${x.label} tersedia`, body: 'Buka dengan PIN slip di Absensi › Gaji.', tone: 'info', href: '/absensi/slip' }));
+    return [...fresh, ...base];
+  },
   team: async () => {
     const t = await api<{ members: HrEmployeeRowDto[]; today: AttendanceDayDto[]; waiting: HrRequestDto[] }>('/absensi/team');
     return { members: t.members, today: t.today, waiting: t.waiting.map(toRow) };

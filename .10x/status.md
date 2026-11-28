@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M11 HRD-2 Penggajian — v0.12.0 siap rilis (menunggu izin merge/tag/push); berikutnya v0.12.1 kasbon, THR, bonus
+**Fase saat ini:** M11 HRD-2 — v0.12.1 dirilis (sisa tahapan C); berikutnya v0.12.2 kasbon, THR, bonus; v0.12.3 laporan & pajak tahunan
 **Terakhir diupdate:** 2026-11-22
 
 ## Lingkungan
@@ -325,3 +325,12 @@
 - [x] C4 approval `PAYROLL` (HRD → Keuangan → Direktur ≥ 500 jt), jurnal `payroll.RunApproved`/`PaymentPaid`, tahap pembayaran transfer/tunai, file bank, gagal & bayar ulang, tutup siklus. Tes integrasi `m11-payroll.int.ts` 13/13. Catatan & TD-70..74 `decisions/sde/m11-payroll.md`
 - [x] C5 tampilan HRD › Penggajian: dasbor & riwayat siklus, detail siklus (tabel, panel slip, tanda cek, penyesuaian, kirim/tarik pengajuan, tutup), pembayaran (tahap, rekening sumber, file bank, dibayar/gagal), profil gaji (riwayat, ubah gaji), struktur/tarif/aturan; seed demo 5 golongan + profil (TD-74 selesai); E2E `m11-penggajian.spec.ts`. Dicek di browser dev dengan Oktober 2026 (49 orang, bersih Rp 308 jt) sampai tahap persetujuan
 - [x] C6 Absensi › Gaji (PIN slip, slip baru, Simpan PDF), reset PIN oleh HR, alat AI `biaya_gaji_periode` & `slip_saya` (tanpa nominal), CHANGELOG [0.12.0]. Integrasi payroll 16/16, E2E m11 2/2. Kantor 3D bereaksi saat gaji dibayar ditunda (TD-77)
+
+## M11 — sisa tahapan C = v0.12.1 (2026-11-28, `feat/m11-c-finish`)
+- Pemilik setuju nomor rilis digeser: kasbon/THR/bonus → v0.12.2, laporan & pajak tahunan → v0.12.3
+- [x] Lembur gaji hanya yang disetujui (TD-73), staf tanpa jadwal (TD-71), jurnal per departemen (TD-72)
+- [x] Approval: event batal dari kotak Approval (TD-76), peringatan penyetuju kosong (TD-75), label jenis dokumen "Penggajian"
+- [x] Kantor 3D bereaksi saat gaji disetujui/dibayar (TD-77), menu Slip gaji ikut saklar (TD-78), notifikasi slip baru (TD-79 sebagian)
+- [x] Akun uji (Rini Kartika = Manajer HRD, manajer.keuangan, Dewi) dengan kata sandi acak; E2E alur penuh `m11-alur-penuh.spec.ts`: siklus → setujui dari HP → transfer + file BCA → dibayar → slip dengan PIN
+- [x] E2E `m10-b5` stabil (terbitkan draf jadwal yang tertunda), axe untuk halaman Penggajian & Slip gaji (kontras avatar diperbaiki)
+

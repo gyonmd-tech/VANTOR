@@ -6,6 +6,8 @@ export const ApprovalEvents = {
   Requested: 'core.ApprovalRequested',
   Approved: 'core.ApprovalApproved',
   Rejected: 'core.ApprovalRejected',
+  /** A pending request was withdrawn (by its requester in the inbox or by the owning module). */
+  Cancelled: 'core.ApprovalCancelled',
 } as const;
 
 export type ApprovalEventPayload = {

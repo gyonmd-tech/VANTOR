@@ -148,6 +148,14 @@ export function reduceOffice(s: OfficeSceneState, e: OfficeEvent): OfficeSceneSt
     case 'PERIOD_CLOSED':
       say('hrd', `Rekap ${e.docNo ?? ''} dikunci`.trim());
       break;
+    case 'PAYROLL_APPROVED':
+      say('hrd', 'Gaji disetujui');
+      say('fin', 'Siap bayar gaji');
+      break;
+    case 'PAYROLL_PAID':
+      say('fin', 'Gaji ditransfer');
+      say('hrd', 'Slip gaji terkirim');
+      break;
     case 'STAFF_ON_LEAVE':
       n.onLeavePct = clamp(e.n ?? 0, 0, 100);
       if (n.onLeavePct > 0) n.status.hrd = `${n.onLeavePct}% karyawan cuti hari ini`;

@@ -4,9 +4,11 @@ export const PayrollEvents = {
   PaymentPaid: 'payroll.PaymentPaid',
 } as const;
 
-/** Journal amounts of one branch (aggregated over its people; money strings). */
+/** Journal amounts of one branch × department (aggregated over its people; money strings). */
 export type PayrollBranchAmounts = {
   branchId: string;
+  /** Department of these people (expense lines carry it as memo, TD-72); absent in events before v0.12.1. */
+  departmentName?: string;
   salary: string;
   overtime: string;
   taxAllowance: string;

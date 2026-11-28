@@ -69,6 +69,9 @@ async function prepareEmployee(req: APIRequestContext, token: string): Promise<{
     await req.put('/api/v1/hr/schedule', { data: { employeeId: dewi!.id, date: L.today, shiftId: m.id }, headers: h });
     await req.post('/api/v1/hr/schedule/publish', { headers: h });
   }
+  // The phone reads the published schedule: a shift that is only in HR's draft would show "Libur".
+  const draft = (await (await req.get('/api/v1/hr/schedule/draft')).json()) as { changes?: unknown[] };
+  if (draft.changes?.length) await req.post('/api/v1/hr/schedule/publish', { headers: h });
   return { username, password };
 }
 

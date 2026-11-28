@@ -15,15 +15,15 @@
 
 ## Utang teknis
 - **TD-70** Tata letak file bank BCA/Mandiri/BRI/BNI mengikuti template CSV umum; wajib dicocokkan dengan kanal bank perusahaan (KlikBCA Bisnis, MCM, CMS, BNIDirect) sebelum dipakai sungguhan. Rekening sumber belum dicantumkan.
-- **TD-71** Tunjangan per hari dihitung dari hari hadir di absensi; staf tanpa jadwal/absen (mis. kantor yang tidak absen) mendapat 0. Perlu opsi "dibayar penuh per hari kerja" per golongan.
-- **TD-72** Jurnal penggajian per cabang saja; rencana menyebut per cabang/departemen (butuh dimensi departemen di jurnal).
-- **TD-73** Lembur memakai menit lembur absensi (bukan hanya pengajuan lembur yang disetujui); pastikan aturan HRD "lembur harus diajukan" diterapkan di absensi sebelum dipakai untuk gaji.
+- ~~**TD-71**~~ Staf tanpa jadwal: aturan `fullDaysWhenUnscheduled` (bawaan aktif) — tunjangan harian dari hari kerja kalender, dengan peringatan di slip. Selesai v0.12.1.
+- ~~**TD-72**~~ Jurnal: beban per cabang × departemen dengan memo `Dept. <nama>`; utang per cabang (jurnal belum punya kolom departemen). Selesai v0.12.1.
+- ~~**TD-73**~~ Bila aturan HRD "lembur harus diajukan" aktif, lembur gaji = min(menit absensi, menit pengajuan LEMBUR yang disetujui, batas harian). Selesai v0.12.1.
 - ~~**TD-74**~~ Seed demo golongan & profil — selesai di C5 (`seed-hr.ts` › `seedPayroll`).
-- **TD-75** Aturan approval bawaan memakai peran Manajer HRD; bila belum ada pengguna dengan peran itu (seperti DB demo), pengajuan gaji tidak bisa diputuskan. Perlu peringatan di halaman siklus/pengaturan approval bila peran penyetuju kosong.
-- **TD-76** Membatalkan permintaan dari kotak Approval umum tidak memberi tahu modul pemilik (berlaku untuk semua jenis dokumen). Penggajian punya "Tarik pengajuan" yang juga memulihkan siklus; perlu event `ApprovalCancelled` di mesin approval.
-- **TD-77** Kantor 3D: staf HRD/Keuangan bereaksi saat gaji dibayar (tanpa nominal) belum dibuat; butuh event timeline `payroll.PaymentPaid` di mart kantor.
-- **TD-78** Menu sidebar "Slip gaji" (izin `attendance.self`) masih tampil saat modul Penggajian mati; halamannya menolak dengan pesan. Menu bawah HP sudah mengikuti saklar.
-- **TD-79** Slip gaji belum mengirim notifikasi push/WA; penanda "baru" di daftar slip dan menu Absensi saja.
+- ~~**TD-75**~~ (selesai v0.12.1: `approverGaps` + peringatan merah di halaman siklus) Aturan approval bawaan memakai peran Manajer HRD; bila belum ada pengguna dengan peran itu (seperti DB demo), pengajuan gaji tidak bisa diputuskan. Perlu peringatan di halaman siklus/pengaturan approval bila peran penyetuju kosong.
+- ~~**TD-76**~~ (selesai v0.12.1: mesin approval mengirim `core.ApprovalCancelled`; siklus gaji kembali ke draf) Membatalkan permintaan dari kotak Approval umum tidak memberi tahu modul pemilik (berlaku untuk semua jenis dokumen). Penggajian punya "Tarik pengajuan" yang juga memulihkan siklus; perlu event `ApprovalCancelled` di mesin approval.
+- ~~**TD-77**~~ (selesai v0.12.1: event `PAYROLL_APPROVED`/`PAYROLL_PAID`, hanya jumlah orang) Kantor 3D: staf HRD/Keuangan bereaksi saat gaji dibayar (tanpa nominal) belum dibuat; butuh event timeline `payroll.PaymentPaid` di mart kantor.
+- ~~**TD-78**~~ (selesai v0.12.1: `NavLeaf.module`) Menu sidebar "Slip gaji" (izin `attendance.self`) masih tampil saat modul Penggajian mati; halamannya menolak dengan pesan. Menu bawah HP sudah mengikuti saklar.
+- **TD-79** Slip baru kini muncul di notifikasi Absensi (v0.12.1); push/WA ke HP belum ada (butuh kanal notifikasi platform).
 
 ## Slip di Absensi (C6)
 - Slip tampil hanya untuk siklus yang gaji orangnya sudah **dibayar** (item pembayaran DIBAYAR), status siklus dibayar sebagian/dibayar/ditutup.

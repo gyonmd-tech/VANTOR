@@ -39,6 +39,8 @@ export type AttendanceSummary = {
   paidLeave: number;
   lateMinutes: number;
   overtime: OvertimeDayRef[];
+  /** False when the person had no shift at all in the period (e.g. office staff who do not clock in). */
+  scheduled: boolean;
 };
 
 const PRESENT: HrDayStatus[] = ['HADIR', 'TERLAMBAT', 'PULANG_CEPAT', 'LUPA_PULANG', 'BERLANGSUNG'];
@@ -110,12 +112,22 @@ export class HrPayrollFacade {
 
   /** Attendance of a period summarised per employee. */
   async summary(companyId: string, people: { id: string; joinDate: string; leftOn: string | null }[], from: string, to: string, workWeek: 5 | 6): Promise<Map<string, AttendanceSummary>> {
-    const { days, holidays, minOvertime } = await this.attendance.periodDays(
+    const { days, holidays, minOvertime, overtime } = await this.attendance.periodDays(
       companyId,
       people.map((p) => p.id),
       from,
       to,
     );
+    // Overtime counts only when approved (HR rule "lembur harus diajukan"), up to the approved minutes and the daily cap.
+    const approved = new Map<string, number>();
+    if (overtime.requireRequest) {
+      const reqs = await this.prisma.hrRequest.findMany({ where: { companyId, kind: 'LEMBUR', status: 'DISETUJUI', employeeId: { in: people.map((p) => p.id) }, dateFrom: { lte: new Date(`${to}T00:00:00Z`) }, dateTo: { gte: new Date(`${from}T00:00:00Z`) } }, select: { employeeId: true, payload: true } });
+      for (const r of reqs) {
+        const o = (r.payload as { overtime?: { date: string; minutes: number } } | null)?.overtime;
+        if (o) approved.set(`${r.employeeId}|${o.date}`, (approved.get(`${r.employeeId}|${o.date}`) ?? 0) + o.minutes);
+      }
+    }
+    const counted = (id: string, d: { date: string; overtimeMinutes: number }) => Math.min(d.overtimeMinutes, overtime.requireRequest ? (approved.get(`${id}|${d.date}`) ?? 0) : Infinity, overtime.maxPerDay * 60);
     const out = new Map<string, AttendanceSummary>();
     for (const p of people) {
       const list = days.get(p.id) ?? [];
@@ -131,8 +143,10 @@ export class HrPayrollFacade {
         paidLeave: list.filter((d) => LEAVE.includes(d.status)).length,
         lateMinutes: list.reduce((a, d) => a + d.lateMinutes, 0),
         overtime: list
-          .filter((d) => d.overtimeMinutes >= minOvertime && d.overtimeMinutes > 0)
-          .map((d) => ({ date: d.date, hours: Math.floor(d.overtimeMinutes / 30) / 2, restDay: !d.shiftId || holidays.has(d.date) })),
+          .map((d) => ({ d, m: counted(p.id, d) }))
+          .filter(({ m }) => m >= minOvertime && m > 0)
+          .map(({ d, m }) => ({ date: d.date, hours: Math.floor(m / 30) / 2, restDay: !d.shiftId || holidays.has(d.date) })),
+        scheduled: list.some((d) => d.shiftId),
       });
     }
     return out;

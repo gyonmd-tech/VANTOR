@@ -9,6 +9,8 @@ import type { PrismaService } from '../src/platform/prisma/prisma.service.js';
 import { OutboxService } from '../src/platform/outbox/outbox.service.js';
 import { HrCrypto } from '../src/modules/hr/sensitive.js';
 import { PayrollSetupService } from '../src/modules/payroll/setup.js';
+import { fallbackWorkdays } from '../src/modules/hr/public/payroll.facade.js';
+import { monthEnd } from '../src/modules/payroll/runs.service.js';
 import { AssistantToolRegistry } from '../src/platform/assistant/tool-registry.js';
 import type { Actor } from '../src/platform/auth/actor.js';
 import { P, type MySlipDetailDto, type MySlipsDto } from '@vantor/contracts';
@@ -92,7 +94,7 @@ describe('Penggajian › pengaturan & profil (C2)', () => {
     const s = (await hrd.agent.get('/api/v1/payroll/settings').expect(200)).body as PayrollSettings;
     expect(s.absentDivisor).toBeGreaterThanOrEqual(0);
     await put(staff, '/api/v1/payroll/settings', s).expect(403);
-    await put(hrd, '/api/v1/payroll/settings', { ...s, absentDivisor: 25, latePerMinute: '1000.00', netFloorPct: 60, varianceAlertPct: 15, workWeek: 6 }).expect(200);
+    await put(hrd, '/api/v1/payroll/settings', { ...s, absentDivisor: 25, latePerMinute: '1000.00', netFloorPct: 60, varianceAlertPct: 15, workWeek: 6, fullDaysWhenUnscheduled: false }).expect(200);
     const tables = (await hrd.agent.get('/api/v1/payroll/tax-tables').expect(200)).body as TaxTableDto[];
     expect(tables.map((x) => x.version)).toContain('2026-01-01');
   });
@@ -144,6 +146,20 @@ describe('Penggajian › siklus bulanan (C3)', () => {
     expect(line.dataEnc).not.toContain('4608000');
   });
 
+  it('staf tanpa jadwal: uang makan dihitung dari hari kerja kalender bila aturannya aktif (TD-71)', async () => {
+    const cur = (await hrd.agent.get('/api/v1/payroll/settings').expect(200)).body as PayrollSettings;
+    await put(hrd, '/api/v1/payroll/settings', { ...cur, fullDaysWhenUnscheduled: true }).expect(200);
+    const on = (await post(hrd, `/api/v1/payroll/runs/${runId}/recalculate`).expect(201)).body as RunDetailDto;
+    const days = fallbackWorkdays(FROM, monthEnd(MONTH), 6, new Set()).length;
+    const a = on.lines.find((l) => l.employeeId === emp.a)!;
+    expect(a.lines!.find((x) => x.code === 'MAKAN')?.amount).toBe(`${25_000 * days}.00`);
+    expect(a.warnings.join(' ')).toContain('Tanpa jadwal');
+    await put(hrd, '/api/v1/payroll/settings', { ...cur, fullDaysWhenUnscheduled: false }).expect(200);
+    const off = (await post(hrd, `/api/v1/payroll/runs/${runId}/recalculate`).expect(201)).body as RunDetailDto;
+    expect(off.lines.find((l) => l.employeeId === emp.a)!.amounts!.net).toBe('4608000.00');
+    expect(off.approverGaps).toEqual([]);
+  });
+
   it('staf HRD melihat siklus tanpa nominal per orang', async () => {
     const r = (await staff.agent.get(`/api/v1/payroll/runs/${runId}`).expect(200)).body as RunDetailDto;
     expect(r.amountsVisible).toBe(false);
@@ -177,6 +193,12 @@ describe('Penggajian › persetujuan & jurnal (C4)', () => {
     // Pulled back: the approval request is cancelled and the run is a draft again.
     expect(((await post(staff, `/api/v1/payroll/runs/${runId}/withdraw`).expect(201)).body as RunDetailDto).status).toBe('DRAF');
     expect(await prisma.approvalRequest.count({ where: { docType: 'PAYROLL', docId: runId, status: 'PENDING' } })).toBe(0);
+    // Withdrawn by the requester in the shared Approval inbox: the run follows (TD-76).
+    await post(staff, `/api/v1/payroll/runs/${runId}/submit`).expect(201);
+    const pending = await prisma.approvalRequest.findFirstOrThrow({ where: { docType: 'PAYROLL', docId: runId, status: 'PENDING' } });
+    await post(staff, `/api/v1/approvals/${pending.id}/cancel`).expect((r) => expect(r.status).toBeLessThan(300));
+    await flush();
+    expect(((await staff.agent.get(`/api/v1/payroll/runs/${runId}`).expect(200)).body as RunDetailDto).status).toBe('DRAF');
     const s = (await post(staff, `/api/v1/payroll/runs/${runId}/submit`).expect(201)).body as RunDetailDto;
     expect(s.status).toBe('MENUNGGU_PERSETUJUAN');
     await post(hrd, `/api/v1/payroll/runs/${runId}/recalculate`).expect(409);
@@ -194,6 +216,8 @@ describe('Penggajian › persetujuan & jurnal (C4)', () => {
     const payable = await prisma.accountMapping.findFirstOrThrow({ where: { companyId, key: 'SALARY_PAYABLE' } });
     const owed = j.lines.filter((l) => l.accountId === payable.accountId).reduce((x, l) => x + Number(l.credit) - Number(l.debit), 0);
     expect(owed).toBeCloseTo(Number(r.totals.net), 2);
+    // Expense lines name the department (TD-72).
+    expect(j.lines.some((l) => l.memo === `Dept. Toko ${RUN}` && Number(l.debit) > 0)).toBe(true);
   });
 });
 
