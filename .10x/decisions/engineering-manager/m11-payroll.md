@@ -14,7 +14,7 @@ Pemilik dimintai pendapat setelah **C1** (angka acuan hitungan) dan **C5** (tamp
 
 ## C1. Kontrak & mesin hitung `@vantor/payroll-core`
 - Paket baru `packages/payroll-core` (tanpa Nest/Prisma), skema zod di `contracts/payroll.ts`: golongan, komponen, profil, tabel tarif, baris slip, siklus.
-- Fungsi murni: `prorate`, `overtimePay` (PP 35/2021, hari kerja & libur), `bpjs` (Kesehatan, JHT, JKK per risiko, JKM, JP, batas upah), `pph21Ter` (A/B/C bulanan, harian), `grossUp` (iterasi sampai seimbang), `pph21Annual` (Desember/bulan keluar — dasar, diuji tuntas di v0.12.2), `netFloor` (PY-R05), `payslip` (gabungan → rincian per komponen).
+- Fungsi murni: `prorate`, `overtimePay` (PP 35/2021, hari kerja & libur), `bpjs` (Kesehatan, JHT, JKK per risiko, JKM, JP, batas upah), `pph21Ter` (A/B/C bulanan, harian), `grossUp` (iterasi sampai seimbang), `pph21Annual` (Desember/bulan keluar — dasar, diuji tuntas di v0.12.3), `netFloor` (PY-R05), `payslip` (gabungan → rincian per komponen).
 - Tabel tarif awal (BPJS, TER, PTKP, batas upah) sebagai data bertanggal, diverifikasi dari peraturan.
 - **≥ 60 kasus unit** dengan angka acuan manual (tetap, kontrak, harian, karyawan baru tengah bulan, lembur libur, gross vs gross-up).
 - **→ tunjukkan angka acuan ke pemilik**
@@ -52,5 +52,5 @@ Pemilik dimintai pendapat setelah **C1** (angka acuan hitungan) dan **C5** (tamp
 - Regresi penuh, review QA & keamanan, CHANGELOG, **v0.12.0**.
 
 ## Sesudah v0.12.0
-- **v0.12.1** — kasbon & pinjaman (P9), THR (P10), siklus bonus berbasis aturan (P11).
-- **v0.12.2** — laporan (P13), hitung tahunan Desember/keluar tuntas, 1721-A1.
+- **v0.12.2** — kasbon & pinjaman (P9), THR (P10), siklus bonus berbasis aturan (P11).
+- **v0.12.3** — laporan (P13), hitung tahunan Desember/keluar tuntas, 1721-A1.

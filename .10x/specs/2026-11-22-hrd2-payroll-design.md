@@ -1,6 +1,6 @@
 # Spec: M11 HRD-2 — Penggajian (gaji, BPJS, PPh 21, THR & bonus, kasbon & pinjaman)
 
-**Tanggal:** 2026-11-22 · **Status:** Desain disetujui pemilik (2026-11-22) · **Feature slug:** `m11-payroll` · **Rilis:** v0.12.0 → v0.12.1 → v0.12.2
+**Tanggal:** 2026-11-22 · **Status:** Desain disetujui pemilik (2026-11-22) · **Feature slug:** `m11-payroll` · **Rilis:** v0.12.0 → v0.12.1 (penyempurnaan) → v0.12.2 → v0.12.3 (nomor digeser 2026-11-28)
 **Dasar:** spec M10 (HRD-2 = upah lembur, penggajian, klaim & pinjaman); ADR-038 (modul HR), ADR-040 (data sensitif), ADR-017/018 (posting & periode Accounting), mesin approval M1a; arah produk "modul kerja lintas industri".
 **Keputusan brainstorm (2026-11-22):**
 
@@ -20,8 +20,8 @@ Acuan tampilan: mockup "Penggajian Oktober 2026", "Slip gaji (HP)", dan "Struktu
 | Rilis | Isi | Bisa dipakai untuk |
 |---|---|---|
 | **v0.12.0 — Inti penggajian** | P1–P8, P12 sebagian (jurnal, slip) | Menggaji bulanan & mingguan sampai slip di HP |
-| **v0.12.1 — Kasbon, pinjaman, THR, bonus** | P9–P11 | Siklus THR, bonus, kasbon/pinjaman dengan cicilan |
-| **v0.12.2 — Laporan & pajak tahunan** | P13, hitung Desember/keluar diuji tuntas | Laporan biaya TK, BPJS, PPh 21 masa, 1721-A1 |
+| **v0.12.2 — Kasbon, pinjaman, THR, bonus** | P9–P11 | Siklus THR, bonus, kasbon/pinjaman dengan cicilan |
+| **v0.12.3 — Laporan & pajak tahunan** | P13, hitung Desember/keluar diuji tuntas | Laporan biaya TK, BPJS, PPh 21 masa, 1721-A1 |
 
 ## Scope
 | # | Fitur |
@@ -34,11 +34,11 @@ Acuan tampilan: mockup "Penggajian Oktober 2026", "Slip gaji (HP)", dan "Struktu
 | P6 | **Penyesuaian satu kali** di siklus: bonus/insentif manual, potongan lain, **koreksi periode lalu** (koreksi absen yang masuk setelah periode dikunci) — semuanya beralasan dan teraudit |
 | P7 | **Persetujuan** lewat mesin approval M1a: tahap & ambang total per perusahaan (bawaan: Manajer HRD → Manajer Keuangan; > ambang + Direktur); penyusun draf tidak bisa menyetujui sendiri; dari HP & kotak Approval umum (pengajuan HR lain ikut masuk — **TD-60**) |
 | P8 | **Pembayaran**: file transfer massal per bank (BCA, Mandiri, BRI, BNI, CSV umum) dikelompokkan per rekening sumber; **tunai** dari kas (tanda terima); status per orang **dibayar / tertunda / gagal**, kirim ulang yang gagal (mis. rekening ditolak), **pembayaran dipecah** (sebagian karyawan dulu, atau dua tahap per tanggal); setiap pembayaran → bukti kas keluar (ACC) |
-| P9 | **Kasbon & pinjaman** (v0.12.1): pengajuan dari HP (Ajukan › Kasbon/Pinjaman) → atasan → HR → Keuangan; batas (kasbon ≤ % gaji pokok, pinjaman tenor maks), cicilan dipotong otomatis di setiap siklus dengan **batas potongan** agar gaji bersih tidak di bawah ambang; pelunasan dipercepat (HP/tunai); **tunda cicilan** dengan persetujuan; sisa dipotong saat keluar, kelebihan jadi piutang; sisa pinjaman terlihat di HP |
-| P10 | **THR** (v0.12.1): siklus khusus dengan tanggal bayar (bawaan H-7 hari raya per agama karyawan); ≥ 12 bulan = 1 bulan upah, < 12 bulan prorata, harian = rata-rata upah 12 bulan (atau sejak masuk); PPh 21 TER; alur bayar sama dengan P8 |
-| P11 | **Siklus bonus berbasis aturan** (v0.12.1): aturan yang disusun HR — × bulan gaji (tahunan), bonus kehadiran (tanpa alpa/telat dalam periode), insentif target (nilai diimpor/diisi per orang) — dengan **pratinjau** siapa dapat berapa sebelum dibuat siklus; tetap bisa bonus manual (P6) |
+| P9 | **Kasbon & pinjaman** (v0.12.2): pengajuan dari HP (Ajukan › Kasbon/Pinjaman) → atasan → HR → Keuangan; batas (kasbon ≤ % gaji pokok, pinjaman tenor maks), cicilan dipotong otomatis di setiap siklus dengan **batas potongan** agar gaji bersih tidak di bawah ambang; pelunasan dipercepat (HP/tunai); **tunda cicilan** dengan persetujuan; sisa dipotong saat keluar, kelebihan jadi piutang; sisa pinjaman terlihat di HP |
+| P10 | **THR** (v0.12.2): siklus khusus dengan tanggal bayar (bawaan H-7 hari raya per agama karyawan); ≥ 12 bulan = 1 bulan upah, < 12 bulan prorata, harian = rata-rata upah 12 bulan (atau sejak masuk); PPh 21 TER; alur bayar sama dengan P8 |
+| P11 | **Siklus bonus berbasis aturan** (v0.12.2): aturan yang disusun HR — × bulan gaji (tahunan), bonus kehadiran (tanpa alpa/telat dalam periode), insentif target (nilai diimpor/diisi per orang) — dengan **pratinjau** siapa dapat berapa sebelum dibuat siklus; tetap bisa bonus manual (P6) |
 | P12 | **Integrasi**: jurnal otomatis lewat facade Accounting (Beban gaji per departemen/cabang ↔ Utang gaji, Utang BPJS, Utang PPh 21, Piutang karyawan); slip gaji di **Absensi › Slip gaji** (PIN, unduh PDF); Asisten AI (`biaya_gaji_periode`, `slip_saya`, `sisa_pinjaman_saya` — tanpa nama di `data`, AI-R03); Kantor 3D (staf HRD/Keuangan bereaksi saat gaji dibayar; tanpa nominal); outbox `payroll.RunApproved`, `payroll.RunPaid`, `payroll.LoanDisbursed` |
-| P13 | **Laporan** (v0.12.2): rekap gaji per departemen/cabang/golongan, perbandingan antarperiode, iuran BPJS per program, PPh 21 masa (data untuk e-Bupot), bukti potong **1721-A1** akhir tahun/karyawan keluar, ekspor Excel |
+| P13 | **Laporan** (v0.12.3): rekap gaji per departemen/cabang/golongan, perbandingan antarperiode, iuran BPJS per program, PPh 21 masa (data untuk e-Bupot), bukti potong **1721-A1** akhir tahun/karyawan keluar, ekspor Excel |
 
 ## Aturan
 - PY-R01: nominal gaji, profil gaji, slip, dan pinjaman adalah **data sensitif** (ADR-040): utuh untuk Manajer HRD & Manajer Keuangan; Staf HRD tersamar; karyawan hanya miliknya; setiap pembukaan utuh tercatat di log akses.
@@ -51,7 +51,7 @@ Acuan tampilan: mockup "Penggajian Oktober 2026", "Slip gaji (HP)", dan "Struktu
 - PY-R08: file bank tidak disimpan permanen (dibuat ulang saat diunduh), hanya hash & ringkasannya.
 
 ## Model data (ringkas, skema `payroll`)
-`grades`, `components`, `grade_components` · `profiles` (bertanggal, terenkripsi untuk nominal) · `tax_tables` (jenis, berlaku sejak, isi JSON) · `runs` (jenis: BULANAN/MINGGUAN/THR/BONUS, periode, status, total) · `run_lines` (per karyawan: pendapatan, potongan, BPJS, PPh, bersih, rincian JSON, tanda cek) · `adjustments` · `payments` & `payment_items` (per orang, status) · `loans` & `loan_installments` (v0.12.1) · `bonus_rules` (v0.12.1).
+`grades`, `components`, `grade_components` · `profiles` (bertanggal, terenkripsi untuk nominal) · `tax_tables` (jenis, berlaku sejak, isi JSON) · `runs` (jenis: BULANAN/MINGGUAN/THR/BONUS, periode, status, total) · `run_lines` (per karyawan: pendapatan, potongan, BPJS, PPh, bersih, rincian JSON, tanda cek) · `adjustments` · `payments` & `payment_items` (per orang, status) · `loans` & `loan_installments` (v0.12.2) · `bonus_rules` (v0.12.2).
 
 ## Di luar scope
 Klaim reimbursement (HRD-3), integrasi langsung API bank/host-to-host, e-filing langsung ke DJP/BPJS, pesangon & PHK (HRD-3 hubungan industrial), multi-mata uang, payroll lintas negara.
