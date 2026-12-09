@@ -38,8 +38,10 @@ test('kehadiran & rekap dari server', async ({ page }) => {
   const recap = page.waitForResponse((r) => r.url().includes('/api/v1/hr/attendance/recap/') && r.status() === 200, { timeout: 90_000 });
   await page.goto('/hrd/rekap');
   await recap;
-  await expect(page.getByTestId('recap-row').first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('recap-row').filter({ hasText: 'Dewi Santika' })).toHaveCount(1);
+  // Whether Dewi has an issue last month depends on the day the demo data was seeded: show everyone, find her.
+  await page.getByRole('group', { name: 'Tampilkan' }).filter({ visible: true }).getByRole('button', { name: /Semua/ }).click();
+  await page.getByLabel('Cari karyawan').filter({ visible: true }).fill('Dewi Santika');
+  await expect(page.getByTestId('recap-row').filter({ hasText: 'Dewi Santika' })).toHaveCount(1, { timeout: 60_000 });
   expect(errors).toEqual([]);
 });
 
