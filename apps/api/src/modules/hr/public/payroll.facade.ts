@@ -18,6 +18,9 @@ export type PayrollEmployee = {
   departmentName: string;
   positionName: string;
   employmentType: string;
+  /** v0.12.3: THR per holiday; sales incentive by account. */
+  religion: string | null;
+  userId: string | null;
   joinDate: string;
   leftOn: string | null;
   active: boolean;
@@ -92,6 +95,8 @@ export class HrPayrollFacade {
         departmentName: depts.find((d) => d.id === e.departmentId)?.name ?? '—',
         positionName: positions.find((p) => p.id === e.positionId)?.name ?? '—',
         employmentType: e.employmentType,
+        religion: e.religion ?? null,
+        userId: e.userId ?? null,
         joinDate: ymd(e.joinDate),
         leftOn: e.leftOn ? ymd(e.leftOn) : null,
         active: e.active,
@@ -109,6 +114,12 @@ export class HrPayrollFacade {
     const [pos, sens] = await Promise.all([this.prisma.hrPosition.findUnique({ where: { id: e.positionId }, select: { name: true } }), this.prisma.hrEmployeeSensitive.findUnique({ where: { employeeId: e.id } })]);
     const account = sens?.bankAccountEnc ? this.crypto.open(sens.bankAccountEnc).trim() : '';
     return { id: e.id, name: e.name, positionName: pos?.name ?? '—', bankName: sens?.bankName?.trim() || null, bankAccount: account || null, joinDate: ymd(e.joinDate), branchId: e.branchId };
+  }
+
+  /** Holidays in [from, to] from the HR calendar (THR proposals, v0.12.3). */
+  async holidays(companyId: string, from: string, to: string): Promise<{ date: string; name: string }[]> {
+    const rows = await this.prisma.hrHoliday.findMany({ where: { companyId, date: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) } }, orderBy: { date: 'asc' } });
+    return rows.map((h) => ({ date: ymd(h.date), name: h.name }));
   }
 
   /** True when HR has closed the month (attendance final, PY-R02). */

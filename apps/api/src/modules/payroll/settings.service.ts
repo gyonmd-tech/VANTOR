@@ -12,6 +12,7 @@ import {
   type PayProfileInput,
   type PayrollSettings,
   type PayTaxMethod,
+  type Religion,
   type TaxTableDto,
 } from '@vantor/contracts';
 import type { Tariffs } from '@vantor/payroll-core';
@@ -183,7 +184,7 @@ export class PayrollSettingsService {
   }
 
   /** Every employee active today with their current profile (null = not set up yet). */
-  async profiles(actor: Actor): Promise<{ employeeId: string; code: string; name: string; branchCode: string; departmentName: string; positionName: string; employmentType: string; profile: PayProfileDto | null }[]> {
+  async profiles(actor: Actor): Promise<{ employeeId: string; code: string; name: string; branchCode: string; departmentName: string; positionName: string; employmentType: string; religion: Religion | null; profile: PayProfileDto | null }[]> {
     const today = ymd(new Date());
     const [people, grades] = await Promise.all([this.hr.employees(actor.companyId, today, today), this.gradeMap(actor.companyId)]);
     const rows = await this.prisma.payProfile.findMany({ where: { companyId: actor.companyId, effectiveFrom: { lte: day(today) } }, orderBy: [{ employeeId: 'asc' }, { effectiveFrom: 'desc' }] });
@@ -202,6 +203,7 @@ export class PayrollSettingsService {
           departmentName: e.departmentName,
           positionName: e.positionName,
           employmentType: e.employmentType,
+          religion: (e.religion ?? null) as Religion | null,
           profile: r ? this.dto(this.toEffective(r), r, grades.get(r.gradeId)?.code ?? '?', amounts) : null,
         };
       });

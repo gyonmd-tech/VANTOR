@@ -36,6 +36,14 @@
 - Cicilan dicatat TERPOTONG hanya saat siklus disetujui (LN-R04); potongan sebagian → sisa jadi cicilan baru bulan berikutnya; tak terpotong sama sekali → digeser sebulan.
 - Pelunasan memotong dari cicilan terakhir (tenor memendek, cicilan bulanan tetap).
 - Karyawan keluar: batas gaji bersih 0% di siklus bulan keluar, semua sisa cicilan diambil; sisanya tetap BERJALAN dan tampil di "pinjaman karyawan keluar".
-- **TD-80** Potong sisa pinjaman dari THR/bonus karyawan keluar menyusul di v0.12.3.
+- ~~**TD-80**~~ Sisa cicilan karyawan keluar ikut dipotong dari THR/bonus di bulan keluar (v0.12.3).
 - **TD-81** Pembatalan permintaan LOAN di kotak Approval oleh orang lain selain pengaju belum ada; pinjaman MENUNGGU_KEUANGAN hanya bisa dibatalkan pengaju (HR yang memutuskan tahap terakhir).
+
+## THR & bonus (v0.12.3)
+- Siklus THR/BONUS memakai mesin siklus gaji yang sama (cek, approval PAYROLL, pembayaran, slip, jurnal); hanya baris-barisnya dihitung oleh `irregularSlip` (tanpa BPJS, PPh selisih TER).
+- Gaji bulan itu untuk selisih TER: baris siklus bulanan bulan bayar bila sudah ada; bila belum, perkiraan dari profil (pokok + tunjangan tetap + manfaat BPJS kena pajak) dan baris diberi peringatan.
+- Unik "satu siklus per periode" dipindah dari indeks DB ke kode (bulanan/mingguan per periode, THR per hari raya); bonus boleh banyak per tanggal.
+- Nilai target per orang disegel di `runs.meta.targetsEnc` (TB-R03).
+- **TD-82** Siklus Desember yang dihitung sebelum THR Natal dibayar tidak memasukkan THR itu ke hitungan setahun (hitung ulang siklus Desember setelah THR disetujui).
+- **TD-83** Pekerja harian tanpa riwayat siklus mingguan memakai upah harian × hari kerja sebagai upah THR (perkiraan).
 

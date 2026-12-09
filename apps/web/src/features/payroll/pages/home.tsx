@@ -11,6 +11,7 @@ import { IconArrowRight, IconCalendar, IconPeople, IconPlus, IconSliders } from 
 import { Segmented, StackBar, tone } from '@/features/hr/ui';
 import { useCreateRun, usePayrollAccess, useRuns } from '../data';
 import { card, errText, NoAccess, rp, rpShort, RunStatusPill, runName, Stat } from '../ui';
+import { BonusModal, ThrProposals } from './bonus';
 
 const ymNow = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7);
 const prevMonth = (m: string) => {
@@ -29,6 +30,7 @@ export function PayrollHomeView() {
   const access = usePayrollAccess();
   const runs = useRuns();
   const [starting, setStarting] = useState(false);
+  const [bonus, setBonus] = useState(false);
   const list = useMemo(() => runs.data ?? [], [runs.data]);
   const open = list.find((r) => r.status !== 'DITUTUP' && r.status !== 'DIBAYAR');
   const lastMonthly = list.find((r) => r.kind === 'BULANAN');
@@ -51,6 +53,11 @@ export function PayrollHomeView() {
         <Link href="/hrd/penggajian/struktur" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium hover:bg-surface-2">
           <IconSliders size={14} /> Struktur & tarif
         </Link>
+        {access.prepare ? (
+          <Button size="sm" variant="secondary" onClick={() => setBonus(true)} data-testid="open-bonus">
+            Bonus
+          </Button>
+        ) : null}
         {access.prepare ? (
           <Button size="sm" onClick={() => setStarting(true)} data-testid="start-run">
             <IconPlus size={14} /> Mulai siklus
@@ -130,6 +137,7 @@ export function PayrollHomeView() {
         </section>
       </div>
 
+      <ThrProposals />
       {t ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           <Stat label="Gaji bersih" value={rpShort(t.net)} sub={delta === null ? `${t.people} orang` : `${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1).replace('.', ',')}% dari siklus lalu`} tone="ink" testId="kpi-net" />
@@ -172,6 +180,7 @@ export function PayrollHomeView() {
       </div>
 
       <StartRunModal open={starting} onClose={() => setStarting(false)} />
+      <BonusModal open={bonus} onClose={() => setBonus(false)} />
     </div>
   );
 }
@@ -217,12 +226,14 @@ function RunTable({ runs, loading }: { runs: RunDto[]; loading: boolean }) {
 function StartRunModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const create = useCreateRun();
-  const [kind, setKind] = useState<'BULANAN' | 'MINGGUAN'>('BULANAN');
+  const [kind, setKind] = useState<'BULANAN' | 'MINGGUAN' | 'THR'>('BULANAN');
+  const [holidayDate, setHolidayDate] = useState('');
+  const [payDate, setPayDate] = useState('');
   const [month, setMonth] = useState(prevMonth(ymNow()));
   const [weekStart, setWeekStart] = useState(lastMonday());
   const monday = new Date(`${weekStart}T00:00:00Z`).getUTCDay() === 1;
   const go = () =>
-    create.mutate(kind === 'BULANAN' ? { kind, month } : { kind, weekStart }, {
+    create.mutate(kind === 'BULANAN' ? { kind, month } : kind === 'THR' ? { kind, holidayDate, payDate } : { kind, weekStart }, {
       onSuccess: (r) => {
         onClose();
         router.push(`/hrd/penggajian/${r.id}`);
@@ -238,6 +249,7 @@ function StartRunModal({ open, onClose }: { open: boolean; onClose: () => void }
           options={[
             { key: 'BULANAN', label: 'Bulanan · tetap, kontrak, magang' },
             { key: 'MINGGUAN', label: 'Mingguan · harian' },
+            { key: 'THR', label: 'THR' },
           ]}
         />
         {kind === 'BULANAN' ? (
@@ -246,6 +258,19 @@ function StartRunModal({ open, onClose }: { open: boolean; onClose: () => void }
             <Input type="month" value={month} max={ymNow()} onChange={(e) => setMonth(e.target.value)} data-testid="run-month" />
             <span className="text-xs font-normal text-muted">Periode kehadiran bulan ini harus sudah dikunci di HRD › Rekap & tutup periode.</span>
           </label>
+        ) : kind === 'THR' ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Tanggal hari raya
+              <Input type="date" value={holidayDate} onChange={(e) => (setHolidayDate(e.target.value), e.target.value && setPayDate(new Date(new Date(`${e.target.value}T00:00:00Z`).getTime() - 7 * 86_400_000).toISOString().slice(0, 10)))} data-testid="thr-holiday" />
+              <span className="text-xs font-normal text-muted">Harus ada di kalender libur HRD (mis. Idul Fitri, Natal).</span>
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Tanggal bayar
+              <Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+              <span className="text-xs font-normal text-muted">Paling lambat H-7.</span>
+            </label>
+          </div>
         ) : (
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Senin awal minggu
@@ -262,7 +287,7 @@ function StartRunModal({ open, onClose }: { open: boolean; onClose: () => void }
           <Button variant="secondary" size="sm" onClick={onClose}>
             Batal
           </Button>
-          <Button size="sm" onClick={go} disabled={create.isPending || (kind === 'BULANAN' ? !month : !weekStart)} data-testid="run-create">
+          <Button size="sm" onClick={go} disabled={create.isPending || (kind === 'BULANAN' ? !month : kind === 'THR' ? !holidayDate || !payDate : !weekStart)} data-testid="run-create">
             {create.isPending ? 'Menghitung…' : 'Hitung draf'}
           </Button>
         </div>

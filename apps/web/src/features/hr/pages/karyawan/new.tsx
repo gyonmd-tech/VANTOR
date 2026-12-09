@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
-import { addDays, employeeDraftSchema, PTKP_CODES, type EmploymentType } from '@vantor/contracts';
+import { addDays, employeeDraftSchema, PTKP_CODES, RELIGIONS, RELIGION_LABEL, type EmploymentType } from '@vantor/contracts';
 import { Button, Input } from '@/components/ui';
 import { Dropdown } from '@/components/dropdown';
 import { DateInput } from '@/components/date-picker';
@@ -37,6 +37,7 @@ type Draft = {
   custom: Record<string, string>;
   docs: Record<string, string>;
   ptkp: string;
+  religion: string;
   npwp: string;
   bpjsKes: string;
   bpjsTk: string;
@@ -49,7 +50,7 @@ type Draft = {
   invite: boolean;
   savedAt: string | null;
 };
-const EMPTY: Draft = { name: '', gender: '', birthDate: '', phone: '', email: '', nik: '', address: '', departmentId: '', positionId: '', branchId: '', supervisorId: '', joinDate: '', employmentType: 'PKWT', contractEnd: '', school: '', methods: ['HP'], machinePin: '', custom: {}, docs: {}, ptkp: 'TK/0', npwp: '', bpjsKes: '', bpjsTk: '', bank: '', account: '', accountName: '', emergencyName: '', emergencyRelation: '', emergencyPhone: '', invite: true, savedAt: null };
+const EMPTY: Draft = { name: '', gender: '', birthDate: '', phone: '', email: '', nik: '', address: '', departmentId: '', positionId: '', branchId: '', supervisorId: '', joinDate: '', employmentType: 'PKWT', contractEnd: '', school: '', methods: ['HP'], machinePin: '', custom: {}, docs: {}, ptkp: 'TK/0', religion: '', npwp: '', bpjsKes: '', bpjsTk: '', bank: '', account: '', accountName: '', emergencyName: '', emergencyRelation: '', emergencyPhone: '', invite: true, savedAt: null };
 
 const STEPS = [
   { title: 'Data diri', hint: 'identitas, kontak, alamat' },
@@ -172,6 +173,7 @@ function Wizard() {
       supervisorId: supervisorId || null,
       joinDate: d.joinDate,
       employmentType: d.employmentType,
+      religion: (d.religion || null) as EmployeeCreateInput['religion'],
       contractEnd: d.employmentType === 'PKWT' ? contractEnd : null,
       methods: d.methods,
       machinePin: d.methods.includes('MESIN') ? d.machinePin : null,
@@ -422,6 +424,9 @@ function Wizard() {
               <Grid>
                 <F label="Status PTKP" id="ptkp" hint="TK = tidak kawin, K = kawin, angka = tanggungan">
                   <Dropdown id="ptkp" value={d.ptkp} onChange={(v) => set('ptkp', v)} options={PTKP_CODES.map((c) => ({ value: c, label: c }))} />
+                </F>
+                <F label="Agama (opsional)" id="religion" hint="Hanya untuk THR per hari raya">
+                  <Dropdown id="religion" value={d.religion} onChange={(v) => set('religion', v)} options={[{ value: '', label: 'Belum diisi' }, ...RELIGIONS.map((r) => ({ value: r, label: RELIGION_LABEL[r] }))]} />
                 </F>
                 <F label="NPWP (boleh menyusul)" id="npwp">
                   <Input id="npwp" inputMode="numeric" value={d.npwp} onChange={(e) => set('npwp', e.target.value.replace(/[^\d.-]/g, ''))} className="font-mono" />

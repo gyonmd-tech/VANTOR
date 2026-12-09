@@ -294,7 +294,7 @@ export function payrollRunJournal(e: {
   runId: string;
   runNo: string;
   date: string;
-  byBranch: { branchId: string; departmentName?: string; salary: string; overtime: string; taxAllowance: string; bpjsEmployer: string; pph21: string; bpjsPayable: string; receivable: string; net: string }[];
+  byBranch: { branchId: string; departmentName?: string; salary: string; overtime: string; bonus?: string; taxAllowance: string; bpjsEmployer: string; pph21: string; bpjsPayable: string; receivable: string; net: string }[];
 }): JournalDraft | null {
   // Expenses per branch × department (memo names the department); payables summed per branch.
   const expenses = e.byBranch.flatMap((b) => {
@@ -302,6 +302,7 @@ export function payrollRunJournal(e: {
     return [
       ...signed({ key: 'SALARY_EXPENSE' }, b.salary, b.branchId, memo),
       ...signed({ key: 'OVERTIME_EXPENSE' }, b.overtime, b.branchId, memo),
+      ...signed({ key: 'BONUS_EXPENSE' }, b.bonus ?? '0', b.branchId, memo),
       ...signed({ key: 'TAX_ALLOWANCE_EXPENSE' }, b.taxAllowance, b.branchId, memo),
       ...signed({ key: 'BPJS_EXPENSE' }, b.bpjsEmployer, b.branchId, memo),
     ];

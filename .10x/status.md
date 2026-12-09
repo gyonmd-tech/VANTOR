@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M11 HRD-2 — v0.12.2 kasbon & pinjaman siap rilis; berikutnya v0.12.3 THR & bonus (perlu kolom agama karyawan), v0.12.4 laporan & pajak tahunan
+**Fase saat ini:** M11 HRD-2 — v0.12.3 THR & bonus siap rilis; berikutnya v0.12.4 laporan & pajak tahunan (1721-A1)
 **Terakhir diupdate:** 2026-11-22
 
 ## Lingkungan
@@ -338,4 +338,9 @@
 - [x] Q1 B berjenjang masa kerja · Q2 C pencairan + file bank · Q3 C THR per agama otomatis · Q4 C bonus + insentif penjualan · Q5 C tunda/piutang/pelunasan · Q6 B dua rilis (v0.12.2 pinjaman, v0.12.3 THR & bonus, v0.12.4 laporan)
 - [x] Spec `.10x/specs/2026-11-28-m11-kasbon-thr-bonus.md` disetujui pemilik ("oke setuju")
 - [x] D1 logika pinjaman (payroll-core +9 unit) · D2 skema & pengajuan lewat HR requests (PINJAMAN/TUNDA) + Approval LOAN · D3 pencairan tunai/file bank + jurnal · D4 cicilan di siklus, tunda, pelunasan, karyawan keluar · D5 tampilan HRD/HP + Asisten AI · D6 tes: integrasi m11-loans 8/8, E2E m11-kasbon, axe
+
+## M11 v0.12.3 THR & bonus (2026-12-09, `feat/m11-thr-bonus`)
+- [x] Q7 PPh THR/bonus = selisih TER · Q8 insentif dari faktur terbit + struk kasir; spec dirinci (T1–T9, TB-R01..04)
+- [x] E1 payroll-core (+10 unit) · E2 agama, runs.meta, bonus_rules, facade omzet Penjualan/POS · E3 usulan & siklus THR · E4 aturan bonus, pratinjau, siklus BONUS / ke bulanan · E5 tampilan + AI `thr_bonus_ringkas`
+- [x] Tes: integrasi m11-thr-bonus 8/8; E2E m11-thr-bonus; kasbon E2E diperbaiki (jatah kasbon maks 99, PUT dicek); hari libur uji dipindah ke +27..29 agar tidak bentrok dengan B6
 

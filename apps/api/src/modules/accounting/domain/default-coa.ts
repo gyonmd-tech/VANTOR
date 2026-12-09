@@ -65,6 +65,7 @@ export const DEFAULT_COA: CoaRow[] = [
   L('6-1110', 'Beban Lembur', 'OPEX', '6-0000'),
   L('6-1120', 'Beban BPJS Perusahaan', 'OPEX', '6-0000'),
   L('6-1130', 'Beban Tunjangan PPh 21', 'OPEX', '6-0000'),
+  L('6-1140', 'Beban THR & Bonus', 'OPEX', '6-0000'),
   L('6-1200', 'Beban Sewa', 'OPEX', '6-0000'),
   L('6-1300', 'Beban Listrik, Air & Telepon', 'OPEX', '6-0000'),
   L('6-1400', 'Beban BBM & Transportasi', 'OPEX', '6-0000'),
@@ -125,6 +126,7 @@ export const DEFAULT_MAPPINGS: Record<MappingKey, string> = {
   SALARY_PAYABLE: '2-1200',
   BPJS_PAYABLE: '2-1210',
   PPH21_PAYABLE: '2-1410',
+  BONUS_EXPENSE: '6-1140',
 };
 
 /** Default cash & bank accounts: [code, name, kind, branch code, GL code, bank]. */

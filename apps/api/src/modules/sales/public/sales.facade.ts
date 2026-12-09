@@ -77,6 +77,20 @@ export class SalesFacade {
   }
 
   /** AR sub-ledger outstanding as of a date: Σ AR items dated ≤ asOf − Σ receipts dated ≤ asOf. */
+  /** M11 v0.12.3 (Q8): invoiced revenue excl. VAT per salesman (user id) in [from, to], less returns received in the period. */
+  async revenueBySalesman(db: Db, companyId: string, from: string, to: string): Promise<Map<string, string>> {
+    const rows = await db.$queryRaw<{ user_id: string; v: string }[]>`
+      SELECT user_id::text, SUM(v)::text AS v FROM (
+        SELECT salesman_id AS user_id, subtotal AS v FROM sales.sales_invoices
+        WHERE company_id = ${companyId}::uuid AND salesman_id IS NOT NULL AND invoice_date BETWEEN ${from}::date AND ${to}::date
+        UNION ALL
+        SELECT i.salesman_id, -r.subtotal FROM sales.sales_returns r JOIN sales.sales_invoices i ON i.id = r.invoice_id
+        WHERE r.company_id = ${companyId}::uuid AND r.status = 'RECEIVED' AND i.salesman_id IS NOT NULL
+          AND (r.received_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN ${from}::date AND ${to}::date
+      ) x GROUP BY user_id`;
+    return new Map(rows.map((r) => [r.user_id, r.v]));
+  }
+
   async arOutstanding(db: Db, companyId: string, asOf: string): Promise<string> {
     const d = new Date(`${asOf}T00:00:00Z`);
     const rows = await db.$queryRaw<{ v: string | null }[]>`

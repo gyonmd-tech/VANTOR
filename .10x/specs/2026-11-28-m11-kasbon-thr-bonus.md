@@ -41,10 +41,34 @@
 ### Tes
 Unit: plafon per masa kerja, jadwal cicilan & pembulatan, tunda, pelunasan. Integrasi: ajukan → setuju 3 tahap → cair (tunai & file bank, gagal & ulang) → siklus memotong & menunda → disetujui mencatat kartu → pelunasan → keluar. E2E: ajukan dari HP → setujui → cair → slip memperlihatkan cicilan; axe.
 
-## v0.12.3 — THR & bonus (P10, P11) — ringkas, dirinci saat v0.12.2 selesai
-- Data karyawan: kolom **agama** (HRD › Karyawan; opsional, sensitif ringan) untuk THR per hari raya.
-- THR: siklus jenis `THR` per hari raya; usulan otomatis 30 hari sebelum hari raya di kalender libur; ≥12 bulan = 1× upah, <12 bulan prorata, harian = rata-rata upah 12 bulan; PPh 21 TER; potong sisa pinjaman karyawan keluar.
-- Bonus: aturan × bulan gaji per golongan, kehadiran penuh, insentif target (impor/isi), insentif penjualan otomatis dari faktur/sesi kasir per salesman/kasir dengan tarif bertingkat; pratinjau; siklus `BONUS` atau ikut gaji bulanan.
+## v0.12.3 — THR & bonus (P10, P11) — dirinci 2026-12-09
+
+Keputusan tambahan (2026-12-09): **Q7** PPh 21 THR/bonus di siklus terpisah = **selisih TER**: TER(gaji bulan itu + THR/bonus) − TER(gaji bulan itu); gaji bulan itu diambil dari siklus bulanan bulan tersebut (bila ada) atau diperkirakan dari profil gaji. **Q8** insentif penjualan dari **faktur terbit + struk kasir**: salesman = total faktur tanpa PPN dikurangi retur atas namanya di periode; kasir = total penjualan POS miliknya di periode.
+
+### Fitur
+- **T1 Agama karyawan**: kolom `agama` (Islam, Kristen, Katolik, Hindu, Buddha, Konghucu; opsional) di data karyawan HRD (form tambah/ubah, tabel). Hanya untuk THR; tidak dikirim ke Asisten AI.
+- **T2 Pengaturan THR**: hari raya per agama (kata kunci di kalender libur HRD: Idul Fitri, Natal, Nyepi, Waisak, Imlek), bayar H-7 (bawaan), usulan muncul 30 hari sebelumnya.
+- **T3 Usulan THR otomatis**: dasbor Penggajian menampilkan hari raya dalam 30 hari ke depan yang belum punya siklus THR, jumlah karyawan berhak, dan karyawan yang agamanya belum diisi.
+- **T4 Siklus THR** (jenis `THR`): untuk karyawan aktif yang agamanya cocok dengan hari raya; masa kerja dihitung sampai tanggal bayar: < 1 bulan tidak dapat, 1–12 bulan prorata (masa kerja ÷ 12 × upah), ≥ 12 bulan 1× upah. Upah = gaji pokok + tunjangan tetap (profil). Pekerja harian: rata-rata upah bulanan 12 bulan terakhir dari siklus mingguan yang disetujui (kurang dari 12 bulan: rata-rata bulan yang ada; belum ada: upah harian × 25/21). Tanpa BPJS. Alur cek, persetujuan, pembayaran, slip sama dengan siklus gaji.
+- **T5 Aturan bonus** (Struktur & tarif › Bonus): **× bulan gaji** per golongan (dengan masa kerja minimal); **kehadiran penuh** (nominal tetap bila tanpa alpa dan tanpa telat di periode); **insentif target** (nilai per orang diisi/ditempel dari Excel saat membuat siklus); **insentif penjualan** (kelompok salesman atau kasir, tarif persen bertingkat marginal per lapis omzet).
+- **T6 Pratinjau & siklus bonus**: pilih aturan, periode, tanggal bayar (dan nilai target) → pratinjau siapa dapat berapa beserta dasarnya → buat **siklus BONUS** terpisah, atau masukkan sebagai penyesuaian kena pajak ke **siklus bulanan yang masih draf**.
+- **T7 Pajak & jurnal**: PPh 21 selisih TER (Q7), gross-up mengikuti metode profil; hitungan setahun Desember ikut memperhitungkan THR/bonus yang sudah dibayar; jurnal beban THR & bonus (akun baru 6-1140) ↔ utang gaji/PPh 21.
+- **T8 Karyawan keluar** (TD-80): sisa cicilan pinjaman karyawan yang keluar di bulan bayar ikut dipotong dari THR/bonus tanpa batas gaji bersih.
+- **T9 HP & AI**: slip THR/bonus tampil di Absensi › Gaji dengan PIN yang sama; `biaya_gaji_periode` tetap untuk bulanan, alat baru `thr_bonus_ringkas` (agregat tanpa nama).
+
+### Aturan
+- TB-R01 siklus THR satu per hari raya; siklus bonus boleh banyak (nomor unik).
+- TB-R02 karyawan tanpa agama tidak masuk siklus THR dan ditandai di usulan.
+- TB-R03 nilai target per orang disegel seperti nominal gaji (PY-R01).
+- TB-R04 insentif penjualan hanya untuk karyawan yang akunnya tersambung ke data karyawan (salesman/kasir = pengguna).
+
+### Rencana implementasi v0.12.3
+- **E1** payroll-core: `thrAmount`, `bonusFor` (4 jenis), `irregularTax` (selisih TER, gross-up) + unit.
+- **E2** skema: `hr.employees.religion`, `payroll.runs.meta`, `payroll.bonus_rules`, unik siklus per jenis berkala; pengaturan THR; facade penjualan/POS per pengguna.
+- **E3** siklus THR: usulan, pembuatan, hitung, pajak, jurnal, potong pinjaman keluar.
+- **E4** aturan bonus, pratinjau, siklus BONUS / penyesuaian bulanan.
+- **E5** tampilan HRD (dasbor, siklus, aturan bonus, agama), HP, AI.
+- **E6** tes integrasi & E2E, regresi, CHANGELOG, rilis v0.12.3.
 
 ## Rencana implementasi v0.12.2
 - **D1** kontrak & logika murni pinjaman (plafon, jadwal, tunda) di `@vantor/payroll-core` + unit.

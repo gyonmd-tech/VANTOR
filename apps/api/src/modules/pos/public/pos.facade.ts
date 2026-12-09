@@ -8,6 +8,17 @@ type Db = Tx | PrismaService;
 @Injectable()
 export class PosFacade {
   /** Drawer sessions of business days ≤ asOf still open (their summary journal is not posted yet). */
+  /** M11 v0.12.3 (Q8): store sales excl. VAT per cashier (user id) in [from, to], less their returns in the period. */
+  async revenueByCashier(db: Db, companyId: string, from: string, to: string): Promise<Map<string, string>> {
+    const rows = await db.$queryRaw<{ user_id: string; v: string }[]>`
+      SELECT user_id::text, SUM(v)::text AS v FROM (
+        SELECT cashier_id AS user_id, subtotal AS v FROM pos.sales WHERE company_id = ${companyId}::uuid AND sale_date BETWEEN ${from}::date AND ${to}::date
+        UNION ALL
+        SELECT cashier_id, -subtotal FROM pos.returns WHERE company_id = ${companyId}::uuid AND return_date BETWEEN ${from}::date AND ${to}::date
+      ) x GROUP BY user_id`;
+    return new Map(rows.map((r) => [r.user_id, r.v]));
+  }
+
   async openSessions(db: Db, companyId: string, asOf: string): Promise<number> {
     const rows = await db.$queryRaw<{ n: bigint }[]>`
       SELECT COUNT(*) AS n FROM pos.drawer_sessions s JOIN pos.terminal_days d ON d.id = s.day_id

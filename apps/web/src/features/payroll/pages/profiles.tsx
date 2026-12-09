@@ -3,13 +3,13 @@
 import clsx from 'clsx';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { JKK_RISKS, type BpjsEnrolmentInput, type PayProfileRowDto } from '@vantor/contracts';
+import { JKK_RISKS, RELIGION_LABEL, RELIGIONS, type BpjsEnrolmentInput, type PayProfileRowDto, type Religion } from '@vantor/contracts';
 import { Button, Input } from '@/components/ui';
 import { SearchInput, Textarea } from '@/components/kit';
 import { IconClose, IconPencil } from '@/components/icons';
 import { avatarColor, initialsOf } from '@/features/hr/format';
 import { Segmented } from '@/features/hr/ui';
-import { useGrades, usePayProfiles, usePayrollAccess, useProfileHistory, useSaveProfile } from '../data';
+import { useGrades, usePayProfiles, usePayrollAccess, useProfileHistory, useSaveProfile, useSetReligion } from '../data';
 import { card, errText, Masked, NoAccess, rp } from '../ui';
 
 const BPJS_LABEL: [keyof Omit<BpjsEnrolmentInput, 'risk'>, string][] = [
@@ -239,6 +239,7 @@ function ProfilePanel({ row, grades, canEdit, onClose }: { row: PayProfileRowDto
         <p className="text-sm text-muted">Belum ada profil gaji.</p>
       )}
 
+      <ReligionField row={row} canEdit={canEdit} />
       <div>
         <p className="mb-2 text-[11px] font-semibold tracking-wide text-muted uppercase">Riwayat</p>
         <ol className="flex flex-col gap-3 border-l-2 border-border pl-4">
@@ -259,3 +260,23 @@ function ProfilePanel({ row, grades, canEdit, onClose }: { row: PayProfileRowDto
     </aside>
   );
 }
+
+/** Religion for THR per holiday (v0.12.3, T1) — kept on the HR employee. */
+function ReligionField({ row, canEdit }: { row: PayProfileRowDto; canEdit: boolean }) {
+  const set = useSetReligion();
+  return (
+    <label className="flex flex-col gap-1.5 text-sm font-medium">
+      Agama (untuk THR)
+      <select className="h-10 rounded-field border border-border bg-surface px-3 text-sm" disabled={!canEdit || set.isPending} value={row.religion ?? ''} onChange={(e) => set.mutate({ employeeId: row.employeeId, religion: (e.target.value || null) as Religion | null })} data-testid="profile-religion">
+        <option value="">Belum diisi</option>
+        {RELIGIONS.map((r) => (
+          <option key={r} value={r}>
+            {RELIGION_LABEL[r]}
+          </option>
+        ))}
+      </select>
+      {set.error ? <span className="text-xs text-danger">{set.error instanceof Error ? set.error.message : 'Gagal menyimpan.'}</span> : null}
+    </label>
+  );
+}
+

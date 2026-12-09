@@ -14,7 +14,8 @@ export const rpShort = (v: string | null | undefined) => (v === null || v === un
 export const errText = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'Terjadi kesalahan.');
 
 /** "Oktober 2026" for a monthly run, "Minggu 5–11 Okt 2026" for a weekly one. */
-export function runName(r: Pick<RunDto, 'kind' | 'periodFrom' | 'periodTo'>): string {
+export function runName(r: Pick<RunDto, 'kind' | 'periodFrom' | 'periodTo'> & { meta?: RunDto['meta'] }): string {
+  if ((r.kind === 'THR' || r.kind === 'BONUS') && r.meta?.title) return r.meta.title;
   const [y, m] = r.periodFrom.split('-').map(Number) as [number, number];
   if (r.kind === 'BULANAN') return `${monthName(m)} ${y}`;
   const [, m2, d2] = r.periodTo.split('-').map(Number) as [number, number, number];

@@ -10,6 +10,7 @@ import { PayrollSlipsService } from './slips.service.js';
 import { AbsensiSlipsController, PayrollSlipPinsController } from './slips.controller.js';
 import { PayrollAssistantTools } from './payroll.tools.js';
 import { PayrollLoansService } from './loans.service.js';
+import { PayrollIrregularService } from './irregular.service.js';
 import { AbsensiLoansController, PayrollLoansController } from './loans.controller.js';
 
 export { PAYROLL_PERMISSIONS } from './public/permissions.js';
@@ -18,6 +19,6 @@ export { PAYROLL_PERMISSIONS } from './public/permissions.js';
 @Global()
 @Module({
   controllers: [PayrollController, AbsensiSlipsController, PayrollSlipPinsController, AbsensiLoansController, PayrollLoansController],
-  providers: [PayrollCrypto, PayrollSetupService, PayrollSettingsService, PayrollRunsService, PayrollPaymentsService, PayrollApprovalHandler, PayrollSlipsService, PayrollAssistantTools, PayrollLoansService],
+  providers: [PayrollCrypto, PayrollSetupService, PayrollSettingsService, PayrollRunsService, PayrollPaymentsService, PayrollApprovalHandler, PayrollSlipsService, PayrollAssistantTools, PayrollLoansService, PayrollIrregularService],
 })
 export class PayrollModule {}
