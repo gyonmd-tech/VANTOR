@@ -40,10 +40,10 @@ export class PayrollSlipsService {
     return runs.map((r) => ({ run: r, paidAt: paidAt.get(r.id) ?? null }));
   }
 
-  private dto(r: { id: string; no: string; kind: string; periodFrom: Date; periodTo: Date }, paidAt: Date | null, viewedAt: Date | null): MySlipDto {
+  private dto(r: { id: string; no: string; kind: string; periodFrom: Date; periodTo: Date; meta?: unknown }, paidAt: Date | null, viewedAt: Date | null): MySlipDto {
     const from = ymd(r.periodFrom);
     const to = ymd(r.periodTo);
-    return { runId: r.id, no: r.no, kind: r.kind as PayRunKind, label: runLabel(r.kind, from, to), periodFrom: from, periodTo: to, paidAt: paidAt?.toISOString() ?? null, isNew: !viewedAt };
+    return { runId: r.id, no: r.no, kind: r.kind as PayRunKind, label: runLabel(r.kind, from, to, r.meta), periodFrom: from, periodTo: to, paidAt: paidAt?.toISOString() ?? null, isNew: !viewedAt };
   }
 
   async list(actor: Actor): Promise<MySlipsDto> {
@@ -101,7 +101,7 @@ export class PayrollSlipsService {
     const earlier = runs.slice(at + 1).filter((x) => x.run.kind === run.kind).slice(0, 6);
     const earlierLines = await this.prisma.payRunLine.findMany({ where: { employeeId: me.id, runId: { in: earlier.map((x) => x.run.id) } } });
     const history = earlier
-      .map((x) => ({ label: runLabel(x.run.kind, ymd(x.run.periodFrom), ymd(x.run.periodTo)), net: this.crypto.open<LineData>(earlierLines.find((l) => l.runId === x.run.id)!.dataEnc).payslip.net }))
+      .map((x) => ({ label: runLabel(x.run.kind, ymd(x.run.periodFrom), ymd(x.run.periodTo), x.run.meta), net: this.crypto.open<LineData>(earlierLines.find((l) => l.runId === x.run.id)!.dataEnc).payslip.net }))
       .reverse();
     if (!line.slipViewedAt) await this.prisma.payRunLine.update({ where: { runId_employeeId: { runId, employeeId: me.id } }, data: { slipViewedAt: clock.now() } });
     const att = line.attendance as { present: number; absent: number; lateMinutes: number; overtimeHours: number };

@@ -2575,6 +2575,8 @@ model HrEmployee {
   positionId     String    @map("position_id") @db.Uuid
   supervisorId   String?   @map("supervisor_id") @db.Uuid
   employmentType String    @map("employment_type") @db.VarChar(12) // PKWTT | PKWT | HARIAN | MAGANG
+  /// THR per holiday only (v0.12.3): ISLAM | KRISTEN | KATOLIK | HINDU | BUDDHA | KONGHUCU
+  religion       String?   @db.VarChar(10)
   joinDate       DateTime  @map("join_date") @db.Date
   contractNo     Int?      @map("contract_no")
   contractStart  DateTime? @map("contract_start") @db.Date
@@ -3029,13 +3031,15 @@ model PayRun {
   paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
   closedAt      DateTime? @map("closed_at") @db.Timestamptz(6)
   rejectNote    String?   @map("reject_note") @db.VarChar(300)
+  /// THR/BONUS: holiday, religions, rule, pay date (v0.12.3)
+  meta          Json?
 
   lines       PayRunLine[]
   adjustments PayAdjustment[]
   payments    PayPayment[]
 
   @@unique([companyId, no])
-  @@unique([companyId, kind, periodFrom])
+  @@index([companyId, kind, periodFrom])
   @@map("runs")
   @@schema("payroll")
 }
@@ -3214,3 +3218,20 @@ model PayLoanEvent {
   @@map("loan_events")
   @@schema("payroll")
 }
+
+/// A rule that produces bonuses (v0.12.3, T5): × months of pay, perfect attendance, target, sales incentive.
+model PayBonusRule {
+  id        String   @id @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  kind      String   @db.VarChar(10)
+  name      String   @db.VarChar(80)
+  config    Json
+  active    Boolean  @default(true)
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([companyId, active])
+  @@map("bonus_rules")
+  @@schema("payroll")
+}
+

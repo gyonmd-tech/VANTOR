@@ -12,7 +12,9 @@ import {
   type RunCreateInput,
   type RunDetailDto,
   type RunDto,
+  type BonusToMonthlyInput,
   type RunLineDto,
+  type RunMetaDto,
   type RunTotalsDto,
 } from '@vantor/contracts';
 import { payslip, PTKP_STATUSES, type Payslip, type PayslipInput, type PtkpStatus } from '@vantor/payroll-core';
@@ -29,6 +31,7 @@ import { PayrollCrypto } from './crypto.js';
 import { PayrollSettingsService, type EffectiveProfile, type GradeWithComponents } from './settings.service.js';
 import { ensureDefaultRules } from './setup.js';
 import { PayrollLoansService, type DueInstallment } from './loans.service.js';
+import { PayrollIrregularService, type IrregularMeta } from './irregular.service.js';
 
 type Db = Tx | PrismaService;
 type RunRow = Prisma.PayRunGetPayload<object>;
@@ -36,7 +39,6 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
-/** Sealed per-person result of one run (PY-R01). */
 /** Sealed per-person result of one run (PY-R01); `installments` = loan instalments considered (v0.12.2). */
 export type LineData = { payslip: Payslip; previousNet: string | null; installments?: DueInstallment[] };
 type Attendance = { present: number; absent: number; lateMinutes: number; overtimeHours: number; workdays: number; paidLeave: number };
@@ -47,7 +49,11 @@ export function monthEnd(month: string): string {
   return ymd(new Date(Date.UTC(y, m, 0)));
 }
 
-export function runLabel(kind: string, from: string, to: string): string {
+export function runLabel(kind: string, from: string, to: string, meta?: unknown): string {
+  const m = meta as { title?: string } | null | undefined;
+  if ((kind === 'THR' || kind === 'BONUS') && m?.title) return m.title;
+  if (kind === 'THR') return `THR ${from}`;
+  if (kind === 'BONUS') return `Bonus ${to}`;
   if (kind === 'BULANAN') return `${MONTHS[Number(from.slice(5, 7)) - 1]} ${from.slice(0, 4)}`;
   return `Minggu ${from.slice(8, 10)}/${from.slice(5, 7)}–${to.slice(8, 10)}/${to.slice(5, 7)}/${to.slice(0, 4)}`;
 }
@@ -56,6 +62,7 @@ export function runLabel(kind: string, from: string, to: string): string {
 export function journalAmounts(p: Payslip): Omit<PayrollBranchAmounts, 'branchId'> {
   let salary = Money.zero();
   let overtime = Money.zero();
+  let bonus = Money.zero();
   let taxAllowance = Money.zero();
   let bpjsEmployer = Money.zero();
   let pph21 = Money.zero();
@@ -68,6 +75,7 @@ export function journalAmounts(p: Payslip): Omit<PayrollBranchAmounts, 'branchId
       bpjsPayable = bpjsPayable.plus(a);
     } else if (l.kind === 'EARNING') {
       if (l.code === 'LEMBUR') overtime = overtime.plus(a);
+      else if (l.code === 'THR' || l.code.startsWith('BONUS')) bonus = bonus.plus(a);
       else if (l.code === 'TUNJ_PPH21') taxAllowance = taxAllowance.plus(a);
       else if (l.code === 'PPH21_LEBIH') pph21 = pph21.minus(a);
       else salary = salary.plus(a);
@@ -77,7 +85,7 @@ export function journalAmounts(p: Payslip): Omit<PayrollBranchAmounts, 'branchId
     else salary = salary.minus(a); // attendance cuts and deduction adjustments lower the expense
   }
   const s = (m: Money) => m.toString();
-  return { salary: s(salary), overtime: s(overtime), taxAllowance: s(taxAllowance), bpjsEmployer: s(bpjsEmployer), pph21: s(pph21), bpjsPayable: s(bpjsPayable), receivable: s(receivable), net: p.net };
+  return { salary: s(salary), overtime: s(overtime), bonus: s(bonus), taxAllowance: s(taxAllowance), bpjsEmployer: s(bpjsEmployer), pph21: s(pph21), bpjsPayable: s(bpjsPayable), receivable: s(receivable), net: p.net };
 }
 
 /**
@@ -96,6 +104,7 @@ export class PayrollRunsService {
     private readonly hr: HrPayrollFacade,
     private readonly settings: PayrollSettingsService,
     private readonly loans: PayrollLoansService,
+    private readonly irregular: PayrollIrregularService,
   ) {}
 
   // ── Read ──
@@ -152,6 +161,7 @@ export class PayrollRunsService {
       approvedAt: r.approvedAt?.toISOString() ?? null,
       paidAt: r.paidAt?.toISOString() ?? null,
       rejectNote: r.rejectNote,
+      meta: r.meta ? (({ targetsEnc: _t, ...m }) => m as RunMetaDto)(r.meta as IrregularMeta) : null,
     };
   }
 
@@ -176,6 +186,7 @@ export class PayrollRunsService {
 
   // ── Create & calculate ──
   async create(actor: Actor, input: RunCreateInput): Promise<RunDetailDto> {
+    if (input.kind === 'THR' || input.kind === 'BONUS') return this.createIrregular(actor, input);
     const from = input.kind === 'BULANAN' ? `${input.month}-01` : input.weekStart;
     const to = input.kind === 'BULANAN' ? monthEnd(input.month) : addDays(input.weekStart, 6);
     if (input.kind === 'BULANAN' && !(await this.hr.monthClosed(actor.companyId, input.month))) {
@@ -197,6 +208,65 @@ export class PayrollRunsService {
     return this.get(actor, id);
   }
 
+  /** THR for one holiday (TB-R01: one per holiday) or a BONUS run from a rule (T4, T6). */
+  private async createIrregular(actor: Actor, input: Extract<RunCreateInput, { kind: 'THR' | 'BONUS' }>): Promise<RunDetailDto> {
+    const s = await this.settings.settings(actor.companyId);
+    let meta: IrregularMeta;
+    let periodFrom: string;
+    let no: string;
+    if (input.kind === 'THR') {
+      const h = (await this.hr.holidays(actor.companyId, input.holidayDate, input.holidayDate))[0];
+      if (!h) throw new DomainError('PAYROLL_THR_HOLIDAY_NOT_FOUND', 'Tanggal itu tidak ada di kalender libur HRD.');
+      const religions = this.irregular.religionsFor(s.thr, h.name);
+      if (!religions.length) throw new DomainError('PAYROLL_THR_HOLIDAY_UNKNOWN', `"${h.name}" bukan hari raya THR di pengaturan (kata kunci: ${s.thr.holidays.map((x) => x.keyword).join(', ')}).`);
+      meta = { title: PayrollIrregularService.thrTitle(h.name, religions), holidayName: h.name, religions, payDate: input.payDate };
+      periodFrom = input.holidayDate;
+      no = `THR-${input.holidayDate}`;
+    } else {
+      if (input.to < input.from) throw new DomainError('PAYROLL_PERIOD_INVALID', 'Periode bonus tidak valid.');
+      const rule = await this.irregular.rule(this.prisma, actor.companyId, input.ruleId);
+      if (rule.kind === 'TARGET' && !input.targets.length) throw new DomainError('PAYROLL_BONUS_TARGETS_REQUIRED', 'Isi nilai target per orang.');
+      meta = { title: `${rule.name} · ${input.from} – ${input.to}`, ruleId: rule.id, ruleName: rule.name, payDate: input.payDate, from: input.from, to: input.to, ...(input.targets.length ? { targetsEnc: this.crypto.seal(input.targets) } : {}) };
+      periodFrom = input.payDate;
+      const n = await this.prisma.payRun.count({ where: { companyId: actor.companyId, kind: 'BONUS', periodFrom: day(input.payDate) } });
+      no = `BNS-${input.payDate}${n ? `-${n + 1}` : ''}`;
+    }
+    const id = await this.prisma.tx(
+      async (tx) => {
+        if (input.kind === 'THR' && (await tx.payRun.findFirst({ where: { companyId: actor.companyId, kind: 'THR', periodFrom: day(periodFrom) } }))) throw new DomainError('PAYROLL_RUN_DUPLICATE_PERIOD', `Siklus ${no} sudah ada.`);
+        const runId = uuidv7();
+        const tariffs = await this.settings.tariffsAt(actor.companyId, input.payDate, tx);
+        await tx.payRun.create({ data: { id: runId, companyId: actor.companyId, no, kind: input.kind, periodFrom: day(periodFrom), periodTo: day(input.payDate), status: 'DRAF', tariffVersion: tariffs.version, totals: {}, meta: meta as Prisma.InputJsonValue, createdBy: actor.userId } });
+        await this.calculate(tx, actor.companyId, runId);
+        await this.audit.record(tx, actor, { action: 'CREATE', entity: 'payroll.run', entityId: runId, after: { no, kind: input.kind } });
+        return runId;
+      },
+      { timeoutMs: 60_000 },
+    );
+    return this.get(actor, id);
+  }
+
+  /** T6: put a bonus rule's amounts into a draft monthly run as taxable adjustments (one recalculation). */
+  async bonusToMonthly(actor: Actor, input: BonusToMonthlyInput): Promise<RunDetailDto> {
+    await this.prisma.tx(
+      async (tx) => {
+        const r = await this.lock(tx, actor.companyId, input.runId);
+        this.assertDraft(r);
+        if (r.kind !== 'BULANAN') throw new DomainError('PAYROLL_RUN_KIND_CONFLICT', 'Bonus hanya bisa dimasukkan ke siklus bulanan.');
+        const rule = await this.irregular.rule(tx, actor.companyId, input.ruleId);
+        const { rows } = await this.irregular.bonusRows(tx, actor.companyId, rule, input.from, input.to, input.targets);
+        const inRun = new Set((await tx.payRunLine.findMany({ where: { runId: r.id }, select: { employeeId: true } })).map((l) => l.employeeId));
+        const take = rows.filter((x) => inRun.has(x.e.id));
+        if (!take.length) throw new DomainError('PAYROLL_BONUS_EMPTY', 'Tidak ada karyawan di siklus ini yang mendapat bonus dari aturan tersebut.');
+        await tx.payAdjustment.createMany({ data: take.map((x) => ({ id: uuidv7(), runId: r.id, employeeId: x.e.id, code: 'BONUS', label: rule.name.slice(0, 80), amountEnc: this.crypto.seal(x.amount.toString()), taxable: true, reason: `Bonus ${rule.name}: ${x.basis}`.slice(0, 200), createdBy: actor.userId })) });
+        await this.calculate(tx, actor.companyId, r.id);
+        await this.audit.record(tx, actor, { action: 'BONUS_TO_RUN', entity: 'payroll.run', entityId: r.id, after: { ruleId: rule.id, people: take.length } });
+      },
+      { timeoutMs: 60_000 },
+    );
+    return this.get(actor, input.runId);
+  }
+
   async recalculate(actor: Actor, id: string): Promise<RunDetailDto> {
     await this.prisma.tx(
       async (tx) => {
@@ -213,6 +283,7 @@ export class PayrollRunsService {
   /** (Re)computes every line of a draft run. Keeps a reviewer's tick when the flags did not change. */
   private async calculate(tx: Tx, companyId: string, runId: string): Promise<void> {
     const run = await this.load(tx, companyId, runId);
+    if (run.kind === 'THR' || run.kind === 'BONUS') return this.calculateIrregular(tx, companyId, run);
     const from = ymd(run.periodFrom);
     const to = ymd(run.periodTo);
     const weekly = run.kind === 'MINGGUAN';
@@ -282,6 +353,21 @@ export class PayrollRunsService {
     await tx.payRun.update({ where: { id: runId }, data: { totals: this.totals(slips) as unknown as Prisma.InputJsonValue, calculatedAt: clock.now(), tariffVersion: tariffs.version } });
   }
 
+  private async calculateIrregular(tx: Tx, companyId: string, run: RunRow): Promise<void> {
+    const tariffs = await this.settings.tariffsAt(companyId, ymd(run.periodTo), tx);
+    const lines = await this.irregular.lines(tx, companyId, run, tariffs);
+    const old = new Map((await tx.payRunLine.findMany({ where: { runId: run.id } })).map((l) => [l.employeeId, l]));
+    await tx.payRunLine.deleteMany({ where: { runId: run.id } });
+    if (lines.length)
+      await tx.payRunLine.createMany({
+        data: lines.map((x) => {
+          const before = old.get(x.e.id);
+          return { runId: run.id, employeeId: x.e.id, branchId: x.e.branchId, departmentId: x.e.departmentId, dataEnc: this.crypto.seal<LineData>({ payslip: x.p, previousNet: null, installments: x.installments }), attendance: { present: 0, absent: 0, lateMinutes: 0, overtimeHours: 0, workdays: 0, paidLeave: 0 }, checks: x.checks, checked: !!before && before.checked && before.checks.join() === x.checks.join() };
+        }),
+      });
+    await tx.payRun.update({ where: { id: run.id }, data: { totals: this.totals(lines.map((x) => ({ e: x.e, p: x.p, checks: x.checks }))) as unknown as Prisma.InputJsonValue, calculatedAt: clock.now(), tariffVersion: tariffs.version } });
+  }
+
   private components(profile: EffectiveProfile | null, grade: GradeWithComponents | null): Pick<PayslipInput, 'fixed' | 'perDay' | 'dailyWage'> {
     if (!profile || !grade) return { fixed: [], perDay: [] };
     const value = (code: string, base: string) => profile.amounts.overrides[code] ?? base;
@@ -316,7 +402,7 @@ export class PayrollRunsService {
   private async yearToDate(tx: Tx, companyId: string, run: RunRow, people: PayrollEmployee[]): Promise<Map<string, { months: number; gross: Money; pension: Money; withheld: Money }>> {
     const year = ymd(run.periodFrom).slice(0, 4);
     const month = Number(ymd(run.periodFrom).slice(5, 7));
-    const runs = await tx.payRun.findMany({ where: { companyId, kind: 'BULANAN', periodFrom: { gte: day(`${year}-01-01`), lt: run.periodFrom }, status: { in: ['DISETUJUI', 'DIBAYAR_SEBAGIAN', 'DIBAYAR', 'DITUTUP'] } }, select: { id: true } });
+    const runs = await tx.payRun.findMany({ where: { companyId, kind: { in: ['BULANAN', 'THR', 'BONUS'] }, periodFrom: { gte: day(`${year}-01-01`), lt: run.periodFrom }, status: { in: ['DISETUJUI', 'DIBAYAR_SEBAGIAN', 'DIBAYAR', 'DITUTUP'] } }, select: { id: true } });
     const lines = runs.length ? await tx.payRunLine.findMany({ where: { runId: { in: runs.map((r) => r.id) }, employeeId: { in: people.map((p) => p.id) } } }) : [];
     const out = new Map<string, { months: number; gross: Money; pension: Money; withheld: Money }>();
     for (const e of people) {
@@ -437,7 +523,7 @@ export class PayrollRunsService {
         amount: t.net,
         branchId: null,
         summary: {
-          title: `Gaji ${runLabel(r.kind, ymd(r.periodFrom), ymd(r.periodTo))}`,
+          title: r.kind === 'THR' || r.kind === 'BONUS' ? runLabel(r.kind, ymd(r.periodFrom), ymd(r.periodTo), r.meta) : `Gaji ${runLabel(r.kind, ymd(r.periodFrom), ymd(r.periodTo))}`,
           lines: [
             { label: 'Karyawan', value: String(t.people) },
             { label: 'Gaji bersih', value: Money.of(t.net).format() },

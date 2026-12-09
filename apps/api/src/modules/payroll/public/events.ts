@@ -15,6 +15,8 @@ export type PayrollBranchAmounts = {
   departmentName?: string;
   salary: string;
   overtime: string;
+  /** THR & bonus (v0.12.3); absent in older events. */
+  bonus?: string;
   taxAllowance: string;
   bpjsEmployer: string;
   /** PPh 21 withheld (negative = refund paid out). */

@@ -10,6 +10,10 @@ export const EMPLOYMENT_TYPES = { PKWTT: 'Tetap', PKWT: 'Kontrak', HARIAN: 'Hari
 export type EmploymentType = keyof typeof EMPLOYMENT_TYPES;
 export const ATTENDANCE_METHODS = { HP: 'HP', MESIN: 'Mesin' } as const;
 export type AttendanceMethod = keyof typeof ATTENDANCE_METHODS;
+/** Religion — only for THR per holiday (M11 v0.12.3, T1). */
+export const RELIGIONS = ['ISLAM', 'KRISTEN', 'KATOLIK', 'HINDU', 'BUDDHA', 'KONGHUCU'] as const;
+export type Religion = (typeof RELIGIONS)[number];
+export const RELIGION_LABEL: Record<Religion, string> = { ISLAM: 'Islam', KRISTEN: 'Kristen', KATOLIK: 'Katolik', HINDU: 'Hindu', BUDDHA: 'Buddha', KONGHUCU: 'Konghucu' };
 export const PTKP_CODES = ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'] as const;
 export type PtkpCode = (typeof PTKP_CODES)[number];
 
@@ -34,6 +38,8 @@ export type HrEmployeeDto = {
   /** Direct supervisor (ADR-038: supervisors come from role + scope; this is the primary one). */
   supervisorId: string | null;
   employmentType: EmploymentType;
+  /** Optional; used only for THR per holiday. */
+  religion?: Religion | null;
   joinDate: string;
   /** PKWT: contract number in sequence, start and end. */
   contract: { no: number; start: string; end: string } | null;
@@ -64,6 +70,7 @@ export const employeeDraftSchema = z.object({
   contractEnd: z.iso.date().nullable().optional(),
   methods: z.array(z.enum(['HP', 'MESIN'])).min(1, 'Pilih minimal satu cara absen'),
   machinePin: z.string().regex(/^\d{1,8}$/).nullable().optional(),
+  religion: z.enum(RELIGIONS).nullable().optional(),
 });
 export type EmployeeDraftInput = z.input<typeof employeeDraftSchema>;
 
@@ -94,6 +101,7 @@ export const employeeUpdateSchema = z.object({
   machinePin: z.string().regex(/^\d{1,8}$/).nullable().optional(),
   active: z.boolean().optional(),
   leftOn: z.iso.date().nullable().optional(),
+  religion: z.enum(RELIGIONS).nullable().optional(),
   custom: z.record(z.string().max(48), customValue).optional(),
 });
 export type EmployeeUpdateInput = z.input<typeof employeeUpdateSchema>;

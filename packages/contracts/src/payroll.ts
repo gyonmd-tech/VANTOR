@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { moneyString } from './common';
+import { RELIGIONS, type Religion } from './hr';
 
 /**
  * M11 HRD-2 Penggajian (spec 2026-11-22, ADR-041). The engine lives in @vantor/payroll-core; these are
@@ -13,7 +14,7 @@ export type PayTaxMethod = (typeof TAX_METHODS)[number];
 export const COMPONENT_KINDS = ['FIXED', 'PER_DAY'] as const;
 export type PayComponentKind = (typeof COMPONENT_KINDS)[number];
 export const JKK_RISKS = ['SANGAT_RENDAH', 'RENDAH', 'SEDANG', 'TINGGI', 'SANGAT_TINGGI'] as const;
-export const RUN_KINDS = ['BULANAN', 'MINGGUAN'] as const;
+export const RUN_KINDS = ['BULANAN', 'MINGGUAN', 'THR', 'BONUS'] as const;
 export type PayRunKind = (typeof RUN_KINDS)[number];
 export const RUN_STATUSES = ['DRAF', 'MENUNGGU_PERSETUJUAN', 'DISETUJUI', 'DIBAYAR_SEBAGIAN', 'DIBAYAR', 'DITUTUP'] as const;
 export type PayRunStatus = (typeof RUN_STATUSES)[number];
@@ -114,6 +115,14 @@ export const payrollSettingsSchema = z.object({
   payDay: z.int().min(1).max(31),
   /** Staff with no shift in the period (they do not clock in): per-day allowances count every workday employed. */
   fullDaysWhenUnscheduled: z.boolean().default(true),
+  /** THR (v0.12.3, T2): holiday per religion by keyword in the HR holiday calendar, paid N days before, proposed M days ahead. */
+  thr: z
+    .object({
+      payDaysBefore: z.int().min(0).max(30),
+      proposeDaysAhead: z.int().min(7).max(90),
+      holidays: z.array(z.object({ religion: z.enum(RELIGIONS), keyword: z.string().trim().min(3).max(40) })).max(12),
+    })
+    .default({ payDaysBefore: 7, proposeDaysAhead: 30, holidays: [{ religion: 'ISLAM', keyword: 'Idul Fitri' }, { religion: 'KRISTEN', keyword: 'Natal' }, { religion: 'KATOLIK', keyword: 'Natal' }, { religion: 'HINDU', keyword: 'Nyepi' }, { religion: 'BUDDHA', keyword: 'Waisak' }, { religion: 'KONGHUCU', keyword: 'Imlek' }] }),
   /** Kasbon & loan rules (v0.12.2, Q1 B). */
   loans: z
     .object({
@@ -127,14 +136,19 @@ export const payrollSettingsSchema = z.object({
     .default({ kasbonPct: 50, kasbonPerYear: 2, loanTiers: [{ minMonths: 0, multiple: 0 }, { minMonths: 12, multiple: 2 }, { minMonths: 36, multiple: 4 }], maxTenor: 12, deferPerYear: 2, deferMaxMonths: 2 }),
 });
 export type PayrollSettings = z.infer<typeof payrollSettingsSchema>;
-export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = { absentDivisor: 25, latePerMinute: '1000.00', netFloorPct: 60, varianceAlertPct: 15, workWeek: 6, payDay: 28, fullDaysWhenUnscheduled: true, loans: { kasbonPct: 50, kasbonPerYear: 2, loanTiers: [{ minMonths: 0, multiple: 0 }, { minMonths: 12, multiple: 2 }, { minMonths: 36, multiple: 4 }], maxTenor: 12, deferPerYear: 2, deferMaxMonths: 2 } };
+export const DEFAULT_PAYROLL_SETTINGS: PayrollSettings = { absentDivisor: 25, latePerMinute: '1000.00', netFloorPct: 60, varianceAlertPct: 15, workWeek: 6, payDay: 28, fullDaysWhenUnscheduled: true, thr: { payDaysBefore: 7, proposeDaysAhead: 30, holidays: [{ religion: 'ISLAM', keyword: 'Idul Fitri' }, { religion: 'KRISTEN', keyword: 'Natal' }, { religion: 'KATOLIK', keyword: 'Natal' }, { religion: 'HINDU', keyword: 'Nyepi' }, { religion: 'BUDDHA', keyword: 'Waisak' }, { religion: 'KONGHUCU', keyword: 'Imlek' }] }, loans: { kasbonPct: 50, kasbonPerYear: 2, loanTiers: [{ minMonths: 0, multiple: 0 }, { minMonths: 12, multiple: 2 }, { minMonths: 36, multiple: 4 }], maxTenor: 12, deferPerYear: 2, deferMaxMonths: 2 } };
 
 export type TaxTableDto = { version: string; effectiveFrom: string; active: boolean; createdAt: string; data: unknown };
 
 // ── Siklus ───────────────────────────────────────────────────────────────────────────────────
+const targetList = z.array(z.object({ employeeId: z.uuid(), amount: z.string().regex(/^\d+(\.\d{1,2})?$/) })).max(2000);
 export const runCreateSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('BULANAN'), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Bulan YYYY-MM') }),
   z.object({ kind: z.literal('MINGGUAN'), weekStart: z.iso.date() }),
+  /** THR for one holiday (date in the HR holiday calendar). */
+  z.object({ kind: z.literal('THR'), holidayDate: z.iso.date(), payDate: z.iso.date() }),
+  /** Bonus from a rule over a period; `targets` = per-person values for a TARGET rule. */
+  z.object({ kind: z.literal('BONUS'), ruleId: z.uuid(), from: z.iso.date(), to: z.iso.date(), payDate: z.iso.date(), targets: targetList.default([]) }),
 ]);
 export type RunCreateInput = z.infer<typeof runCreateSchema>;
 
@@ -210,8 +224,11 @@ export type RunDto = {
   paidAt: string | null;
   /** Why the last approval was rejected (run is back in DRAF). */
   rejectNote: string | null;
+  meta: RunMetaDto;
 };
 /** `approverGaps`: approval levels whose role has no active user — a submission would wait forever (TD-75). */
+/** What a THR/BONUS run is about (null for salary runs). */
+export type RunMetaDto = { title: string; holidayName?: string; religions?: Religion[]; ruleId?: string; ruleName?: string; payDate?: string; from?: string; to?: string } | null;
 export type RunDetailDto = RunDto & { lines: RunLineDto[]; amountsVisible: boolean; approverGaps: string[] };
 
 // ── Pembayaran ───────────────────────────────────────────────────────────────────────────────
@@ -320,3 +337,28 @@ export type LoanDto = {
   defersThisYear: number;
 };
 export type MyLoansDto = { loans: LoanDto[]; limits: { kasbonMax: string; loanMax: string; maxTenor: number; kasbonLeft: number; tenureMonths: number } | null };
+
+// ── THR & bonus (v0.12.3) ────────────────────────────────────────────────────────────────────
+export const BONUS_KINDS = ['MULTIPLE', 'ATTENDANCE', 'TARGET', 'SALES'] as const;
+export type BonusKind = (typeof BONUS_KINDS)[number];
+export const BONUS_KIND_LABEL: Record<BonusKind, string> = { MULTIPLE: '× bulan gaji', ATTENDANCE: 'Kehadiran penuh', TARGET: 'Insentif target', SALES: 'Insentif penjualan' };
+
+export const bonusRuleInputSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('MULTIPLE'), name: label, config: z.object({ multiples: z.record(z.string(), z.number().min(0).max(24)), minTenureMonths: z.int().min(0).max(600) }) }),
+  z.object({ kind: z.literal('ATTENDANCE'), name: label, config: z.object({ amount: money, noLate: z.boolean() }) }),
+  z.object({ kind: z.literal('TARGET'), name: label, config: z.object({ note: z.string().trim().max(200).default('') }) }),
+  z.object({ kind: z.literal('SALES'), name: label, config: z.object({ group: z.enum(['SALESMAN', 'KASIR']), tiers: z.array(z.object({ from: z.number().min(0), pct: z.number().min(0).max(100) })).min(1).max(10) }) }),
+]);
+export type BonusRuleInput = z.infer<typeof bonusRuleInputSchema>;
+export type BonusRuleDto = BonusRuleInput & { id: string; active: boolean; createdAt: string };
+
+export const bonusPreviewSchema = z.object({ ruleId: z.uuid(), from: z.iso.date(), to: z.iso.date(), targets: targetList.default([]) });
+export type BonusPreviewInput = z.infer<typeof bonusPreviewSchema>;
+/** One person in a bonus preview: why and how much (amount null when the viewer may not see amounts). */
+export type BonusPreviewRowDto = { employeeId: string; name: string; branchCode: string; basis: string; amount: string | null };
+export type BonusPreviewDto = { rule: BonusRuleDto; rows: BonusPreviewRowDto[]; total: string | null; skipped: { name: string; reason: string }[] };
+export const bonusToMonthlySchema = bonusPreviewSchema.extend({ runId: z.uuid() });
+export type BonusToMonthlyInput = z.infer<typeof bonusToMonthlySchema>;
+
+/** A holiday coming up that has no THR cycle yet (T3). */
+export type ThrProposalDto = { holidayDate: string; holidayName: string; religions: Religion[]; payDate: string; people: number; missingReligion: number; runId: string | null };

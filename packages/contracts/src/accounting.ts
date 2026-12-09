@@ -60,6 +60,7 @@ export const MAPPING_KEYS = {
   SALARY_PAYABLE: 'Utang gaji',
   BPJS_PAYABLE: 'Utang BPJS',
   PPH21_PAYABLE: 'Utang PPh 21',
+  BONUS_EXPENSE: 'Beban THR & bonus',
 } as const;
 export type MappingKey = keyof typeof MAPPING_KEYS;
 

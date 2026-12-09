@@ -4,6 +4,9 @@ import { z } from 'zod';
 import {
   adjustmentInputSchema,
   BANK_FORMATS,
+  bonusPreviewSchema,
+  bonusRuleInputSchema,
+  bonusToMonthlySchema,
   gradeInputSchema,
   P,
   payPaymentCreateSchema,
@@ -12,6 +15,12 @@ import {
   payrollSettingsSchema,
   runCreateSchema,
   type AdjustmentInput,
+  type BonusPreviewDto,
+  type BonusPreviewInput,
+  type BonusRuleDto,
+  type BonusRuleInput,
+  type BonusToMonthlyInput,
+  type ThrProposalDto,
   type GradeDto,
   type GradeInput,
   type PayPaymentCreateInput,
@@ -29,6 +38,7 @@ import { CurrentActor, RequirePermission, type Actor } from '../../platform/auth
 import { PayrollSettingsService } from './settings.service.js';
 import { PayrollRunsService } from './runs.service.js';
 import { PayrollPaymentsService } from './payments.service.js';
+import { PayrollIrregularService } from './irregular.service.js';
 
 const uuid = { schema: z.uuid() };
 const checkSchema = z.object({ checked: z.boolean() });
@@ -41,6 +51,7 @@ export class PayrollController {
     private readonly settings: PayrollSettingsService,
     private readonly runs: PayrollRunsService,
     private readonly payments: PayrollPaymentsService,
+    private readonly irregular: PayrollIrregularService,
   ) {}
 
   // ── Pengaturan ──
@@ -96,6 +107,51 @@ export class PayrollController {
   @RequirePermission(P.payroll.settings)
   saveProfile(@CurrentActor() a: Actor, @Body({ schema: payProfileInputSchema }) body: PayProfileInput): Promise<PayProfileDto> {
     return this.settings.saveProfile(a, body);
+  }
+
+  // ── THR & bonus (v0.12.3) ──
+  @Get('thr/proposals')
+  @RequirePermission(P.payroll.view)
+  thrProposals(@CurrentActor() a: Actor): Promise<ThrProposalDto[]> {
+    return this.irregular.thrProposals(a);
+  }
+
+  @Get('bonus-rules')
+  @RequirePermission(P.payroll.view)
+  bonusRules(@CurrentActor() a: Actor): Promise<BonusRuleDto[]> {
+    return this.irregular.rules(a);
+  }
+
+  @Post('bonus-rules')
+  @RequirePermission(P.payroll.settings)
+  createBonusRule(@CurrentActor() a: Actor, @Body({ schema: bonusRuleInputSchema }) body: BonusRuleInput): Promise<BonusRuleDto> {
+    return this.irregular.saveRule(a, null, body);
+  }
+
+  @Put('bonus-rules/:id')
+  @RequirePermission(P.payroll.settings)
+  updateBonusRule(@CurrentActor() a: Actor, @Param('id', uuid) id: string, @Body({ schema: bonusRuleInputSchema }) body: BonusRuleInput): Promise<BonusRuleDto> {
+    return this.irregular.saveRule(a, id, body);
+  }
+
+  @Delete('bonus-rules/:id')
+  @HttpCode(204)
+  @RequirePermission(P.payroll.settings)
+  archiveBonusRule(@CurrentActor() a: Actor, @Param('id', uuid) id: string): Promise<void> {
+    return this.irregular.archiveRule(a, id);
+  }
+
+  @Post('bonus/preview')
+  @HttpCode(200)
+  @RequirePermission(P.payroll.prepare)
+  bonusPreview(@CurrentActor() a: Actor, @Body({ schema: bonusPreviewSchema }) body: BonusPreviewInput): Promise<BonusPreviewDto> {
+    return this.irregular.preview(a, body);
+  }
+
+  @Post('bonus/to-monthly')
+  @RequirePermission(P.payroll.prepare)
+  bonusToMonthly(@CurrentActor() a: Actor, @Body({ schema: bonusToMonthlySchema }) body: BonusToMonthlyInput): Promise<RunDetailDto> {
+    return this.runs.bonusToMonthly(a, body);
   }
 
   // ── Siklus ──
