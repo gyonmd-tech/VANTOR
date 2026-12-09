@@ -9,6 +9,7 @@ import { IconPlus } from '@/components/icons';
 import { Segmented, Switch, TabStrip } from '@/features/hr/ui';
 import { useGrades, usePayrollAccess, usePayrollSettings, useSaveGrade, useSaveSettings, useTaxTables } from '../data';
 import { card, errText, NoAccess, rp } from '../ui';
+import { BonusSettings } from './bonus-settings';
 
 type Tariffs = {
   version: string;
@@ -22,7 +23,7 @@ const rpN = (n: number) => rp(String(n));
 /** Pengaturan › Penggajian: salary structure per grade, statutory tariffs, and the calculation rules. */
 export function PayrollSettingsView() {
   const access = usePayrollAccess();
-  const [tab, setTab] = useState<'struktur' | 'tarif' | 'aturan' | 'pinjaman'>('struktur');
+  const [tab, setTab] = useState<'struktur' | 'tarif' | 'aturan' | 'pinjaman' | 'bonus'>('struktur');
   if (access.ready && !access.view) return <NoAccess />;
   return (
     <div className="flex flex-col gap-3">
@@ -44,9 +45,10 @@ export function PayrollSettingsView() {
           { key: 'tarif', label: 'Tarif BPJS & PPh 21' },
           { key: 'aturan', label: 'Aturan hitung' },
           { key: 'pinjaman', label: 'Kasbon & pinjaman' },
+          { key: 'bonus', label: 'Bonus & THR' },
         ]}
       />
-      {tab === 'struktur' ? <Structure canEdit={access.settings} /> : tab === 'tarif' ? <TariffView /> : tab === 'pinjaman' ? <LoanRules canEdit={access.settings} /> : <Rules canEdit={access.settings} />}
+      {tab === 'struktur' ? <Structure canEdit={access.settings} /> : tab === 'tarif' ? <TariffView /> : tab === 'pinjaman' ? <LoanRules canEdit={access.settings} /> : tab === 'bonus' ? <BonusSettings canEdit={access.settings} /> : <Rules canEdit={access.settings} />}
     </div>
   );
 }

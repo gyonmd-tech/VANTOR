@@ -2,7 +2,7 @@
 
 import clsx from 'clsx';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ATTENDANCE_METHODS, EMPLOYMENT_TYPES, LEDGER_KINDS, REQUEST_KINDS, sensitiveAccess, type HrDayStatus } from '@vantor/contracts';
+import { RELIGION_LABEL, ATTENDANCE_METHODS, EMPLOYMENT_TYPES, LEDGER_KINDS, REQUEST_KINDS, sensitiveAccess, type HrDayStatus } from '@vantor/contracts';
 import { Badge } from '@/components/ui';
 import { useAttendanceRange, useCreateAccount, useEmployee, useHrLookups, useHrRequests, useLeaveLedger, useReveal, useViewerRole } from '../../data';
 import { avatarColor, dayName, daysBetween, fmtDate, initialsOf, monthName, tenureLabel } from '../../format';
@@ -199,7 +199,7 @@ export function EmployeePanel({ id, position, onPrev, onNext, onClose, onAction 
             </div>
           </div>
         ) : tab === 'diri' ? (
-          <Rows rows={[['Nama lengkap', e.name], ['Jenis kelamin', e.gender === 'L' ? 'Laki-laki' : 'Perempuan'], ['Tanggal lahir', fmtDate(e.birthDate)], ['No. HP', e.phone], ['Email', e.email ?? '—'], ['Alamat', <Sensitive key="a" employeeId={e.id} kind="ALAMAT" value={e.sensitive.address} />], ['NIK (KTP)', <Sensitive key="n" employeeId={e.id} kind="NIK" value={e.sensitive.nik} />], ['NPWP', e.sensitive.npwp ?? 'belum ada'], ['PTKP', e.sensitive.ptkp], ...custom(e, lookups.data?.customFields ?? [], 'DIRI')]} />
+          <Rows rows={[['Nama lengkap', e.name], ['Jenis kelamin', e.gender === 'L' ? 'Laki-laki' : 'Perempuan'], ['Tanggal lahir', fmtDate(e.birthDate)], ['No. HP', e.phone], ['Email', e.email ?? '—'], ['Alamat', <Sensitive key="a" employeeId={e.id} kind="ALAMAT" value={e.sensitive.address} />], ['NIK (KTP)', <Sensitive key="n" employeeId={e.id} kind="NIK" value={e.sensitive.nik} />], ['NPWP', e.sensitive.npwp ?? 'belum ada'], ['PTKP', e.sensitive.ptkp], ['Agama', e.religion ? RELIGION_LABEL[e.religion] : 'belum diisi'], ...custom(e, lookups.data?.customFields ?? [], 'DIRI')]} />
         ) : tab === 'pekerjaan' ? (
           <Rows rows={[['Departemen', e.departmentName], ['Jabatan · level', `${e.positionName} · ${e.level}`], ['Cabang', e.branchCode], ['Atasan langsung', e.supervisorName ?? '—'], ['Status', EMPLOYMENT_TYPES[e.employmentType]], ['Tanggal masuk', fmtDate(e.joinDate)], ['Cara absen', e.methods.map((m) => ATTENDANCE_METHODS[m]).join(' & ')], ['ID di mesin', e.machinePin ?? '—'], ['Akun Vantor', e.hasAccount ? 'Sudah punya' : 'Belum'], ...custom(e, lookups.data?.customFields ?? [], 'PEKERJAAN')]} />
         ) : tab === 'dokumen' ? (

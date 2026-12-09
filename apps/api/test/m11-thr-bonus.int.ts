@@ -91,12 +91,15 @@ describe('THR (v0.12.3)', () => {
 
   it('usulan THR: hari raya dalam 30 hari ke depan yang belum punya siklus', async () => {
     const today = new Date(Date.now() + 7 * 3_600_000);
-    const soon = new Date(today.getTime() + (10 + (Date.now() % 15)) * 86_400_000).toISOString().slice(0, 10);
+    const soon = new Date(today.getTime() + (27 + (Date.now() % 3)) * 86_400_000).toISOString().slice(0, 10);
+    // A holiday near today changes other tests' leave days: remove it (and leftovers of earlier runs) right after.
+    await prisma.hrHoliday.deleteMany({ where: { companyId, name: { startsWith: 'Hari Raya Waisak TB' } } });
     await prisma.hrHoliday.upsert({ where: { companyId_date: { companyId, date: new Date(`${soon}T00:00:00Z`) } }, create: { companyId, date: new Date(`${soon}T00:00:00Z`), name: `Hari Raya Waisak ${RUN}`, kind: 'NASIONAL' }, update: { name: `Hari Raya Waisak ${RUN}` } });
     const p = (await hrd.agent.get('/api/v1/payroll/thr/proposals').expect(200)).body as ThrProposalDto[];
     const x = p.find((y) => y.holidayDate === soon)!;
     expect(x).toMatchObject({ religions: ['BUDDHA'], runId: null });
     expect(x.missingReligion).toBeGreaterThan(0);
+    await prisma.hrHoliday.delete({ where: { companyId_date: { companyId, date: new Date(`${soon}T00:00:00Z`) } } });
   });
 
   it('siklus THR: hanya agama yang cocok; 1× upah, prorata masa kerja; PPh selisih TER', async () => {

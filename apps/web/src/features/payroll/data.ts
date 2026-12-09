@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { P, type AdjustmentInput, type BankFormat, type GradeDto, type LoanDeferInput, type LoanDisburseInput, type LoanDisburseMarkInput, type LoanDto, type LoanPrepayInput, type LoanRequestInput, type LoanStatus, type MyLoansDto, type MySlipDetailDto, type MySlipsDto, type SlipPinSetInput, type GradeInput, type PayAdjustmentDto, type PayCashAccountDto, type PayPaymentCreateInput, type PayPaymentDto, type PayPaymentMarkInput, type PayProfileDto, type PayProfileInput, type PayProfileRowDto, type PayrollSettings, type RunCreateInput, type RunDetailDto, type RunDto, type TaxTableDto } from '@vantor/contracts';
+import { P, type AdjustmentInput, type BankFormat, type BonusPreviewDto, type BonusPreviewInput, type BonusRuleDto, type BonusRuleInput, type BonusToMonthlyInput, type GradeDto, type LoanDeferInput, type Religion, type ThrProposalDto, type LoanDisburseInput, type LoanDisburseMarkInput, type LoanDto, type LoanPrepayInput, type LoanRequestInput, type LoanStatus, type MyLoansDto, type MySlipDetailDto, type MySlipsDto, type SlipPinSetInput, type GradeInput, type PayAdjustmentDto, type PayCashAccountDto, type PayPaymentCreateInput, type PayPaymentDto, type PayPaymentMarkInput, type PayProfileDto, type PayProfileInput, type PayProfileRowDto, type PayrollSettings, type RunCreateInput, type RunDetailDto, type RunDto, type TaxTableDto } from '@vantor/contracts';
 import { api } from '@/lib/api';
 import { useMe } from '@/features/auth/use-me';
 
@@ -73,6 +73,16 @@ export const useDecideLoanRequest = () => {
   const qc = useQueryClient();
   return useMutation({ mutationFn: ({ id, decision, note }: { id: string; decision: 'SETUJU' | 'TOLAK'; note?: string }) => api(`/absensi/requests/${id}/decide`, { method: 'POST', body: { decision, note } }), onSuccess: () => qc.invalidateQueries() });
 };
+
+/** THR & bonus (v0.12.3). */
+export const useThrProposals = () => useQuery({ queryKey: ['payroll', 'thr-proposals'], queryFn: () => api<ThrProposalDto[]>('/payroll/thr/proposals') });
+export const useBonusRules = () => useQuery({ queryKey: ['payroll', 'bonus-rules'], queryFn: () => api<BonusRuleDto[]>('/payroll/bonus-rules') });
+export const useSaveBonusRule = () => usePayrollMutation(({ id, input }: { id: string | null; input: BonusRuleInput }) => api<BonusRuleDto>(id ? `/payroll/bonus-rules/${id}` : '/payroll/bonus-rules', { method: id ? 'PUT' : 'POST', body: input }));
+export const useArchiveBonusRule = () => usePayrollMutation((id: string) => api<void>(`/payroll/bonus-rules/${id}`, { method: 'DELETE' }));
+export const usePreviewBonus = () => useMutation({ mutationFn: (i: BonusPreviewInput) => api<BonusPreviewDto>('/payroll/bonus/preview', { method: 'POST', body: i }) });
+export const useBonusToMonthly = () => usePayrollMutation((i: BonusToMonthlyInput) => api<RunDetailDto>('/payroll/bonus/to-monthly', { method: 'POST', body: i }));
+/** Religion lives on the HR employee (needs hr.employee.manage). */
+export const useSetReligion = () => usePayrollMutation(({ employeeId, religion }: { employeeId: string; religion: Religion | null }) => api(`/hr/employees/${employeeId}`, { method: 'PATCH', body: { religion } }));
 
 /** Bank upload file: fetched with the session cookie, saved by the browser (never stored server-side). */
 export async function downloadBankFile(paymentId: string, format: BankFormat, path = 'payroll/payments'): Promise<void> {

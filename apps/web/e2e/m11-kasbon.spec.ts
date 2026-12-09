@@ -58,7 +58,7 @@ test('kasbon: HP → atasan → HR → Keuangan → cair → berjalan', async ({
 
   // Lift the yearly kasbon quota for this run (restored at the end); clear an earlier unfinished kasbon.
   const before = (await (await req.get('/api/v1/payroll/settings')).json()) as { loans: { kasbonPerYear: number } };
-  await req.put('/api/v1/payroll/settings', { data: { ...before, loans: { ...before.loans, kasbonPerYear: 99 } }, headers: h });
+  expect((await req.put('/api/v1/payroll/settings', { data: { ...before, loans: { ...before.loans, kasbonPerYear: 99 } }, headers: h })).status()).toBe(200);
   try {
     // An unfinished kasbon from an earlier run would block a new one: withdraw it, or pay it off.
     const dr = await pwRequest.newContext({ baseURL: test.info().project.use.baseURL });

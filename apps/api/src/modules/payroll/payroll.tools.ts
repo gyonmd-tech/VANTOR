@@ -6,6 +6,7 @@ import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { runLabel } from './runs.service.js';
 import { PayrollSlipsService } from './slips.service.js';
 import { PayrollLoansService } from './loans.service.js';
+import { PayrollIrregularService } from './irregular.service.js';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const at = () => new Date().toISOString();
@@ -22,6 +23,7 @@ export class PayrollAssistantTools implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly slips: PayrollSlipsService,
     private readonly loans: PayrollLoansService,
+    private readonly irregular: PayrollIrregularService,
   ) {}
 
   onModuleInit(): void {
@@ -72,6 +74,29 @@ export class PayrollAssistantTools implements OnModuleInit {
           return {
             data: { jumlah_slip: s.slips.length, slip_terbaru: last ? { periode: last.label, dibayar: last.paidAt?.slice(0, 10) ?? null, belum_dibuka: last.isNew } : null, slip_baru: s.slips.filter((x) => x.isNew).length, pin_sudah_dibuat: s.hasPin, catatan: 'Nominal gaji dibuka sendiri di Absensi › Slip gaji dengan PIN.' },
             source: { label: 'Absensi › Slip gaji', path: '/absensi/slip', dataAt: at() },
+          };
+        },
+      }),
+      defineTool({
+        name: 'thr_bonus_ringkas',
+        description: 'Ringkasan siklus THR & bonus (terbaru dulu): judul, status, jumlah karyawan, total bruto, PPh 21, dan biaya perusahaan; plus hari raya mendatang yang belum punya siklus THR. Hanya agregat, tanpa nama.',
+        permission: P.payroll.view,
+        input: z.object({}),
+        step: 'Merangkum THR & bonus…',
+        run: async (a) => {
+          const runs = await this.prisma.payRun.findMany({ where: { companyId: a.companyId, kind: { in: ['THR', 'BONUS'] } }, orderBy: { periodTo: 'desc' }, take: 8 });
+          const proposals = await this.irregular.thrProposals(a);
+          const n = (v: string | undefined) => Math.round(Number(v ?? 0));
+          return {
+            data: {
+              siklus: runs.map((r) => {
+                const t = r.totals as RunTotalsDto;
+                return { jenis: r.kind, judul: runLabel(r.kind, ymd(r.periodFrom), ymd(r.periodTo), r.meta), status: RUN_STATUS_LABEL[r.status as PayRunStatus], tanggal_bayar: ymd(r.periodTo), karyawan: t.people ?? 0, bruto: n(t.gross), pph21: n(t.pph21), biaya_perusahaan: n(t.employerCost) };
+              }),
+              thr_mendatang: proposals.filter((p) => !p.runId).map((p) => ({ hari_raya: p.holidayName, tanggal: p.holidayDate, bayar_paling_lambat: p.payDate, karyawan_berhak: p.people, agama_belum_diisi: p.missingReligion })),
+              mata_uang: 'IDR',
+            },
+            source: { label: 'HRD › Penggajian', path: '/hrd/penggajian', dataAt: at() },
           };
         },
       }),

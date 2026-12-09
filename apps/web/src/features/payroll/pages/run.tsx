@@ -82,7 +82,7 @@ export function PayrollRunView({ id }: { id: string }) {
             <RunStatusPill status={r.status} />
           </div>
           <p className="text-xs text-muted">
-            {r.kind === 'BULANAN' ? 'Bulanan · dari rekap kehadiran yang dikunci' : 'Mingguan · pekerja harian'} · tarif TER & BPJS versi {r.tariffVersion}
+            {r.kind === 'BULANAN' ? 'Bulanan · dari rekap kehadiran yang dikunci' : r.kind === 'MINGGUAN' ? 'Mingguan · pekerja harian' : r.kind === 'THR' ? `THR · bayar ${r.meta?.payDate ?? r.periodTo} · PPh selisih TER, tanpa BPJS` : `Bonus · periode ${r.meta?.from ?? ''} – ${r.meta?.to ?? ''} · bayar ${r.meta?.payDate ?? r.periodTo}`} · tarif TER & BPJS versi {r.tariffVersion}
           </p>
         </div>
         {draft && access.prepare ? (

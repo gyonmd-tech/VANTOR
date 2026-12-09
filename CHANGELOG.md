@@ -4,6 +4,40 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.12.3] — 2026-12-09 — THR & bonus
+
+### Ditambahkan
+- **Agama karyawan** (opsional), dipakai hanya untuk THR per hari raya:
+  - Diisi di form Tambah karyawan dan di panel Profil gaji.
+  - Tampil di panel karyawan HRD.
+- **THR per hari raya:**
+  - **Pengenalan hari raya:** Idul Fitri, Natal, Nyepi, Waisak, Imlek dikenali dari kalender libur HRD.
+  - **Usulan otomatis:** muncul di dasbor Penggajian 30 hari sebelumnya, lengkap dengan jumlah karyawan berhak dan karyawan yang agamanya belum diisi.
+  - **Besaran:** masa kerja ≥ 12 bulan = 1× upah (pokok + tunjangan tetap), 1–12 bulan prorata, < 1 bulan tidak dapat.
+  - **Pekerja harian:** memakai rata-rata upah bulanan 12 bulan terakhir.
+  - **Pembayaran:** dibayar H-7 (bisa diatur), tanpa BPJS.
+- **Bonus berbasis aturan** (Struktur & tarif › Bonus & THR):
+  - **× bulan gaji:** per golongan, dengan masa kerja minimal.
+  - **Kehadiran penuh:** untuk yang tanpa alpa (dan tanpa telat bila dipilih).
+  - **Insentif target:** nilai per orang ditempel dari Excel saat membuat bonus.
+  - **Insentif penjualan:** dari omzet salesman (faktur − retur) atau kasir (struk − retur), dengan tarif persen bertingkat per lapis.
+- **Pratinjau bonus:**
+  - Menunjukkan siapa dapat berapa beserta dasarnya, dan siapa yang tidak dapat serta alasannya.
+  - Setelah itu dibayar lewat **siklus bonus** tersendiri, atau dimasukkan sebagai penyesuaian kena pajak ke **siklus bulanan yang masih draf**.
+- **Siklus THR & bonus:** memakai alur yang sama dengan gaji (cek, persetujuan, pembayaran + file bank, slip di HP dengan PIN).
+- **Asisten AI:** `thr_bonus_ringkas` (agregat tanpa nama, termasuk THR yang akan datang).
+
+### Diubah
+- **PPh 21 atas THR & bonus:** dihitung dengan selisih TER, yaitu TER atas (gaji bulan itu + THR/bonus) dikurangi TER atas gaji bulan itu. Gross-up mengikuti profil. Hitungan setahun Desember ikut memperhitungkan THR & bonus.
+- **Jurnal:** THR & bonus dicatat ke akun baru **6-1140 Beban THR & Bonus**.
+- **Karyawan yang keluar:** sisa cicilan kasbon/pinjamannya ikut dipotong dari THR/bonus di bulan keluar.
+- **Jatah kasbon per tahun:** bisa diatur sampai 99×.
+
+### Catatan upgrade
+- Jalankan migrasi (`pnpm db:migrate` / `db:deploy`); ada 1 migrasi baru (kolom agama karyawan, data siklus THR/bonus, tabel aturan bonus).
+- **Agama karyawan:** isi agar karyawan masuk siklus THR. Karyawan yang agamanya kosong tidak ikut dan ditandai di usulan.
+- **Kalender libur HRD:** nama hari raya perlu memuat kata kuncinya (bisa diubah di Bonus & THR).
+
 ## [0.12.2] — 2026-11-28 — Kasbon & pinjaman karyawan
 
 ### Ditambahkan

@@ -101,7 +101,7 @@ export type PayProfileDto = {
 };
 
 /** One active employee with their current salary profile (null = not set up yet). */
-export type PayProfileRowDto = { employeeId: string; code: string; name: string; branchCode: string; departmentName: string; positionName: string; employmentType: string; profile: PayProfileDto | null };
+export type PayProfileRowDto = { employeeId: string; code: string; name: string; branchCode: string; departmentName: string; positionName: string; employmentType: string; religion: Religion | null; profile: PayProfileDto | null };
 
 // ── Pengaturan ───────────────────────────────────────────────────────────────────────────────
 export const payrollSettingsSchema = z.object({
@@ -127,7 +127,7 @@ export const payrollSettingsSchema = z.object({
   loans: z
     .object({
       kasbonPct: z.int().min(0).max(100),
-      kasbonPerYear: z.int().min(0).max(12),
+      kasbonPerYear: z.int().min(0).max(99),
       loanTiers: z.array(z.object({ minMonths: z.int().min(0).max(600), multiple: z.number().min(0).max(24) })).min(1).max(8),
       maxTenor: z.int().min(1).max(60),
       deferPerYear: z.int().min(0).max(12),
