@@ -58,6 +58,9 @@ export type AnnualInput = {
   ptkp: PtkpStatus;
   /** PPh 21 already withheld Jan–Nov (or until the month before leaving). */
   withheld: Amount;
+  /** Neto and PPh 21 from earlier employers this year (their 1721-A1, R6). */
+  priorNeto?: Amount;
+  priorWithheld?: Amount;
 };
 
 export type AnnualResult = { biayaJabatan: Money; neto: Money; ptkp: Money; pkp: Money; taxYear: Money; due: Money };
@@ -73,10 +76,10 @@ export function pph21Annual(a: AnnualInput, t: Tariffs = TARIFFS_2026): AnnualRe
   const bj = roundRp(Money.of(Math.min(num(gross.percent(t.biayaJabatan.rate)), bjCap)));
   const neto = gross.minus(bj).minus(M(a.pensionContribYear));
   const ptkp = Money.of(ptkpAmount(a.ptkp, t));
-  const raw = neto.minus(ptkp);
+  const raw = neto.plus(M(a.priorNeto ?? 0)).minus(ptkp);
   const pkp = raw.isNegative() ? Money.zero() : Money.of(raw.raw.dividedBy(1000).floor().times(1000));
   const taxYear = pasal17(pkp, t);
-  return { biayaJabatan: bj, neto: roundRp(neto), ptkp, pkp, taxYear, due: taxYear.minus(M(a.withheld)) };
+  return { biayaJabatan: bj, neto: roundRp(neto), ptkp, pkp, taxYear, due: taxYear.minus(M(a.priorWithheld ?? 0)).minus(M(a.withheld)) };
 }
 
 /**
