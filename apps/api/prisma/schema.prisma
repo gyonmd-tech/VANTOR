@@ -3133,6 +3133,77 @@ model PaySlipPin {
   @@schema("payroll")
 }
 
+/// v0.12.4 R1: the company as tax withholder (pemotong). Signer identity sealed (TX-R05).
+model PayTaxSetting {
+  companyId String   @id @map("company_id") @db.Uuid
+  npwp      String?  @db.VarChar(16)
+  /// sealed JSON { name, id, title }
+  signerEnc String?  @map("signer_enc")
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("tax_settings")
+  @@schema("payroll")
+}
+
+/// v0.12.4 R1: NITKU per branch (22 digits).
+model PayTaxBranch {
+  branchId  String @id @map("branch_id") @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  nitku     String @db.VarChar(22)
+
+  @@index([companyId])
+  @@map("tax_branches")
+  @@schema("payroll")
+}
+
+/// v0.12.4 R1: 1721-A1 numbering per year (never goes backwards).
+model PayTaxNumbering {
+  companyId String @map("company_id") @db.Uuid
+  year      Int
+  prefix    String @db.VarChar(16)
+  lastSeq   Int    @default(0) @map("last_seq")
+
+  @@id([companyId, year])
+  @@map("tax_numbering")
+  @@schema("payroll")
+}
+
+/// v0.12.4 R6: income from an earlier employer in the same tax year (sealed, TX-R05).
+model PayPriorIncome {
+  id         String   @id @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  year       Int
+  /// sealed JSON { employer, npwp, fromMonth, toMonth, neto, withheld, slipNo }
+  dataEnc    String   @map("data_enc")
+  createdBy  String   @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([companyId, employeeId, year])
+  @@map("prior_income")
+  @@schema("payroll")
+}
+
+/// v0.12.4 R4: issued 1721-A1 per employee × year × revision (TX-R02: frozen once issued).
+model PayTaxSlip {
+  id         String    @id @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  year       Int
+  revision   Int       @default(0)
+  no         String    @db.VarChar(32)
+  runId      String    @map("run_id") @db.Uuid
+  /// sealed JSON: form fields, identity snapshot, withholder snapshot
+  dataEnc    String    @map("data_enc")
+  issuedAt   DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  viewedAt   DateTime? @map("viewed_at") @db.Timestamptz(6)
+
+  @@unique([companyId, employeeId, year, revision])
+  @@index([companyId, year])
+  @@map("tax_slips")
+  @@schema("payroll")
+}
+
 /// Kasbon or loan of one employee (v0.12.2, LN-R02: amounts sealed).
 model PayLoan {
   id          String    @id @db.Uuid

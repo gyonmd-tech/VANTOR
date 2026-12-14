@@ -4,6 +4,38 @@ Semua perubahan penting dicatat di sini. Format mengikuti [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.12.4] — 2026-12-14 — Laporan penggajian & pajak tahunan (1721-A1)
+
+### Ditambahkan
+- **Penggajian › Laporan & pajak** (menu baru):
+  - **Ringkasan:** tren biaya tenaga kerja 12 bulan dan sorotan perubahan besar (> 20% dan > Rp1 jt) dibanding bulan lalu, lengkap dengan penyebabnya.
+  - **Biaya gaji:** per cabang, departemen, atau golongan untuk rentang bulan; per komponen (pokok, tunjangan, lembur, THR & bonus, BPJS perusahaan, tunjangan PPh), dengan banding bulan lalu dan unduhan Excel.
+  - **BPJS:** iuran per program (Kesehatan, JHT, JP, JKK, JKM), bagian perusahaan dan karyawan, per cabang.
+  - **PPh 21 masa:** per karyawan per bulan; unduh rekap Excel dan **templat Coretax BPMP**, bisa per cabang (NITKU).
+  - **1721-A1:** daftar yang sudah dan belum terbit beserta alasannya; unduh **templat Coretax BPA1**, PDF per orang, atau semua PDF dalam ZIP.
+- **1721-A1 otomatis:**
+  - Terbit saat gaji Desember (atau gaji terakhir karyawan keluar) ditandai dibayar dan datanya lengkap; nomor urut per tahun.
+  - Bila angkanya berubah sesudah terbit (misalnya bonus Desember), terbit **pembetulan** dengan nomor yang sama.
+- **Cek kelengkapan data pajak:** NPWP perusahaan, penandatangan, NITKU cabang, NIK karyawan, dan PTKP. Unduhan Coretax dan penerbitan 1721-A1 ditahan sampai lengkap; daftar kekurangan menautkan ke tempat mengisinya.
+- **Struktur & tarif › Pemotong pajak:** NPWP perusahaan, NITKU per cabang, penandatangan (NIK disegel), dan nomor bukti potong (tidak bisa mundur).
+- **Profil gaji › Pemberi kerja sebelumnya:** penghasilan neto dan PPh 21 dari 1721-A1 kantor lama karyawan yang pindah tahun ini, dipakai di hitungan pajak Desember.
+- **Slip gaji di HP:** kartu 1721-A1 per tahun dengan penanda baru, dibuka dengan PIN slip, ringkasan angka, dan unduh PDF.
+- **Dasbor HRD:** kartu biaya tenaga kerja bulan terakhir, dibanding bulan sebelumnya.
+- **Asisten AI:**
+  - `biaya_gaji`: kelompok di bawah 3 orang disamarkan.
+  - `pph21_masa`
+  - `status_1721a1`
+
+### Diubah
+- **Hitungan setahun (Desember/bulan keluar):** ikut menghitung THR/bonus yang dibayar di bulan yang sama dan penghasilan dari pemberi kerja sebelumnya.
+  - Kelebihan potong dari kantor lama tidak dikembalikan; yang dikembalikan hanya PPh yang dipotong perusahaan sendiri.
+- **Siklus Desember yang angkanya basi** (misalnya THR Natal disetujui sesudah Desember dihitung) diberi spanduk "perlu dihitung ulang" dan tidak bisa diajukan sebelum dihitung ulang (TD-82 selesai).
+
+### Catatan upgrade
+- Jalankan migrasi; ada 1 migrasi baru (5 tabel di skema `payroll`).
+- **Isi tab Pemotong pajak** sebelum Desember.
+- **Kolom templat Coretax (BPMP/BPA1)** disusun dari templat DJP yang diketahui, belum diuji impor. Lakukan satu impor uji di Coretax sebelum dipakai rutin.
+
 ## [0.12.3] — 2026-12-09 — THR & bonus
 
 ### Ditambahkan

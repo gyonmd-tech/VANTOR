@@ -228,8 +228,23 @@ export type RunDto = {
 };
 /** `approverGaps`: approval levels whose role has no active user — a submission would wait forever (TD-75). */
 /** What a THR/BONUS run is about (null for salary runs). */
-export type RunMetaDto = { title: string; holidayName?: string; religions?: Religion[]; ruleId?: string; ruleName?: string; payDate?: string; from?: string; to?: string } | null;
-export type RunDetailDto = RunDto & { lines: RunLineDto[]; amountsVisible: boolean; approverGaps: string[] };
+export type RunMetaDto = {
+  title: string;
+  holidayName?: string;
+  religions?: Religion[];
+  ruleId?: string;
+  ruleName?: string;
+  payDate?: string;
+  from?: string;
+  to?: string;
+} | null;
+export type RunDetailDto = RunDto & {
+  lines: RunLineDto[];
+  amountsVisible: boolean;
+  approverGaps: string[];
+  /** v0.12.4 TX-R04: why the annual settlement must be recalculated (null = up to date). */ needsRecalc:
+    string | null;
+};
 
 // ── Pembayaran ───────────────────────────────────────────────────────────────────────────────
 export const payPaymentCreateSchema = z.object({
@@ -261,8 +276,31 @@ export const slipOpenSchema = z.object({ pin });
 export type SlipOpenInput = z.infer<typeof slipOpenSchema>;
 
 /** One payslip in the employee's list (no amounts until opened with the PIN). */
-export type MySlipDto = { runId: string; no: string; kind: PayRunKind; label: string; periodFrom: string; periodTo: string; paidAt: string | null; isNew: boolean };
-export type MySlipsDto = { hasPin: boolean; lockedUntil: string | null; slips: MySlipDto[] };
+export type MySlipDto = {
+  runId: string;
+  no: string;
+  kind: PayRunKind;
+  label: string;
+  periodFrom: string;
+  periodTo: string;
+  paidAt: string | null;
+  isNew: boolean;
+};
+/** v0.12.4: the employee's own 1721-A1 (latest revision per year). */
+export type MyTaxSlipDto = {
+  id: string;
+  year: number;
+  no: string;
+  revision: number;
+  issuedAt: string;
+  isNew: boolean;
+};
+export type MySlipsDto = {
+  hasPin: boolean;
+  lockedUntil: string | null;
+  slips: MySlipDto[];
+  taxSlips: MyTaxSlipDto[];
+};
 export type MySlipDetailDto = MySlipDto & {
   name: string;
   job: string;
@@ -361,4 +399,307 @@ export const bonusToMonthlySchema = bonusPreviewSchema.extend({ runId: z.uuid() 
 export type BonusToMonthlyInput = z.infer<typeof bonusToMonthlySchema>;
 
 /** A holiday coming up that has no THR cycle yet (T3). */
-export type ThrProposalDto = { holidayDate: string; holidayName: string; religions: Religion[]; payDate: string; people: number; missingReligion: number; runId: string | null };
+export type ThrProposalDto = {
+  holidayDate: string;
+  holidayName: string;
+  religions: Religion[];
+  payDate: string;
+  people: number;
+  missingReligion: number;
+  runId: string | null;
+};
+
+// ─── v0.12.4 laporan & pajak tahunan ───
+
+const digits = (n: number, msg: string) =>
+  z
+    .string()
+    .trim()
+    .regex(new RegExp(`^\\d{${n}}$`), msg);
+
+/** R1: the company as withholder. NPWP 16 digits (NIK-based), NITKU 22 digits per branch. */
+export const taxSettingsSchema = z.object({
+  npwp: digits(16, 'NPWP perusahaan 16 digit.').nullable(),
+  signer: z
+    .object({
+      name: z.string().trim().min(2).max(120),
+      id: digits(16, 'NIK/NPWP penandatangan 16 digit.'),
+      title: z.string().trim().max(80).default(''),
+    })
+    .nullable(),
+  branches: z
+    .array(z.object({ branchId: z.uuid(), nitku: digits(22, 'NITKU 22 digit.').nullable() }))
+    .default([]),
+  numbering: z
+    .object({
+      year: z.int().min(2020).max(2100),
+      prefix: z.string().trim().min(1).max(16),
+      lastSeq: z.int().min(0),
+    })
+    .nullable()
+    .default(null),
+});
+export type TaxSettingsInput = z.infer<typeof taxSettingsSchema>;
+export type TaxSettingsDto = {
+  npwp: string | null;
+  signer: { name: string; id: string; title: string } | null;
+  branches: { branchId: string; code: string; name: string; nitku: string | null }[];
+  numbering: { year: number; prefix: string; lastSeq: number; next: string };
+};
+
+/** R6: income from an earlier employer this year (from their 1721-A1). */
+export const priorIncomeSchema = z
+  .object({
+    employeeId: z.uuid(),
+    year: z.int().min(2020).max(2100),
+    employer: z.string().trim().min(2).max(120),
+    npwp: z
+      .string()
+      .trim()
+      .regex(/^\d{15,16}$/, 'NPWP 15/16 digit.')
+      .nullable()
+      .default(null),
+    fromMonth: z.int().min(1).max(12),
+    toMonth: z.int().min(1).max(12),
+    neto: money,
+    withheld: money,
+    slipNo: z.string().trim().max(32).nullable().default(null),
+  })
+  .refine((v) => v.fromMonth <= v.toMonth, {
+    message: 'Bulan awal harus sebelum bulan akhir.',
+    path: ['toMonth'],
+  });
+export type PriorIncomeInput = z.infer<typeof priorIncomeSchema>;
+export type PriorIncomeDto = Omit<PriorIncomeInput, 'neto' | 'withheld'> & {
+  id: string;
+  neto: string | null;
+  withheld: string | null;
+};
+
+export const TAX_ISSUE_CODES = [
+  'NIK',
+  'PTKP',
+  'NITKU',
+  'NPWP_PEMOTONG',
+  'PENANDATANGAN',
+  'TANGGAL_MASUK',
+] as const;
+export type TaxIssueCode = (typeof TAX_ISSUE_CODES)[number];
+export type TaxIssueDto = {
+  code: TaxIssueCode;
+  label: string;
+  employeeId: string | null;
+  employeeName: string | null;
+  branchCode: string | null;
+};
+export type TaxIssuesDto = { ready: boolean; issues: TaxIssueDto[] };
+
+/** R3: PPh 21 masa per employee for one month (sum of approved runs paid in that month). */
+export type Pph21RowDto = {
+  employeeId: string;
+  code: string;
+  name: string;
+  branchCode: string;
+  ptkp: string;
+  method: 'GROSS' | 'GROSS_UP';
+  gross: string | null;
+  pph21: string | null;
+  rate: string;
+  annual: boolean;
+};
+export type Pph21MonthDto = {
+  month: string;
+  rows: Pph21RowDto[];
+  totals: { people: number; gross: string | null; pph21: string | null };
+  byBranch: { branchCode: string; nitku: string | null; people: number; pph21: string | null }[];
+  runs: string[];
+  amountsVisible: boolean;
+};
+
+/** R4: 1721-A1 numbered fields (see payroll-core `A1Form`). */
+export const A1_FIELDS = [
+  'f1',
+  'f2',
+  'f3',
+  'f4',
+  'f5',
+  'f6',
+  'f7',
+  'f8',
+  'f9',
+  'f10',
+  'f11',
+  'f12',
+  'f13',
+  'f14',
+  'f15',
+  'f16',
+  'f17',
+  'f18',
+  'f19',
+  'f20',
+  'f21',
+  'f22',
+] as const;
+export type A1Field = (typeof A1_FIELDS)[number];
+export const A1_LABEL: Record<A1Field, string> = {
+  f1: 'Gaji/pensiun atau THT/JHT',
+  f2: 'Tunjangan PPh',
+  f3: 'Tunjangan lainnya, uang lembur dan sebagainya',
+  f4: 'Honorarium dan imbalan lain sejenisnya',
+  f5: 'Premi asuransi yang dibayar pemberi kerja',
+  f6: 'Penerimaan dalam bentuk natura dan kenikmatan lainnya',
+  f7: 'Tantiem, bonus, gratifikasi, jasa produksi dan THR',
+  f8: 'Jumlah penghasilan bruto (1 s.d. 7)',
+  f9: 'Biaya jabatan',
+  f10: 'Iuran terkait pensiun atau hari tua',
+  f11: 'Zakat/sumbangan keagamaan wajib',
+  f12: 'Jumlah pengurangan (9 s.d. 11)',
+  f13: 'Jumlah penghasilan neto (8 − 12)',
+  f14: 'Penghasilan neto masa pajak sebelumnya',
+  f15: 'Jumlah penghasilan neto untuk perhitungan PPh 21',
+  f16: 'Penghasilan tidak kena pajak (PTKP)',
+  f17: 'Penghasilan kena pajak setahun',
+  f18: 'PPh 21 atas penghasilan kena pajak setahun',
+  f19: 'PPh 21 yang telah dipotong masa pajak sebelumnya',
+  f20: 'PPh 21 terutang',
+  f21: 'PPh 21 yang telah dipotong dan dilunasi',
+  f22: 'PPh 21 kurang (lebih) dipotong',
+};
+export type A1FormDto = Record<A1Field, string>;
+export type A1SlipDto = {
+  id: string;
+  employeeId: string;
+  code: string;
+  name: string;
+  branchCode: string;
+  year: number;
+  no: string;
+  revision: number;
+  issuedAt: string;
+  months: { from: number; to: number };
+  /** Null for viewers who may not see amounts (PY-R01). */
+  form: A1FormDto | null;
+};
+export type A1ListDto = {
+  year: number;
+  slips: A1SlipDto[];
+  pending: { employeeId: string; name: string; branchCode: string; reason: string }[];
+  amountsVisible: boolean;
+};
+export type A1DetailDto = A1SlipDto & {
+  form: A1FormDto;
+  employee: {
+    nik: string;
+    npwp: string | null;
+    name: string;
+    address: string;
+    gender: 'L' | 'P';
+    ptkp: string;
+    position: string;
+  };
+  withholder: {
+    name: string;
+    npwp: string;
+    nitku: string;
+    signer: { name: string; id: string; title: string };
+  };
+};
+
+/** R7 reports. Amount fields are null when masked (PY-R01 / TX-R06). */
+export const PAY_REPORT_GROUPS = ['branch', 'department', 'grade'] as const;
+export type PayReportGroup = (typeof PAY_REPORT_GROUPS)[number];
+export const COST_COMPONENTS = [
+  'basic',
+  'allowances',
+  'overtime',
+  'bonusThr',
+  'bpjsEmployer',
+  'taxAllowance',
+  'total',
+] as const;
+export type CostComponent = (typeof COST_COMPONENTS)[number];
+export const COST_COMPONENT_LABEL: Record<CostComponent, string> = {
+  basic: 'Gaji pokok',
+  allowances: 'Tunjangan',
+  overtime: 'Lembur',
+  bonusThr: 'THR & bonus',
+  bpjsEmployer: 'BPJS perusahaan',
+  taxAllowance: 'Tunjangan PPh',
+  total: 'Total biaya',
+};
+export type CostRowDto = {
+  key: string;
+  label: string;
+  people: number;
+  amounts: Record<CostComponent, string> | null;
+  average: string | null;
+};
+export type CostReportDto = {
+  from: string;
+  to: string;
+  group: PayReportGroup;
+  rows: CostRowDto[];
+  total: CostRowDto;
+  amountsVisible: boolean;
+};
+
+export const BPJS_PROGRAMS = ['KES', 'JHT', 'JP', 'JKK', 'JKM'] as const;
+export type BpjsProgram = (typeof BPJS_PROGRAMS)[number];
+export const BPJS_PROGRAM_LABEL: Record<BpjsProgram, string> = {
+  KES: 'Kesehatan',
+  JHT: 'JHT',
+  JP: 'JP',
+  JKK: 'JKK',
+  JKM: 'JKM',
+};
+export type BpjsRowDto = {
+  branchCode: string;
+  people: number;
+  employer: Record<BpjsProgram, string> | null;
+  employee: Record<BpjsProgram, string> | null;
+};
+export type BpjsReportDto = {
+  from: string;
+  to: string;
+  rows: BpjsRowDto[];
+  total: BpjsRowDto;
+  amountsVisible: boolean;
+};
+
+export type CompareRowDto = {
+  key: string;
+  label: string;
+  component: CostComponent;
+  current: string | null;
+  previous: string | null;
+  diff: string | null;
+  pct: number | null;
+  flagged: boolean;
+  cause: string | null;
+};
+export type CompareReportDto = {
+  month: string;
+  against: string;
+  group: PayReportGroup;
+  rows: CompareRowDto[];
+  highlights: CompareRowDto[];
+  amountsVisible: boolean;
+};
+
+export type TrendPointDto = {
+  month: string;
+  people: number;
+  total: string | null;
+  perPerson: string | null;
+};
+export type TrendReportDto = { to: string; points: TrendPointDto[]; amountsVisible: boolean };
+
+/** R8: dashboard card. */
+export type LaborCostCardDto = {
+  month: string | null;
+  total: string | null;
+  people: number;
+  pctVsPrevious: number | null;
+  amountsVisible: boolean;
+};

@@ -32,6 +32,7 @@ import { PayrollSettingsService, type EffectiveProfile, type GradeWithComponents
 import { ensureDefaultRules } from './setup.js';
 import { PayrollLoansService, type DueInstallment } from './loans.service.js';
 import { PayrollIrregularService, type IrregularMeta } from './irregular.service.js';
+import { payMonth, PayrollTaxService } from './tax.service.js';
 
 type Db = Tx | PrismaService;
 type RunRow = Prisma.PayRunGetPayload<object>;
@@ -40,8 +41,27 @@ const day = (s: string) => new Date(`${s}T00:00:00Z`);
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
 /** Sealed per-person result of one run (PY-R01); `installments` = loan instalments considered (v0.12.2). */
-export type LineData = { payslip: Payslip; previousNet: string | null; installments?: DueInstallment[] };
-type Attendance = { present: number; absent: number; lateMinutes: number; overtimeHours: number; workdays: number; paidLeave: number };
+export type LineData = {
+  payslip: Payslip;
+  previousNet: string | null;
+  installments?: DueInstallment[];
+};
+type Ytd = {
+  months: number;
+  gross: Money;
+  pension: Money;
+  withheld: Money;
+  priorNeto: Money;
+  priorWithheld: Money;
+};
+type Attendance = {
+  present: number;
+  absent: number;
+  lateMinutes: number;
+  overtimeHours: number;
+  workdays: number;
+  paidLeave: number;
+};
 
 /** Last day of a YYYY-MM month. */
 export function monthEnd(month: string): string {
@@ -105,6 +125,7 @@ export class PayrollRunsService {
     private readonly settings: PayrollSettingsService,
     private readonly loans: PayrollLoansService,
     private readonly irregular: PayrollIrregularService,
+    private readonly tax: PayrollTaxService,
   ) {}
 
   // ── Read ──
@@ -139,10 +160,29 @@ export class PayrollRunsService {
         warnings: d.payslip.warnings,
       };
     });
-    out.sort((a, b) => Number(b.checks.length > 0) - Number(a.checks.length > 0) || a.name.localeCompare(b.name));
-    if (run.status === 'DRAF' && db === this.prisma) await this.prisma.tx((tx) => ensureDefaultRules(tx, actor.companyId));
-    const gaps = ['DRAF', 'MENUNGGU_PERSETUJUAN'].includes(run.status) ? await this.approvals.unstaffedLevels(db, actor.companyId, PAYROLL_DOC_TYPE, (run.totals as RunTotalsDto).net ?? null, null) : [];
-    return { ...this.dto(run, prev), lines: out, amountsVisible: amounts, approverGaps: gaps.map((g) => `Tahap ${g.level}: ${g.roleName}`) };
+    out.sort(
+      (a, b) =>
+        Number(b.checks.length > 0) - Number(a.checks.length > 0) || a.name.localeCompare(b.name),
+    );
+    if (run.status === 'DRAF' && db === this.prisma)
+      await this.prisma.tx((tx) => ensureDefaultRules(tx, actor.companyId));
+    const gaps = ['DRAF', 'MENUNGGU_PERSETUJUAN'].includes(run.status)
+      ? await this.approvals.unstaffedLevels(
+          db,
+          actor.companyId,
+          PAYROLL_DOC_TYPE,
+          (run.totals as RunTotalsDto).net ?? null,
+          null,
+        )
+      : [];
+    const needsRecalc = await this.annualStale(db, run);
+    return {
+      ...this.dto(run, prev),
+      lines: out,
+      amountsVisible: amounts,
+      approverGaps: gaps.map((g) => `Tahap ${g.level}: ${g.roleName}`),
+      needsRecalc,
+    };
   }
 
   private dto(r: RunRow, prev: RunRow | null): RunDto {
@@ -161,7 +201,10 @@ export class PayrollRunsService {
       approvedAt: r.approvedAt?.toISOString() ?? null,
       paidAt: r.paidAt?.toISOString() ?? null,
       rejectNote: r.rejectNote,
-      meta: r.meta ? (({ targetsEnc: _t, ...m }) => m as RunMetaDto)(r.meta as IrregularMeta) : null,
+      meta:
+        r.meta && r.kind !== 'BULANAN'
+          ? (({ targetsEnc: _t, ...m }) => m as RunMetaDto)(r.meta as IrregularMeta)
+          : null,
     };
   }
 
@@ -297,9 +340,15 @@ export class PayrollRunsService {
     const adjustments = await tx.payAdjustment.findMany({ where: { runId } });
     const prev = await this.previousRun(tx, run);
     const prevNet = new Map<string, string>();
-    if (prev) for (const l of await tx.payRunLine.findMany({ where: { runId: prev.id } })) prevNet.set(l.employeeId, this.crypto.open<LineData>(l.dataEnc).payslip.net);
-    const ytd = !weekly ? await this.yearToDate(tx, companyId, run, people) : new Map<string, { months: number; gross: Money; pension: Money; withheld: Money }>();
-    const old = new Map((await tx.payRunLine.findMany({ where: { runId } })).map((l) => [l.employeeId, l]));
+    if (prev)
+      for (const l of await tx.payRunLine.findMany({ where: { runId: prev.id } }))
+        prevNet.set(l.employeeId, this.crypto.open<LineData>(l.dataEnc).payslip.net);
+    const { ytd, runIds: annualRuns } = !weekly
+      ? await this.yearToDate(tx, companyId, run, people)
+      : { ytd: new Map<string, Ytd>(), runIds: [] as string[] };
+    const old = new Map(
+      (await tx.payRunLine.findMany({ where: { runId } })).map((l) => [l.employeeId, l]),
+    );
     await tx.payRunLine.deleteMany({ where: { runId } });
 
     const december = from.slice(5, 7) === '12';
@@ -322,12 +371,46 @@ export class PayrollRunsService {
         ...this.components(profile, grade),
         attendance: { present: !weekly && !s.scheduled && rules.fullDaysWhenUnscheduled ? Math.max(0, s.employedWorkdays - s.absent - s.paidLeave) : s.present, absent: s.absent, lateMinutes: s.lateMinutes, overtime: s.overtime.map((o) => ({ hours: o.hours, kind: o.restDay ? 'REST_DAY' : 'WORKDAY' })) },
         // Someone leaving settles everything: no net floor for their last pay (L8).
-        rules: { workWeek: rules.workWeek, absentDivisor: rules.absentDivisor, latePerMinute: Number(rules.latePerMinute), netFloorPct: leaving ? 0 : rules.netFloorPct },
-        tax: { method: profile?.taxMethod ?? 'GROSS', ptkp: PTKP_STATUSES.includes(e.ptkp as PtkpStatus) ? (e.ptkp as PtkpStatus) : 'TK/0', hasNpwp: e.hasNpwp },
-        bpjs: { enrol: profile?.bpjs, risk: profile?.bpjs.risk, charge: weekly ? chargeWeeklyBpjs : true },
-        adjustments: adjustments.filter((a) => a.employeeId === e.id).map((a) => ({ code: a.code, label: a.label, amount: this.crypto.open<string>(a.amountEnc), taxable: a.taxable })),
-        installments: (due.get(e.id) ?? []).map((d) => ({ ref: d.ref, label: d.label, amount: d.amount })),
-        annual: !weekly && (december || leaving) && y ? { months: y.months, grossBefore: y.gross.toString(), pensionBefore: y.pension.toString(), withheldBefore: y.withheld.toString() } : undefined,
+        rules: {
+          workWeek: rules.workWeek,
+          absentDivisor: rules.absentDivisor,
+          latePerMinute: Number(rules.latePerMinute),
+          netFloorPct: leaving ? 0 : rules.netFloorPct,
+        },
+        tax: {
+          method: profile?.taxMethod ?? 'GROSS',
+          ptkp: PTKP_STATUSES.includes(e.ptkp as PtkpStatus) ? (e.ptkp as PtkpStatus) : 'TK/0',
+          hasNpwp: e.hasNpwp,
+        },
+        bpjs: {
+          enrol: profile?.bpjs,
+          risk: profile?.bpjs.risk,
+          charge: weekly ? chargeWeeklyBpjs : true,
+        },
+        adjustments: adjustments
+          .filter((a) => a.employeeId === e.id)
+          .map((a) => ({
+            code: a.code,
+            label: a.label,
+            amount: this.crypto.open<string>(a.amountEnc),
+            taxable: a.taxable,
+          })),
+        installments: (due.get(e.id) ?? []).map((d) => ({
+          ref: d.ref,
+          label: d.label,
+          amount: d.amount,
+        })),
+        annual:
+          !weekly && (december || leaving) && y
+            ? {
+                months: y.months,
+                grossBefore: y.gross.toString(),
+                pensionBefore: y.pension.toString(),
+                withheldBefore: y.withheld.toString(),
+                priorNeto: y.priorNeto.toString(),
+                priorWithheld: y.priorWithheld.toString(),
+              }
+            : undefined,
         tariffs,
       };
       const p = payslip(input);
@@ -350,7 +433,38 @@ export class PayrollRunsService {
       slips.push({ e, p, checks });
     }
     if (rows.length) await tx.payRunLine.createMany({ data: rows });
-    await tx.payRun.update({ where: { id: runId }, data: { totals: this.totals(slips) as unknown as Prisma.InputJsonValue, calculatedAt: clock.now(), tariffVersion: tariffs.version } });
+    // TX-R04: remember which earlier runs the annual settlement used, to spot THR/bonus approved later.
+    const settles = !weekly && (december || leavingIds.size > 0);
+    await tx.payRun.update({
+      where: { id: runId },
+      data: {
+        totals: this.totals(slips) as unknown as Prisma.InputJsonValue,
+        calculatedAt: clock.now(),
+        tariffVersion: tariffs.version,
+        meta: (settles ? { annualRuns } : {}) as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  /**
+   * TX-R04: a December / leaving-month run is stale when the approved runs of the year that its annual
+   * settlement should include differ from those it used (e.g. THR Natal approved after it was calculated).
+   */
+  async annualStale(db: Db, run: RunRow): Promise<string | null> {
+    if (run.kind !== 'BULANAN') return null;
+    const used = (run.meta as { annualRuns?: string[] } | null)?.annualRuns;
+    if (!used) return null;
+    const month = payMonth(run);
+    const now = (
+      await this.tax.yearRuns(db, run.companyId, Number(month.slice(0, 4)), month)
+    ).filter((r) => r.id !== run.id && (r.kind !== 'BULANAN' || payMonth(r) < month));
+    const added = now.filter((r) => !used.includes(r.id));
+    const gone = used.filter((id) => !now.some((r) => r.id === id));
+    if (!added.length && !gone.length) return null;
+    const names = added.map((r) => runLabel(r.kind, ymd(r.periodFrom), ymd(r.periodTo), r.meta));
+    return added.length
+      ? `${names.join(', ')} disetujui sesudah siklus ini dihitung — hitung ulang agar pajak setahun lengkap.`
+      : 'Ada siklus tahun ini yang berubah sesudah siklus ini dihitung — hitung ulang agar pajak setahun lengkap.';
   }
 
   private async calculateIrregular(tx: Tx, companyId: string, run: RunRow): Promise<void> {
@@ -398,16 +512,44 @@ export class PayrollRunsService {
     return out;
   }
 
-  /** Taxable gross, pension contributions and PPh 21 withheld earlier this year (annual settlement). */
-  private async yearToDate(tx: Tx, companyId: string, run: RunRow, people: PayrollEmployee[]): Promise<Map<string, { months: number; gross: Money; pension: Money; withheld: Money }>> {
-    const year = ymd(run.periodFrom).slice(0, 4);
-    const month = Number(ymd(run.periodFrom).slice(5, 7));
-    const runs = await tx.payRun.findMany({ where: { companyId, kind: { in: ['BULANAN', 'THR', 'BONUS'] }, periodFrom: { gte: day(`${year}-01-01`), lt: run.periodFrom }, status: { in: ['DISETUJUI', 'DIBAYAR_SEBAGIAN', 'DIBAYAR', 'DITUTUP'] } }, select: { id: true } });
-    const lines = runs.length ? await tx.payRunLine.findMany({ where: { runId: { in: runs.map((r) => r.id) }, employeeId: { in: people.map((p) => p.id) } } }) : [];
-    const out = new Map<string, { months: number; gross: Money; pension: Money; withheld: Money }>();
+  /**
+   * Taxable gross, pension and PPh 21 withheld earlier this year, plus earlier employers (annual settlement).
+   * Counts salary runs of earlier months and THR/bonus paid up to this month (v0.12.4 R5, TD-82).
+   */
+  private async yearToDate(
+    tx: Tx,
+    companyId: string,
+    run: RunRow,
+    people: PayrollEmployee[],
+  ): Promise<{ ytd: Map<string, Ytd>; runIds: string[] }> {
+    const month = payMonth(run);
+    const year = Number(month.slice(0, 4));
+    const m = Number(month.slice(5, 7));
+    const runs = (await this.tax.yearRuns(tx, companyId, year, month)).filter(
+      (r) => r.id !== run.id && (r.kind !== 'BULANAN' || payMonth(r) < month),
+    );
+    const ids = people.map((p) => p.id);
+    const [lines, prior] = await Promise.all([
+      runs.length
+        ? tx.payRunLine.findMany({
+            where: { runId: { in: runs.map((r) => r.id) }, employeeId: { in: ids } },
+          })
+        : Promise.resolve([]),
+      this.tax.priorFor(tx, companyId, ids, year),
+    ]);
+    const out = new Map<string, Ytd>();
     for (const e of people) {
-      const joinMonth = e.joinDate.slice(0, 4) === year ? Number(e.joinDate.slice(5, 7)) : 1;
-      out.set(e.id, { months: Math.max(1, month - joinMonth + 1), gross: Money.zero(), pension: Money.zero(), withheld: Money.zero() });
+      const joinMonth =
+        e.joinDate.slice(0, 4) === String(year) ? Number(e.joinDate.slice(5, 7)) : 1;
+      const p = prior.get(e.id) ?? [];
+      out.set(e.id, {
+        months: Math.max(1, m - joinMonth + 1),
+        gross: Money.zero(),
+        pension: Money.zero(),
+        withheld: Money.zero(),
+        priorNeto: Money.sum(p.map((x) => Money.of(x.neto))),
+        priorWithheld: Money.sum(p.map((x) => Money.of(x.withheld))),
+      });
     }
     for (const l of lines) {
       const y = out.get(l.employeeId)!;
@@ -416,7 +558,7 @@ export class PayrollRunsService {
       y.pension = y.pension.plus(p.pensionContribution);
       y.withheld = y.withheld.plus(p.pph21);
     }
-    return out;
+    return { ytd: out, runIds: runs.map((r) => r.id).sort() };
   }
 
   private totals(slips: { e: PayrollEmployee; p: Payslip; checks: PayCheck[] }[]): RunTotalsDto {
@@ -512,7 +654,13 @@ export class PayrollRunsService {
       const lines = await tx.payRunLine.findMany({ where: { runId }, select: { checks: true, checked: true } });
       if (!lines.length) throw new DomainError('PAYROLL_RUN_EMPTY', 'Siklus ini tidak punya karyawan.');
       const open = lines.filter((l) => l.checks.length && !l.checked).length;
-      if (open) throw new DomainError('PAYROLL_RUN_UNCHECKED_CONFLICT', `${open} baris bertanda belum dicek. Cek semua baris bertanda sebelum mengajukan.`);
+      if (open)
+        throw new DomainError(
+          'PAYROLL_RUN_UNCHECKED_CONFLICT',
+          `${open} baris bertanda belum dicek. Cek semua baris bertanda sebelum mengajukan.`,
+        );
+      const stale = await this.annualStale(tx, r);
+      if (stale) throw new DomainError('PAYROLL_RUN_STALE_CONFLICT', stale);
       const t = r.totals as RunTotalsDto;
       await ensureDefaultRules(tx, actor.companyId); // a level whose role appeared after setup (fresh installs)
       await tx.payRun.update({ where: { id: runId }, data: { status: 'MENUNGGU_PERSETUJUAN', submittedBy: actor.userId, submittedAt: clock.now(), rejectNote: null } });

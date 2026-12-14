@@ -36,7 +36,7 @@ export type PayslipInput = {
   adjustments?: Adjustment[];
   installments?: Installment[];
   /** December / leaving month: settle the year with Pasal 17 instead of TER. */
-  annual?: { months: number; grossBefore: number | string; pensionBefore: number | string; withheldBefore: number | string };
+  annual?: { months: number; grossBefore: number | string; pensionBefore: number | string; withheldBefore: number | string; priorNeto?: number | string; priorWithheld?: number | string };
   tariffs?: Tariffs;
 };
 
@@ -149,7 +149,7 @@ export function payslip(i: PayslipInput): Payslip {
   let rate: number | null = null;
   let allowance = Money.zero();
   if (i.annual) {
-    const run = (extra: Money) => pph21Annual({ grossYear: m(i.annual!.grossBefore).plus(baseTaxable).plus(extra), pensionContribYear: m(i.annual!.pensionBefore).plus(pension), months: i.annual!.months, ptkp: i.tax.ptkp, withheld: i.annual!.withheldBefore }, t);
+    const run = (extra: Money) => pph21Annual({ grossYear: m(i.annual!.grossBefore).plus(baseTaxable).plus(extra), pensionContribYear: m(i.annual!.pensionBefore).plus(pension), months: i.annual!.months, ptkp: i.tax.ptkp, withheld: i.annual!.withheldBefore, priorNeto: i.annual!.priorNeto, priorWithheld: i.annual!.priorWithheld }, t);
     if (i.tax.method === 'GROSS_UP') {
       // Allowance = tax due on (base + allowance); iterate to the fixed point.
       let a = Money.zero();

@@ -10,6 +10,7 @@ import { AccountingFacade } from '../accounting/public/accounting.facade.js';
 import { HrPayrollFacade } from '../hr/public/payroll.facade.js';
 import { PayrollEvents, type PayrollPaymentPaidPayload } from './public/events.js';
 import { PayrollCrypto } from './crypto.js';
+import { PayrollTaxService } from './tax.service.js';
 import { PayrollRunsService, type LineData } from './runs.service.js';
 import { bankFile, type BankFile } from './bank-files.js';
 
@@ -32,6 +33,7 @@ export class PayrollPaymentsService {
     private readonly hr: HrPayrollFacade,
     private readonly accounting: AccountingFacade,
     private readonly runs: PayrollRunsService,
+    private readonly tax: PayrollTaxService,
   ) {}
 
   /** Office cash & bank accounts a salary payment may leave from. */
@@ -164,8 +166,19 @@ export class PayrollPaymentsService {
       const paid = new Set((await tx.payPaymentItem.findMany({ where: { payment: { runId: run.id }, status: 'DIBAYAR' }, select: { employeeId: true } })).map((i) => i.employeeId));
       const all = [...nets.keys()].every((id) => paid.has(id));
       const status = all ? 'DIBAYAR' : paid.size ? 'DIBAYAR_SEBAGIAN' : run.status;
-      if (status !== run.status) await tx.payRun.update({ where: { id: run.id }, data: { status, paidAt: all ? now : null } });
-      await this.audit.record(tx, actor, { action: input.status === 'DIBAYAR' ? 'PAY' : 'PAY_FAIL', entity: 'payroll.payment', entityId: paymentId, after: { people: input.employeeIds.length, reason: input.reason ?? null } });
+      if (status !== run.status)
+        await tx.payRun.update({
+          where: { id: run.id },
+          data: { status, paidAt: all ? now : null },
+        });
+      // v0.12.4 R4: final pay of the year (or of someone leaving) issues / revises their 1721-A1.
+      if (input.status === 'DIBAYAR') await this.tax.onPaid(tx, actor, run, input.employeeIds);
+      await this.audit.record(tx, actor, {
+        action: input.status === 'DIBAYAR' ? 'PAY' : 'PAY_FAIL',
+        entity: 'payroll.payment',
+        entityId: paymentId,
+        after: { people: input.employeeIds.length, reason: input.reason ?? null },
+      });
       return run.id;
     });
     return this.list(actor, runId);

@@ -3,11 +3,25 @@
 import clsx from 'clsx';
 import Link from 'next/link';
 import { useState } from 'react';
-import { COMPONENT_KINDS, type GradeDto, type GradeInput, type PayrollSettings } from '@vantor/contracts';
+import { useSearchParams } from 'next/navigation';
+import {
+  COMPONENT_KINDS,
+  type GradeDto,
+  type GradeInput,
+  type PayrollSettings,
+} from '@vantor/contracts';
 import { Button, Input } from '@/components/ui';
 import { IconPlus } from '@/components/icons';
 import { Segmented, Switch, TabStrip } from '@/features/hr/ui';
-import { useGrades, usePayrollAccess, usePayrollSettings, useSaveGrade, useSaveSettings, useTaxTables } from '../data';
+import { TaxWithholder } from './tax-settings';
+import {
+  useGrades,
+  usePayrollAccess,
+  usePayrollSettings,
+  useSaveGrade,
+  useSaveSettings,
+  useTaxTables,
+} from '../data';
 import { card, errText, NoAccess, rp } from '../ui';
 import { BonusSettings } from './bonus-settings';
 
@@ -23,7 +37,9 @@ const rpN = (n: number) => rp(String(n));
 /** Pengaturan › Penggajian: salary structure per grade, statutory tariffs, and the calculation rules. */
 export function PayrollSettingsView() {
   const access = usePayrollAccess();
-  const [tab, setTab] = useState<'struktur' | 'tarif' | 'aturan' | 'pinjaman' | 'bonus'>('struktur');
+  const [tab, setTab] = useState<
+    'struktur' | 'tarif' | 'aturan' | 'pinjaman' | 'bonus' | 'pemotong'
+  >(useSearchParams().get('tab') === 'pemotong' ? 'pemotong' : 'struktur');
   if (access.ready && !access.view) return <NoAccess />;
   return (
     <div className="flex flex-col gap-3">
@@ -46,9 +62,22 @@ export function PayrollSettingsView() {
           { key: 'aturan', label: 'Aturan hitung' },
           { key: 'pinjaman', label: 'Kasbon & pinjaman' },
           { key: 'bonus', label: 'Bonus & THR' },
+          { key: 'pemotong', label: 'Pemotong pajak' },
         ]}
       />
-      {tab === 'struktur' ? <Structure canEdit={access.settings} /> : tab === 'tarif' ? <TariffView /> : tab === 'pinjaman' ? <LoanRules canEdit={access.settings} /> : tab === 'bonus' ? <BonusSettings canEdit={access.settings} /> : <Rules canEdit={access.settings} />}
+      {tab === 'struktur' ? (
+        <Structure canEdit={access.settings} />
+      ) : tab === 'tarif' ? (
+        <TariffView />
+      ) : tab === 'pinjaman' ? (
+        <LoanRules canEdit={access.settings} />
+      ) : tab === 'bonus' ? (
+        <BonusSettings canEdit={access.settings} />
+      ) : tab === 'pemotong' ? (
+        <TaxWithholder canEdit={access.settings} />
+      ) : (
+        <Rules canEdit={access.settings} />
+      )}
     </div>
   );
 }

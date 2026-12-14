@@ -10,6 +10,7 @@ import { useHydrated, useMe } from '@/features/auth/use-me';
 import { useAgenda, useAttendanceDays, useAttendanceSeries, useEmployees, useHrLookups, useHrRequests, useMachinePins, useMonthRecap, usePeriod, useScheduleDraft, type AttendancePoint, type EmployeeRow } from '../data';
 import { avatarColor, daysBetween, fmtDate, initialsOf } from '../format';
 import { useHrDataSource } from '../preview';
+import { LaborCostCard } from '@/features/payroll/labor-cost-card';
 import { KpiTile, PreviewBanner, Ring, Segmented, Sparkline, tone } from '../ui';
 
 const AGENDA = {
@@ -204,7 +205,11 @@ export function HrdHome() {
         </div>
 
         {/* On a phone the to-do list comes right after the KPIs; on desktop it is the right column. */}
-        <aside className="order-first flex min-w-0 flex-col gap-4 xl:order-none" aria-label="Perlu tindakan dan agenda">
+        <aside
+          className="order-first flex min-w-0 flex-col gap-4 xl:order-none"
+          aria-label="Perlu tindakan dan agenda"
+        >
+          <LaborCostCard />
           <ToDo
             items={[
               { n: atHr.length, text: 'pengajuan menunggu keputusan HR', href: '/hrd/cuti', tone: 'warn', icon: IconHourglass },

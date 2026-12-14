@@ -1,6 +1,6 @@
 # Status Project — Vantor ERP
 
-**Fase saat ini:** M11 HRD-2 — v0.12.3 THR & bonus siap rilis; berikutnya v0.12.4 laporan & pajak tahunan (1721-A1)
+**Fase saat ini:** M11 HRD-2 — v0.12.4 laporan & pajak tahunan (1721-A1) siap ditinjau di `feat/m11-tax-reports`
 **Terakhir diupdate:** 2026-11-22
 
 ## Lingkungan
@@ -344,3 +344,11 @@
 - [x] E1 payroll-core (+10 unit) · E2 agama, runs.meta, bonus_rules, facade omzet Penjualan/POS · E3 usulan & siklus THR · E4 aturan bonus, pratinjau, siklus BONUS / ke bulanan · E5 tampilan + AI `thr_bonus_ringkas`
 - [x] Tes: integrasi m11-thr-bonus 8/8; E2E m11-thr-bonus; kasbon E2E diperbaiki (jatah kasbon maks 99, PUT dicek); hari libur uji dipindah ke +27..29 agar tidak bentrok dengan B6
 
+## M11 v0.12.4 Laporan & pajak tahunan (2026-12-14, `feat/m11-tax-reports`)
+- [x] Q9 C rekap + templat Coretax · Q10 C slip + PDF + notifikasi · Q11 C laporan + dasbor & AI · Q12 C penanda otomatis + pemberi kerja sebelumnya · Q13 C cek kelengkapan + pengaturan pemotong; spec `2026-12-13-m11-laporan-pajak-tahunan.md`
+- [x] G1 payroll-core (1721-A1, kelengkapan, +38 unit) · G2–G3 migrasi + API pajak/laporan/unduhan · G4–G5 web (Laporan & pajak, Pemotong pajak, pemberi kerja sebelumnya, spanduk Desember, 1721-A1 di HP, kartu dasbor) + 3 alat AI
+- [x] Tes:
+  - unit: payroll-core 150, API 436;
+  - integrasi: lengkap 247/247, termasuk m11-tax 10/10;
+  - E2E: m11-laporan-pajak, ditambah halaman baru di a11y.
+- [ ] Pemilik: satu impor uji templat BPMP/BPA1 di Coretax.

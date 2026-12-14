@@ -98,6 +98,7 @@ export const HRD_PAGES: NavLeaf[] = [
   { href: '/hrd/penggajian', label: 'Siklus gaji', perm: P.payroll.view, exact: true, caption: 'Penggajian' },
   { href: '/hrd/penggajian/profil', label: 'Profil gaji', perm: P.payroll.view, caption: 'Penggajian' },
   { href: '/hrd/penggajian/pinjaman', label: 'Kasbon & pinjaman', perm: P.payroll.view, caption: 'Penggajian' },
+  { href: '/hrd/penggajian/laporan', label: 'Laporan & pajak', perm: P.payroll.view, caption: 'Penggajian' },
   { href: '/hrd/penggajian/struktur', label: 'Struktur & tarif', perm: P.payroll.view, caption: 'Penggajian' },
   { href: '/hrd/pengaturan', label: 'Pengaturan HRD', perm: P.hr.settings, caption: 'Pengaturan' },
   { href: '/hrd/log-akses', label: 'Log akses data', perm: P.hr.audit, caption: 'Pengaturan' },

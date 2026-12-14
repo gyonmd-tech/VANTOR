@@ -1,7 +1,58 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { P, type AdjustmentInput, type BankFormat, type BonusPreviewDto, type BonusPreviewInput, type BonusRuleDto, type BonusRuleInput, type BonusToMonthlyInput, type GradeDto, type LoanDeferInput, type Religion, type ThrProposalDto, type LoanDisburseInput, type LoanDisburseMarkInput, type LoanDto, type LoanPrepayInput, type LoanRequestInput, type LoanStatus, type MyLoansDto, type MySlipDetailDto, type MySlipsDto, type SlipPinSetInput, type GradeInput, type PayAdjustmentDto, type PayCashAccountDto, type PayPaymentCreateInput, type PayPaymentDto, type PayPaymentMarkInput, type PayProfileDto, type PayProfileInput, type PayProfileRowDto, type PayrollSettings, type RunCreateInput, type RunDetailDto, type RunDto, type TaxTableDto } from '@vantor/contracts';
+import {
+  P,
+  type A1DetailDto,
+  type A1ListDto,
+  type BpjsReportDto,
+  type CompareReportDto,
+  type CostReportDto,
+  type LaborCostCardDto,
+  type PayReportGroup,
+  type Pph21MonthDto,
+  type PriorIncomeDto,
+  type PriorIncomeInput,
+  type TaxIssuesDto,
+  type TaxSettingsDto,
+  type TaxSettingsInput,
+  type TrendReportDto,
+  type AdjustmentInput,
+  type BankFormat,
+  type BonusPreviewDto,
+  type BonusPreviewInput,
+  type BonusRuleDto,
+  type BonusRuleInput,
+  type BonusToMonthlyInput,
+  type GradeDto,
+  type LoanDeferInput,
+  type Religion,
+  type ThrProposalDto,
+  type LoanDisburseInput,
+  type LoanDisburseMarkInput,
+  type LoanDto,
+  type LoanPrepayInput,
+  type LoanRequestInput,
+  type LoanStatus,
+  type MyLoansDto,
+  type MySlipDetailDto,
+  type MySlipsDto,
+  type SlipPinSetInput,
+  type GradeInput,
+  type PayAdjustmentDto,
+  type PayCashAccountDto,
+  type PayPaymentCreateInput,
+  type PayPaymentDto,
+  type PayPaymentMarkInput,
+  type PayProfileDto,
+  type PayProfileInput,
+  type PayProfileRowDto,
+  type PayrollSettings,
+  type RunCreateInput,
+  type RunDetailDto,
+  type RunDto,
+  type TaxTableDto,
+} from '@vantor/contracts';
 import { api } from '@/lib/api';
 import { useMe } from '@/features/auth/use-me';
 
@@ -95,6 +146,137 @@ export async function downloadBankFile(paymentId: string, format: BankFormat, pa
   a.download = name;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** v0.12.4 laporan & pajak tahunan. */
+export const useTaxSettings = () =>
+  useQuery({
+    queryKey: ['payroll', 'tax-settings'],
+    queryFn: () => api<TaxSettingsDto>('/payroll/tax/settings'),
+  });
+export const useSaveTaxSettings = () =>
+  usePayrollMutation((i: TaxSettingsInput) =>
+    api<TaxSettingsDto>('/payroll/tax/settings', { method: 'PUT', body: i }),
+  );
+export const useTaxIssues = (year: number, month?: string, branchId?: string) =>
+  useQuery({
+    queryKey: ['payroll', 'tax-issues', year, month ?? '', branchId ?? ''],
+    queryFn: () =>
+      api<TaxIssuesDto>('/payroll/tax/issues', { query: { year: String(year), month, branchId } }),
+  });
+export const usePph21Month = (month: string, branchId?: string) =>
+  useQuery({
+    queryKey: ['payroll', 'pph21', month, branchId ?? ''],
+    queryFn: () => api<Pph21MonthDto>('/payroll/tax/pph21', { query: { month, branchId } }),
+  });
+export const useA1List = (year: number) =>
+  useQuery({
+    queryKey: ['payroll', 'a1', year],
+    queryFn: () => api<A1ListDto>('/payroll/tax/a1', { query: { year: String(year) } }),
+  });
+export const useIssueA1 = () =>
+  usePayrollMutation((year: number) =>
+    api<{ issued: number; revised: number; skipped: number }>('/payroll/tax/a1/issue', {
+      method: 'POST',
+      body: { year },
+    }),
+  );
+export const usePriorIncome = (employeeId: string | null, year: number) =>
+  useQuery({
+    queryKey: ['payroll', 'prior', employeeId ?? '', year],
+    queryFn: () =>
+      api<PriorIncomeDto[]>('/payroll/tax/prior', {
+        query: { employeeId: employeeId ?? '', year: String(year) },
+      }),
+    enabled: !!employeeId,
+  });
+export const useAddPriorIncome = () =>
+  usePayrollMutation((i: PriorIncomeInput) =>
+    api<PriorIncomeDto[]>('/payroll/tax/prior', { method: 'POST', body: i }),
+  );
+export const useDeletePriorIncome = () =>
+  usePayrollMutation((id: string) => api<void>(`/payroll/tax/prior/${id}`, { method: 'DELETE' }));
+export const useCostReport = (from: string, to: string, group: PayReportGroup) =>
+  useQuery({
+    queryKey: ['payroll', 'report-cost', from, to, group],
+    queryFn: () => api<CostReportDto>('/payroll/reports/cost', { query: { from, to, group } }),
+  });
+export const useBpjsReport = (from: string, to: string) =>
+  useQuery({
+    queryKey: ['payroll', 'report-bpjs', from, to],
+    queryFn: () => api<BpjsReportDto>('/payroll/reports/bpjs', { query: { from, to } }),
+  });
+export const useCompareReport = (month: string, against: 'prev' | 'yoy', group: PayReportGroup) =>
+  useQuery({
+    queryKey: ['payroll', 'report-compare', month, against, group],
+    queryFn: () =>
+      api<CompareReportDto>('/payroll/reports/compare', { query: { month, against, group } }),
+  });
+export const useTrendReport = (to: string) =>
+  useQuery({
+    queryKey: ['payroll', 'report-trend', to],
+    queryFn: () => api<TrendReportDto>('/payroll/reports/trend', { query: { to } }),
+  });
+export const useLaborCostCard = (enabled = true) =>
+  useQuery({
+    queryKey: ['payroll', 'report-card'],
+    queryFn: () => api<LaborCostCardDto>('/payroll/reports/card'),
+    enabled,
+    staleTime: 60_000,
+  });
+
+function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** GET a generated file (Excel, PDF, ZIP) with the session cookie and save it; nothing is stored server-side. */
+export async function downloadFile(
+  path: string,
+  query: Record<string, string | undefined> = {},
+  fallback = 'unduhan',
+): Promise<void> {
+  const qs = new URLSearchParams(
+    Object.entries(query).filter((e): e is [string, string] => !!e[1]),
+  ).toString();
+  const res = await fetch(`/api/v1/${path}${qs ? `?${qs}` : ''}`, { credentials: 'include' });
+  if (!res.ok)
+    throw new Error((await res.json().catch(() => null))?.detail ?? 'Berkas gagal dibuat.');
+  saveBlob(
+    await res.blob(),
+    /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallback,
+  );
+}
+
+/** The employee's own 1721-A1 (opened with the slip PIN). */
+export function useOpenTaxSlip() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, pin }: { id: string; pin: string }) =>
+      api<A1DetailDto>(`/absensi/slips/tax/${id}/open`, { method: 'POST', body: { pin } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['payroll', 'my-slips'] }),
+  });
+}
+export async function downloadMyTaxSlip(id: string, pin: string): Promise<void> {
+  const csrf = document.cookie.match(/(?:^|; )csrf=([^;]+)/)?.[1];
+  const res = await fetch(`/api/v1/absensi/slips/tax/${id}/pdf`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'content-type': 'application/json',
+      ...(csrf ? { 'x-csrf-token': decodeURIComponent(csrf) } : {}),
+    },
+    body: JSON.stringify({ pin }),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail ?? 'PDF gagal dibuat.');
+  saveBlob(
+    await res.blob(),
+    /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? '1721-A1.pdf',
+  );
 }
 
 /** What the signed-in person may do in Penggajian. */
