@@ -53,7 +53,7 @@ describe('a1Gross — payslip lines to 1721-A1 gross lines', () => {
   it('a real monthly payslip splits exactly', () => {
     const p = payslip({
       frequency: 'MONTHLY', workdays: 22, fixed: [{ code: 'POKOK', label: 'Gaji pokok', amount: 6_000_000 }, { code: 'TUNJ_JAB', label: 'Jabatan', amount: 1_000_000 }], perDay: [{ code: 'MAKAN', label: 'Makan', perDay: 25_000 }],
-      attendance: { present: 20, absent: 0, lateMinutes: 0, overtime: [] }, rules: { workWeek: 'FIVE_DAY', absentDivisor: 25, latePerMinute: 0, netFloorPct: 30 }, tax: { method: 'GROSS', ptkp: 'TK/0' }, bpjs: {},
+      attendance: { present: 20, absent: 0, lateMinutes: 0, overtime: [] }, rules: { workWeek: 5, absentDivisor: 25, latePerMinute: 0, netFloorPct: 30 }, tax: { method: 'GROSS', ptkp: 'TK/0' }, bpjs: {},
     });
     const t = a1Gross(p);
     expect(t.salary.toString()).toBe('6000000.00');
@@ -150,7 +150,7 @@ describe('payslip annual settlement with a prior employer', () => {
   it('December: prior neto raises the bracket, prior tax is credited', () => {
     const base = {
       frequency: 'MONTHLY' as const, workdays: 22, fixed: [{ code: 'POKOK', label: 'Gaji pokok', amount: 8_000_000 }], perDay: [],
-      attendance: { present: 22, absent: 0, lateMinutes: 0, overtime: [] }, rules: { workWeek: 'FIVE_DAY' as const, absentDivisor: 25, latePerMinute: 0, netFloorPct: 0 }, tax: { method: 'GROSS' as const, ptkp: 'K/1' as const }, bpjs: { charge: false },
+      attendance: { present: 22, absent: 0, lateMinutes: 0, overtime: [] }, rules: { workWeek: 5 as const, absentDivisor: 25, latePerMinute: 0, netFloorPct: 0 }, tax: { method: 'GROSS' as const, ptkp: 'K/1' as const }, bpjs: { charge: false },
     };
     const without = payslip({ ...base, annual: { months: 6, grossBefore: 40_000_000, pensionBefore: 0, withheldBefore: 0 } });
     const withPrior = payslip({ ...base, annual: { months: 6, grossBefore: 40_000_000, pensionBefore: 0, withheldBefore: 0, priorNeto: 40_000_000, priorWithheld: 1_000_000 } });
