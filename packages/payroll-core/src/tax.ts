@@ -63,7 +63,23 @@ export type AnnualInput = {
   priorWithheld?: Amount;
 };
 
-export type AnnualResult = { biayaJabatan: Money; neto: Money; ptkp: Money; pkp: Money; taxYear: Money; due: Money };
+/**
+ * PPh owed to this employer after crediting earlier employers' tax. Never negative: an earlier employer's
+ * over-withholding is not refunded by this employer (only what this employer withheld can come back).
+ */
+export function owedAfterPrior(taxYear: Money, priorWithheld: Money): Money {
+  const r = taxYear.minus(priorWithheld);
+  return r.isNegative() ? Money.zero() : r;
+}
+
+export type AnnualResult = {
+  biayaJabatan: Money;
+  neto: Money;
+  ptkp: Money;
+  pkp: Money;
+  taxYear: Money;
+  due: Money;
+};
 
 /**
  * PPh 21 for the last month of the tax period (December, or the month the employee leaves):
@@ -79,7 +95,14 @@ export function pph21Annual(a: AnnualInput, t: Tariffs = TARIFFS_2026): AnnualRe
   const raw = neto.plus(M(a.priorNeto ?? 0)).minus(ptkp);
   const pkp = raw.isNegative() ? Money.zero() : Money.of(raw.raw.dividedBy(1000).floor().times(1000));
   const taxYear = pasal17(pkp, t);
-  return { biayaJabatan: bj, neto: roundRp(neto), ptkp, pkp, taxYear, due: taxYear.minus(M(a.priorWithheld ?? 0)).minus(M(a.withheld)) };
+  return {
+    biayaJabatan: bj,
+    neto: roundRp(neto),
+    ptkp,
+    pkp,
+    taxYear,
+    due: owedAfterPrior(taxYear, M(a.priorWithheld ?? 0)).minus(M(a.withheld)),
+  };
 }
 
 /**

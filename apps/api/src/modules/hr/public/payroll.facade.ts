@@ -108,6 +108,44 @@ export class HrPayrollFacade {
     });
   }
 
+  /**
+   * v0.12.4: identity for tax files and 1721-A1 (NIK, NPWP, address, gender), decrypted server-side only.
+   * Callers must restrict who sees it (TX-R05) and log per-person downloads.
+   */
+  async taxIdentities(
+    companyId: string,
+    ids: string[],
+    db: Tx | PrismaService = this.prisma,
+  ): Promise<
+    Map<string, { nik: string | null; npwp: string | null; address: string; gender: 'L' | 'P' }>
+  > {
+    if (!ids.length) return new Map();
+    const [rows, sens] = await Promise.all([
+      db.hrEmployee.findMany({
+        where: { companyId, id: { in: ids } },
+        select: { id: true, gender: true },
+      }),
+      db.hrEmployeeSensitive.findMany({ where: { companyId, employeeId: { in: ids } } }),
+    ]);
+    const s = new Map(sens.map((x) => [x.employeeId, x]));
+    return new Map(
+      rows.map((e) => {
+        const x = s.get(e.id);
+        const nik = x?.nikEnc ? this.crypto.open(x.nikEnc).trim() : '';
+        const npwp = x?.npwpEnc ? this.crypto.open(x.npwpEnc).trim() : '';
+        return [
+          e.id,
+          {
+            nik: nik || null,
+            npwp: npwp || null,
+            address: x?.addressEnc ? this.crypto.open(x.addressEnc).trim() : '',
+            gender: e.gender === 'P' ? 'P' : 'L',
+          },
+        ];
+      }),
+    );
+  }
+
   /** The employee behind the signed-in account, for their own payslips (bank shown masked by the caller). */
   async self(actor: Actor): Promise<{ id: string; name: string; positionName: string; bankName: string | null; bankAccount: string | null; joinDate: string; branchId: string }> {
     const e = await selfEmployee(this.prisma, actor);

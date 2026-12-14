@@ -143,3 +143,19 @@ Data disegel (ADR-040) dan hanya terlihat oleh peran yang boleh melihat nominal 
 ## Risiko
 - **Kolom templat Coretax bisa berubah.** Mitigasi: pemetaan kolom sebagai data + catatan versi templat di halaman unduh. Kolom diverifikasi terhadap templat DJP terbaru saat G3. Pemilik perlu memastikan dengan satu impor uji di Coretax, karena saya tidak punya akses Coretax.
 - **Tarif dan contoh PMK 168/2023.** Angka acuan uji diambil dari contoh resmi bila tersedia; kalau ada perbedaan tafsir, dicatat sebagai keputusan.
+
+## Catatan implementasi (2026-12-14)
+Bagian ini mencatat di mana hasil berbeda dari rencana di atas (lihat juga `.10x/decisions/sde/m11-payroll.md`, TD-84..88).
+
+- **Tanpa tabel ringkasan:** laporan dihitung saat diminta dari baris gaji yang disegel (TD-84).
+- **NITKU:** disimpan di `payroll.tax_branches`, tidak di tabel cabang, supaya batas modul terjaga.
+- **Hak akses pengaturan pemotong:** hanya `payroll.settings` (Manajer HRD); Keuangan hanya melihat.
+- **Penanda Desember:** hanya pengajuan yang diblokir; persetujuan tidak, dan HR bisa menarik lalu menghitung ulang.
+- **Pemberi kerja sebelumnya:**
+  - Diisi manual. Karyawan yang masuk kembali tidak diisi otomatis (TD-87).
+  - Kelebihan potong dari kantor lama tidak dikembalikan (TD-86).
+- **Isi 1721-A1:** mengikuti nomor isian 1–22; pemberi kerja sebelumnya di isian 14 (neto) dan 19 (PPh dipotong).
+- **Penerbitan 1721-A1:** dinilai per orang (TD-85).
+- **Filter cabang:** cek kelengkapan, PPh 21 masa, dan BPMP bisa difilter per cabang (`branchId`).
+- **Kartu biaya tenaga kerja:** hanya di Dasbor HRD. Ruang Analitik yang ada sekarang berisi penjualan, keuangan, stok, toko, dan distribusi, tanpa halaman SDM.
+- **Uji E2E:** memeriksa layar dan pemanggilan API. Alur Desember penuh (THR → penanda → bayar → terbit → buka dengan PIN) diuji di integrasi `m11-tax.int.ts`, karena E2E di data demo tidak bisa memajukan tahun pajak.

@@ -116,6 +116,29 @@ describe('form1721A1', () => {
     expect(a.taxYear.toString()).toBe('1058000.00');
     expect(a.due.toString()).toBe('58000.00');
   });
+  it('earlier employer over-withheld → line 20 is 0, only own withholding comes back', () => {
+    const f = form1721A1({
+      gross: gross({ salary: 20_000_000 }),
+      pension: 0,
+      months: 2,
+      ptkp: 'K/1',
+      prior: [{ neto: 40_000_000, withheld: 1_000_000 }],
+      withheld: 150_000,
+    });
+    expect(f.f18).toBe('0.00');
+    expect(f.f20).toBe('0.00');
+    expect(f.f22).toBe('-150000.00');
+    const a = pph21Annual({
+      grossYear: 20_000_000,
+      pensionContribYear: 0,
+      months: 2,
+      ptkp: 'K/1',
+      withheld: 150_000,
+      priorNeto: 40_000_000,
+      priorWithheld: 1_000_000,
+    });
+    expect(a.due.toString()).toBe('-150000.00');
+  });
   it('zakat reduces neto (line 11)', () => {
     const f = form1721A1({ gross: gross({ salary: 120_000_000 }), pension: 0, zakat: 3_000_000, months: 12, ptkp: 'TK/0', withheld: 0 });
     expect(f.f12).toBe('9000000.00');

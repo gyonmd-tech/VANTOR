@@ -9,7 +9,17 @@ import { SearchInput, Textarea } from '@/components/kit';
 import { IconClose, IconPencil } from '@/components/icons';
 import { avatarColor, initialsOf } from '@/features/hr/format';
 import { Segmented } from '@/features/hr/ui';
-import { useGrades, usePayProfiles, usePayrollAccess, useProfileHistory, useSaveProfile, useSetReligion } from '../data';
+import {
+  useGrades,
+  usePayProfiles,
+  usePayrollAccess,
+  useProfileHistory,
+  useSaveProfile,
+  useSetReligion,
+  usePriorIncome,
+  useAddPriorIncome,
+  useDeletePriorIncome,
+} from '../data';
 import { card, errText, Masked, NoAccess, rp } from '../ui';
 
 const BPJS_LABEL: [keyof Omit<BpjsEnrolmentInput, 'risk'>, string][] = [
@@ -240,6 +250,7 @@ function ProfilePanel({ row, grades, canEdit, onClose }: { row: PayProfileRowDto
       )}
 
       <ReligionField row={row} canEdit={canEdit} />
+      <PriorIncome employeeId={row.employeeId} />
       <div>
         <p className="mb-2 text-[11px] font-semibold tracking-wide text-muted uppercase">Riwayat</p>
         <ol className="flex flex-col gap-3 border-l-2 border-border pl-4">
@@ -280,3 +291,156 @@ function ReligionField({ row, canEdit }: { row: PayProfileRowDto; canEdit: boole
   );
 }
 
+/** Profil gaji › Pajak (v0.12.4 R6): income from an earlier employer this year, from their 1721-A1. */
+function PriorIncome({ employeeId }: { employeeId: string }) {
+  const access = usePayrollAccess();
+  const year = Number(today().slice(0, 4));
+  const list = usePriorIncome(employeeId, year);
+  const add = useAddPriorIncome();
+  const del = useDeletePriorIncome();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({
+    employer: '',
+    fromMonth: '1',
+    toMonth: '6',
+    neto: '',
+    withheld: '',
+  });
+  const can = access.prepare && access.amounts;
+  const rows = list.data ?? [];
+  return (
+    <div className="flex flex-col gap-2" data-testid="prior-income">
+      <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+        Pajak · pemberi kerja sebelumnya {year}
+      </p>
+      {rows.length ? (
+        <ul className="flex flex-col gap-1.5 text-[13px]">
+          {rows.map((r) => (
+            <li key={r.id} className="flex items-center gap-2">
+              <span className="flex-1">
+                {r.employer} · bln {r.fromMonth}–{r.toMonth}
+                <span className="block text-xs text-muted">
+                  Neto {rp(r.neto)} · PPh 21 {rp(r.withheld)}
+                </span>
+              </span>
+              {can ? (
+                <button
+                  type="button"
+                  className="text-xs text-danger hover:underline"
+                  onClick={() => del.mutate(r.id)}
+                >
+                  Hapus
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-muted">
+          Tidak ada. Isi bila karyawan pindah dari perusahaan lain tahun ini (dari 1721-A1 lamanya)
+          — dipakai di hitungan pajak Desember.
+        </p>
+      )}
+      {can && !open ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="self-start"
+          onClick={() => setOpen(true)}
+          data-testid="prior-add"
+        >
+          Tambah
+        </Button>
+      ) : null}
+      {open ? (
+        <div className="grid grid-cols-2 gap-2 rounded-card bg-surface-2 p-3">
+          <label className="col-span-2 flex flex-col gap-1 text-xs text-muted">
+            Nama pemberi kerja
+            <input
+              className="h-9 rounded-field border border-border bg-surface px-2.5 text-sm text-foreground"
+              value={f.employer}
+              onChange={(e) => setF({ ...f, employer: e.target.value })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            Dari bulan
+            <input
+              type="number"
+              min={1}
+              max={12}
+              className="h-9 rounded-field border border-border bg-surface px-2.5 text-sm text-foreground"
+              value={f.fromMonth}
+              onChange={(e) => setF({ ...f, fromMonth: e.target.value })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            Sampai bulan
+            <input
+              type="number"
+              min={1}
+              max={12}
+              className="h-9 rounded-field border border-border bg-surface px-2.5 text-sm text-foreground"
+              value={f.toMonth}
+              onChange={(e) => setF({ ...f, toMonth: e.target.value })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            Penghasilan neto (Rp)
+            <input
+              inputMode="numeric"
+              className="h-9 rounded-field border border-border bg-surface px-2.5 text-sm text-foreground"
+              value={f.neto}
+              onChange={(e) => setF({ ...f, neto: e.target.value.replace(/\D/g, '') })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            PPh 21 dipotong (Rp)
+            <input
+              inputMode="numeric"
+              className="h-9 rounded-field border border-border bg-surface px-2.5 text-sm text-foreground"
+              value={f.withheld}
+              onChange={(e) => setF({ ...f, withheld: e.target.value.replace(/\D/g, '') })}
+            />
+          </label>
+          {add.error ? (
+            <p role="alert" className="col-span-2 text-xs text-danger">
+              {add.error instanceof Error ? add.error.message : 'Gagal menyimpan.'}
+            </p>
+          ) : null}
+          <div className="col-span-2 flex gap-2">
+            <Button
+              size="sm"
+              disabled={add.isPending || f.employer.trim().length < 2 || !f.neto || !f.withheld}
+              onClick={() =>
+                add.mutate(
+                  {
+                    employeeId,
+                    year,
+                    employer: f.employer.trim(),
+                    npwp: null,
+                    fromMonth: Number(f.fromMonth),
+                    toMonth: Number(f.toMonth),
+                    neto: `${f.neto}.00`,
+                    withheld: `${f.withheld}.00`,
+                    slipNo: null,
+                  },
+                  {
+                    onSuccess: () => (
+                      setOpen(false),
+                      setF({ employer: '', fromMonth: '1', toMonth: '6', neto: '', withheld: '' })
+                    ),
+                  },
+                )
+              }
+            >
+              Simpan
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+              Batal
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

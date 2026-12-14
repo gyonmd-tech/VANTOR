@@ -1,13 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { clock, DomainError } from '@vantor/domain-kit';
-import { maskTail, type MySlipDetailDto, type MySlipDto, type MySlipsDto, type PayRunKind, type SlipPinSetInput } from '@vantor/contracts';
+import {
+  maskTail,
+  type A1DetailDto,
+  type MySlipDetailDto,
+  type MySlipDto,
+  type MySlipsDto,
+  type PayRunKind,
+  type SlipPinSetInput,
+} from '@vantor/contracts';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { AuditService } from '../../platform/audit/audit.service.js';
 import type { Actor } from '../../platform/auth/actor.js';
 import { HrPayrollFacade } from '../hr/public/payroll.facade.js';
 import { PayrollCrypto } from './crypto.js';
 import { runLabel, type LineData } from './runs.service.js';
+import { PayrollTaxService } from './tax.service.js';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const MAX_TRIES = 5;
@@ -25,6 +34,7 @@ export class PayrollSlipsService {
     private readonly audit: AuditService,
     private readonly crypto: PayrollCrypto,
     private readonly hr: HrPayrollFacade,
+    private readonly tax: PayrollTaxService,
   ) {}
 
   private assertOn(actor: Actor): void {
@@ -52,8 +62,17 @@ export class PayrollSlipsService {
     const [runs, pin] = await Promise.all([this.paidRuns(actor.companyId, me.id), this.prisma.paySlipPin.findUnique({ where: { employeeId: me.id } })]);
     const lines = await this.prisma.payRunLine.findMany({ where: { employeeId: me.id, runId: { in: runs.map((x) => x.run.id) } }, select: { runId: true, slipViewedAt: true } });
     const viewed = new Map(lines.map((l) => [l.runId, l.slipViewedAt]));
-    const locked = pin?.lockedUntil && pin.lockedUntil > clock.now() ? pin.lockedUntil.toISOString() : null;
-    return { hasPin: !!pin, lockedUntil: locked, slips: runs.filter((x) => viewed.has(x.run.id)).map((x) => this.dto(x.run, x.paidAt, viewed.get(x.run.id) ?? null)) };
+    const locked =
+      pin?.lockedUntil && pin.lockedUntil > clock.now() ? pin.lockedUntil.toISOString() : null;
+    const taxSlips = await this.tax.mine(actor.companyId, me.id);
+    return {
+      hasPin: !!pin,
+      lockedUntil: locked,
+      slips: runs
+        .filter((x) => viewed.has(x.run.id))
+        .map((x) => this.dto(x.run, x.paidAt, viewed.get(x.run.id) ?? null)),
+      taxSlips,
+    };
   }
 
   async setPin(actor: Actor, input: SlipPinSetInput): Promise<void> {
@@ -84,6 +103,16 @@ export class PayrollSlipsService {
     const lock = failed >= MAX_TRIES;
     await this.prisma.paySlipPin.update({ where: { employeeId: row.employeeId }, data: { failed: lock ? 0 : failed, lockedUntil: lock ? new Date(now.getTime() + LOCK_MINUTES * 60_000) : null } });
     throw new DomainError(lock ? 'PAYROLL_PIN_LOCKED_FORBIDDEN' : 'PAYROLL_PIN_WRONG', lock ? `PIN salah ${MAX_TRIES} kali. Slip terkunci ${LOCK_MINUTES} menit.` : `PIN salah. Sisa ${MAX_TRIES - failed} kali percobaan.`);
+  }
+
+  /** v0.12.4: the employee opens their own 1721-A1 with the slip PIN. */
+  async openTax(actor: Actor, id: string, pin: string): Promise<A1DetailDto> {
+    this.assertOn(actor);
+    const me = await this.hr.self(actor);
+    const row = await this.prisma.paySlipPin.findUnique({ where: { employeeId: me.id } });
+    if (!row) throw new DomainError('PAYROLL_PIN_NOT_SET', 'Buat PIN slip dulu.');
+    await this.check(row, pin);
+    return this.tax.a1Detail(actor, id, { employeeId: me.id });
   }
 
   async open(actor: Actor, runId: string, pin: string): Promise<MySlipDetailDto> {

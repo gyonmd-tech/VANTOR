@@ -2,11 +2,12 @@
 
 import clsx from 'clsx';
 import { useState } from 'react';
+import type { A1DetailDto, MySlipsDto } from '@vantor/contracts';
 import type { MySlipDetailDto } from '@vantor/contracts';
 import { Button } from '@/components/ui';
 import { IconDownload, IconLock } from '@/components/icons';
 import { PhoneScreen } from '@/features/hr/pages/absensi/shell';
-import { useMySlips, useOpenSlip, useSetSlipPin } from '../data';
+import { downloadMyTaxSlip, useMySlips, useOpenSlip, useOpenTaxSlip, useSetSlipPin } from '../data';
 import { errText, rp } from '../ui';
 import { MyLoansCard } from './my-loans';
 
@@ -72,7 +73,130 @@ export function MySlipView() {
           )}
         </>
       )}
+      {data?.hasPin && data.taxSlips.length ? (
+        <TaxSlips items={data.taxSlips} pin={pin} onPin={setPin} locked={data.lockedUntil} />
+      ) : null}
     </PhoneScreen>
+  );
+}
+
+/** v0.12.4 R4: the employee's 1721-A1 per year, behind the same slip PIN; PDF download. */
+function TaxSlips({
+  items,
+  pin,
+  onPin,
+  locked,
+}: {
+  items: MySlipsDto['taxSlips'];
+  pin: string | null;
+  onPin: (p: string) => void;
+  locked: string | null;
+}) {
+  const open = useOpenTaxSlip();
+  const [pick, setPick] = useState<string | null>(null);
+  const [docs, setDocs] = useState<Record<string, A1DetailDto>>({});
+  const [dlErr, setDlErr] = useState<string | null>(null);
+  const unlock = (id: string, p: string) =>
+    open.mutate(
+      { id, pin: p },
+      { onSuccess: (d) => (onPin(p), setDocs((x) => ({ ...x, [id]: d }))) },
+    );
+  const choose = (id: string) => {
+    setPick(id === pick ? null : id);
+    if (id !== pick && pin && !docs[id]) unlock(id, pin);
+  };
+  const d = pick ? docs[pick] : undefined;
+  return (
+    <section
+      className="flex flex-col gap-3 rounded-panel bg-surface p-4 print:hidden"
+      data-testid="tax-slips"
+    >
+      <div>
+        <h2 className="text-base font-semibold">Bukti potong pajak (1721-A1)</h2>
+        <p className="text-xs text-muted">
+          Untuk lapor SPT Tahunan. Dibuka dengan PIN slip yang sama.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-pressed={t.id === pick}
+            onClick={() => choose(t.id)}
+            className={clsx(
+              'relative h-9 rounded-full px-3.5 text-[13px] font-semibold',
+              t.id === pick ? 'bg-primary text-primary-foreground' : 'bg-surface-2 text-muted',
+            )}
+            data-testid={`tax-slip-${t.year}`}
+          >
+            Tahun {t.year}
+            {t.revision ? ` · pembetulan ${t.revision}` : ''}
+            {t.isNew ? (
+              <span
+                aria-label="baru"
+                className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#7DB213] ring-2 ring-background"
+              />
+            ) : null}
+          </button>
+        ))}
+      </div>
+      {pick && !d ? (
+        <PinPad
+          key={pick}
+          title={`1721-A1 tahun ${items.find((t) => t.id === pick)?.year ?? ''}`}
+          locked={locked}
+          busy={open.isPending}
+          error={open.error ? errText(open.error) : null}
+          onSubmit={(p) => unlock(pick, p)}
+        />
+      ) : null}
+      {d ? (
+        <div className="flex flex-col gap-2 text-sm" data-testid="tax-slip-detail">
+          <p className="text-xs text-muted">
+            No. {d.no} · masa {String(d.months.from).padStart(2, '0')}–
+            {String(d.months.to).padStart(2, '0')}/{d.year} · {d.withholder.name}
+          </p>
+          {(
+            [
+              ['Penghasilan bruto setahun', d.form.f8],
+              ['Penghasilan neto', d.form.f15],
+              ['PPh 21 setahun', d.form.f18],
+              ['Sudah dipotong', d.form.f21],
+              [
+                Number(d.form.f22) < 0 ? 'Lebih dipotong (dikembalikan)' : 'Kurang dipotong',
+                d.form.f22.replace('-', ''),
+              ],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k} className="flex justify-between border-b border-border pb-1.5">
+              <span className="text-muted">{k}</span>
+              <span className="tabular font-medium">{rp(v)}</span>
+            </div>
+          ))}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="self-start"
+            onClick={() =>
+              pin &&
+              downloadMyTaxSlip(d.id, pin).then(
+                () => setDlErr(null),
+                (e: unknown) => setDlErr(errText(e)),
+              )
+            }
+            data-testid="tax-slip-pdf"
+          >
+            <IconDownload size={14} /> Unduh PDF
+          </Button>
+          {dlErr ? (
+            <p role="alert" className="text-xs text-danger">
+              {dlErr}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 

@@ -44,6 +44,23 @@
 - Gaji bulan itu untuk selisih TER: baris siklus bulanan bulan bayar bila sudah ada; bila belum, perkiraan dari profil (pokok + tunjangan tetap + manfaat BPJS kena pajak) dan baris diberi peringatan.
 - Unik "satu siklus per periode" dipindah dari indeks DB ke kode (bulanan/mingguan per periode, THR per hari raya); bonus boleh banyak per tanggal.
 - Nilai target per orang disegel di `runs.meta.targetsEnc` (TB-R03).
-- **TD-82** Siklus Desember yang dihitung sebelum THR Natal dibayar tidak memasukkan THR itu ke hitungan setahun (hitung ulang siklus Desember setelah THR disetujui).
+- ~~**TD-82**~~ Siklus Desember yang dihitung sebelum THR Natal dibayar ditandai "perlu dihitung ulang" dan tidak bisa diajukan (v0.12.4, `runs.meta.annualRuns`).
 - **TD-83** Pekerja harian tanpa riwayat siklus mingguan memakai upah harian × hari kerja sebagai upah THR (perkiraan).
 
+## Laporan & pajak tahunan (v0.12.4)
+- **Penanda basi Desember (TX-R04):**
+  - Siklus bulanan yang menyelesaikan pajak setahun menyimpan daftar siklus yang dipakai di `runs.meta.annualRuns`.
+  - Bila daftar siklus yang berlaku sekarang berbeda, siklus itu diberi penanda dan pengajuannya ditolak (`PAYROLL_RUN_STALE_CONFLICT`).
+  - Persetujuan tidak diblokir; HR bisa menarik pengajuan lalu menghitung ulang.
+- **TD-84:** laporan dihitung saat diminta dari baris gaji yang disegel; tidak ada tabel ringkasan teks terang (menyimpang dari spec, supaya nominal tidak tersimpan di luar segel). Cukup cepat untuk ratusan karyawan; tinjau ulang bila lambat.
+- **TD-85:** kelengkapan 1721-A1 dinilai per orang:
+  - celah di tingkat perusahaan menahan semua orang;
+  - cabang tanpa NITKU menahan orang di cabang itu saja;
+  - kekurangan pribadi menahan orang itu saja.
+- **TD-86:** PPh yang sudah dipotong pemberi kerja sebelumnya dikreditkan sampai paling banyak pajak setahun (`owedAfterPrior`), jadi kelebihannya tidak dikembalikan perusahaan baru.
+- **TD-87:** pemberi kerja sebelumnya diisi manual oleh HR; karyawan yang masuk kembali tidak diisi otomatis.
+- **TD-88:** pegawai harian/mingguan (BP21) dan SPT Masa induk di luar cakupan; kolom templat Coretax belum diuji impor (perlu satu impor uji oleh pemilik).
+- **Hak akses:**
+  - pengaturan pemotong butuh `payroll.settings`;
+  - pemberi kerja sebelumnya dan penerbitan 1721-A1 butuh `prepare` + `amounts`;
+  - semua unduhan nominal butuh `amounts` dan dicatat di log akses.

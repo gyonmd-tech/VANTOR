@@ -121,6 +121,34 @@ export function PayrollRunView({ id }: { id: string }) {
           </span>
         </p>
       ) : null}
+      {r.needsRecalc ? (
+        <p
+          role="alert"
+          className="flex flex-wrap items-start gap-2 rounded-card bg-warning-soft px-4 py-3 text-sm text-warning"
+          data-testid="needs-recalc"
+        >
+          <IconAlertCircle size={16} className="mt-0.5 shrink-0" />
+          <span className="flex-1">
+            {r.needsRecalc}{' '}
+            {draft
+              ? 'Siklus ini belum bisa diajukan sebelum dihitung ulang.'
+              : r.status === 'MENUNGGU_PERSETUJUAN'
+                ? 'Tarik kembali pengajuan lalu hitung ulang.'
+                : 'Siklus ini sudah disetujui — 1721-A1 akan diterbitkan pembetulan setelah THR/bonus itu dibayar.'}
+          </span>
+          {draft && access.prepare ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => recalc.mutate(r.id)}
+              data-testid="recalc-banner"
+            >
+              Hitung ulang
+            </Button>
+          ) : null}
+        </p>
+      ) : null}
       {r.rejectNote && draft ? (
         <p role="status" className="flex items-start gap-2 rounded-card bg-danger-soft px-4 py-3 text-sm text-danger">
           <IconAlertCircle size={16} className="mt-0.5 shrink-0" /> Ditolak saat persetujuan: {r.rejectNote}. Perbaiki lalu kirim ulang.

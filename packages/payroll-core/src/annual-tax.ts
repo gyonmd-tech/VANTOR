@@ -1,6 +1,12 @@
 import { Money } from '@vantor/domain-kit';
-import { ptkpAmount, PTKP_STATUSES, TARIFFS_2026, type PtkpStatus, type Tariffs } from './tariffs.js';
-import { pasal17, roundRp } from './tax.js';
+import {
+  ptkpAmount,
+  PTKP_STATUSES,
+  TARIFFS_2026,
+  type PtkpStatus,
+  type Tariffs,
+} from './tariffs.js';
+import { owedAfterPrior, pasal17, roundRp } from './tax.js';
 import type { Payslip } from './payslip.js';
 
 /**
@@ -110,7 +116,7 @@ export type A1Form = {
   f18: string;
   /** 19 PPh 21 yang telah dipotong masa sebelumnya (pemberi kerja sebelumnya). */
   f19: string;
-  /** 20 PPh 21 terutang (18 − 19). */
+  /** 20 PPh 21 terutang (18 − 19, never below 0). */
   f20: string;
   /** 21 PPh 21 yang telah dipotong dan dilunasi (this employer). */
   f21: string;
@@ -142,7 +148,7 @@ export function form1721A1(i: A1Input): A1Form {
   const raw = netoYear.minus(ptkp);
   const pkp = raw.isNegative() ? Money.zero() : Money.of(raw.raw.dividedBy(1000).floor().times(1000));
   const taxYear = pasal17(pkp, t);
-  const owed = taxYear.minus(priorTax);
+  const owed = owedAfterPrior(taxYear, priorTax);
   const withheld = m(i.withheld);
   return {
     f1: rp(g.salary), f2: rp(g.taxAllowance), f3: rp(g.otherAllowances), f4: rp(g.honorarium), f5: rp(g.insurance), f6: rp(g.inKind), f7: rp(g.bonusThr),

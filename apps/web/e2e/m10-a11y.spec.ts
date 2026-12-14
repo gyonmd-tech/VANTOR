@@ -45,6 +45,10 @@ const PAGES: [string, number][] = [
   ['/hrd/penggajian/profil', 1440],
   ['/hrd/penggajian/struktur', 1440],
   ['/hrd/penggajian/pinjaman', 1440],
+  ['/hrd/penggajian/laporan', 1440],
+  ['/hrd/penggajian/laporan?tab=pph21', 1440],
+  ['/hrd/penggajian/laporan?tab=a1', 1440],
+  ['/hrd/penggajian/struktur?tab=pemotong', 1440],
   ['/absensi/slip', 390],
   ['/admin/modules', 1440],
 ];

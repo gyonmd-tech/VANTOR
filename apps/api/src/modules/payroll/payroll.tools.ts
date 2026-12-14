@@ -7,6 +7,8 @@ import { runLabel } from './runs.service.js';
 import { PayrollSlipsService } from './slips.service.js';
 import { PayrollLoansService } from './loans.service.js';
 import { PayrollIrregularService } from './irregular.service.js';
+import { PayrollReportsService, addMonths } from './reports.service.js';
+import { PayrollTaxService } from './tax.service.js';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const at = () => new Date().toISOString();
@@ -24,10 +26,147 @@ export class PayrollAssistantTools implements OnModuleInit {
     private readonly slips: PayrollSlipsService,
     private readonly loans: PayrollLoansService,
     private readonly irregular: PayrollIrregularService,
+    private readonly reports: PayrollReportsService,
+    private readonly tax: PayrollTaxService,
   ) {}
 
   onModuleInit(): void {
+    const n = (v: string | null | undefined) => Math.round(Number(v ?? 0));
+    const rp = (v: string | null | undefined) => `Rp ${n(v).toLocaleString('id-ID')}`;
+    const thisMonth = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7);
     this.registry.register(
+      defineTool({
+        name: 'biaya_gaji',
+        description:
+          'Biaya tenaga kerja (v0.12.4) untuk rentang bulan, per cabang/departemen/golongan: gaji pokok, tunjangan, lembur, THR & bonus, BPJS perusahaan, tunjangan PPh, total, jumlah orang. Kelompok kurang dari 3 orang disamarkan (TX-R06). Hanya agregat.',
+        permission: P.payroll.amounts,
+        input: z.object({
+          dari: z
+            .string()
+            .regex(/^\d{4}-\d{2}$/)
+            .optional()
+            .describe('YYYY-MM; kosong = bulan lalu'),
+          sampai: z
+            .string()
+            .regex(/^\d{4}-\d{2}$/)
+            .optional(),
+          per: z
+            .enum(['branch', 'department', 'grade'])
+            .default('branch')
+            .describe('branch=cabang, department=departemen, grade=golongan'),
+        }),
+        step: 'Menghitung biaya tenaga kerja…',
+        run: async (a, i) => {
+          const to = i.sampai ?? i.dari ?? addMonths(thisMonth(), -1);
+          const from = i.dari ?? to;
+          const r = await this.reports.cost(a, from, to, i.per);
+          const rows = r.rows.map((x) => ({
+            kelompok: x.label,
+            orang: x.people,
+            total: x.people < 3 ? null : n(x.amounts?.total),
+            lembur: x.people < 3 ? null : n(x.amounts?.overtime),
+            thr_bonus: x.people < 3 ? null : n(x.amounts?.bonusThr),
+          }));
+          return {
+            data: {
+              dari: from,
+              sampai: to,
+              per: i.per,
+              total: n(r.total.amounts?.total),
+              orang: r.total.people,
+              kelompok: rows,
+              catatan: rows.some((x) => x.total === null) ? 'Kelompok < 3 orang disamarkan.' : null,
+              mata_uang: 'IDR',
+            },
+            table: {
+              title: `Biaya tenaga kerja ${from}${from !== to ? ` s.d. ${to}` : ''}`,
+              columns: ['Kelompok', 'Orang', 'Total'],
+              rows: rows.map((x) => [
+                x.kelompok,
+                String(x.orang),
+                x.total === null ? '—' : rp(String(x.total)),
+              ]),
+            },
+            source: {
+              label: 'HRD › Penggajian › Laporan',
+              path: '/hrd/penggajian/laporan',
+              dataAt: at(),
+            },
+          };
+        },
+      }),
+      defineTool({
+        name: 'pph21_masa',
+        description:
+          'Total PPh 21 karyawan tetap untuk satu bulan pembayaran (v0.12.4): jumlah karyawan, total penghasilan bruto, total PPh 21, per cabang/NITKU, dan apakah data pajak sudah lengkap untuk diunggah ke Coretax. Tanpa nama.',
+        permission: P.payroll.amounts,
+        input: z.object({
+          bulan: z
+            .string()
+            .regex(/^\d{4}-\d{2}$/)
+            .optional()
+            .describe('YYYY-MM; kosong = bulan lalu'),
+        }),
+        step: 'Menjumlahkan PPh 21…',
+        run: async (a, i) => {
+          const month = i.bulan ?? addMonths(thisMonth(), -1);
+          const [m, iss] = await Promise.all([
+            this.tax.pph21Month(a, month),
+            this.tax.issues(a, Number(month.slice(0, 4)), month),
+          ]);
+          return {
+            data: {
+              bulan: month,
+              karyawan: m.totals.people,
+              bruto: n(m.totals.gross),
+              pph21: n(m.totals.pph21),
+              per_cabang: m.byBranch.map((b) => ({
+                cabang: b.branchCode,
+                nitku_terisi: !!b.nitku,
+                karyawan: b.people,
+                pph21: n(b.pph21),
+              })),
+              siap_coretax: iss.ready,
+              data_kurang: iss.issues.length,
+              mata_uang: 'IDR',
+            },
+            source: {
+              label: 'HRD › Penggajian › Laporan › PPh 21 masa',
+              path: '/hrd/penggajian/laporan?tab=pph21',
+              dataAt: at(),
+            },
+          };
+        },
+      }),
+      defineTool({
+        name: 'status_1721a1',
+        description:
+          'Status bukti potong 1721-A1 satu tahun (v0.12.4): berapa yang sudah terbit, berapa pembetulan, berapa yang belum dan alasannya (dijumlah per alasan, tanpa nama).',
+        permission: P.payroll.view,
+        input: z.object({ tahun: z.number().int().min(2020).max(2100).optional() }),
+        step: 'Memeriksa bukti potong 1721-A1…',
+        run: async (a, i) => {
+          const year = i.tahun ?? Number(thisMonth().slice(0, 4));
+          const l = await this.tax.a1List(a, year);
+          const reasons = new Map<string, number>();
+          for (const p of l.pending)
+            for (const r of p.reason.split(', ')) reasons.set(r, (reasons.get(r) ?? 0) + 1);
+          return {
+            data: {
+              tahun: year,
+              terbit: l.slips.length,
+              pembetulan: l.slips.filter((s) => s.revision > 0).length,
+              belum: l.pending.length,
+              alasan_belum: [...reasons.entries()].map(([alasan, jumlah]) => ({ alasan, jumlah })),
+            },
+            source: {
+              label: 'HRD › Penggajian › Laporan › 1721-A1',
+              path: '/hrd/penggajian/laporan?tab=a1',
+              dataAt: at(),
+            },
+          };
+        },
+      }),
       defineTool({
         name: 'biaya_gaji_periode',
         description: 'Total biaya gaji satu siklus bulanan (bawaan: siklus terbaru): jumlah karyawan, bruto, gaji bersih, PPh 21, BPJS karyawan & perusahaan, lembur, total biaya perusahaan, per cabang, dibanding siklus sebelumnya. Hanya agregat, tanpa nama atau gaji per orang.',
@@ -72,7 +211,24 @@ export class PayrollAssistantTools implements OnModuleInit {
           const s = await this.slips.list(a);
           const last = s.slips[0];
           return {
-            data: { jumlah_slip: s.slips.length, slip_terbaru: last ? { periode: last.label, dibayar: last.paidAt?.slice(0, 10) ?? null, belum_dibuka: last.isNew } : null, slip_baru: s.slips.filter((x) => x.isNew).length, pin_sudah_dibuat: s.hasPin, catatan: 'Nominal gaji dibuka sendiri di Absensi › Slip gaji dengan PIN.' },
+            data: {
+              bukti_potong_1721a1: s.taxSlips.map((t) => ({
+                tahun: t.year,
+                pembetulan: t.revision,
+                belum_dibuka: t.isNew,
+              })),
+              jumlah_slip: s.slips.length,
+              slip_terbaru: last
+                ? {
+                    periode: last.label,
+                    dibayar: last.paidAt?.slice(0, 10) ?? null,
+                    belum_dibuka: last.isNew,
+                  }
+                : null,
+              slip_baru: s.slips.filter((x) => x.isNew).length,
+              pin_sudah_dibuat: s.hasPin,
+              catatan: 'Nominal gaji dibuka sendiri di Absensi › Slip gaji dengan PIN.',
+            },
             source: { label: 'Absensi › Slip gaji', path: '/absensi/slip', dataAt: at() },
           };
         },
