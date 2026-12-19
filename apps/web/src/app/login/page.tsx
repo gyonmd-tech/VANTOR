@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { VantorLogo } from '@/components/brand';
+import { DemoAccounts } from './demo-accounts';
 import { LoginForm } from './login-form';
 
 export const metadata: Metadata = { title: 'Masuk' };
@@ -28,6 +29,7 @@ export default function LoginPage() {
           <Suspense>
             <LoginForm />
           </Suspense>
+          <DemoAccounts />
         </main>
       </div>
     </div>

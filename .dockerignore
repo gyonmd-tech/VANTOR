@@ -18,3 +18,4 @@ services
 vantor-brand-assets
 **/__pycache__
 **/.venv
+infra/public-demo/*.dump

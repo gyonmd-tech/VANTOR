@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { DomainError, uuidv7 } from '@vantor/domain-kit';
+import { clock, DomainError, uuidv7 } from '@vantor/domain-kit';
 import {
   computeAttendanceDay,
   distanceMeters,
@@ -113,7 +113,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
       list.push({ ev, ...wib(ev.at) });
       evs.set(ev.employeeId, list);
     }
-    const now = wib(new Date());
+    const now = wib(clock.now());
     return {
       shifts: new Map(shifts.map((s) => [s.id, toShift(s)])),
       sched: new Map(sched.map((r) => [`${r.employeeId}|${ymd(r.date)}`, r.shiftId])),
@@ -319,7 +319,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
 
   /** Closes a finished month: attendance there becomes final; the recap is kept for payroll (HRD-2). */
   async close(actor: Actor, month: string): Promise<PeriodStateDto> {
-    if (month >= wib(new Date()).date.slice(0, 7)) throw new DomainError('HR_PERIOD_INVALID', 'Bulan yang masih berjalan belum bisa ditutup.');
+    if (month >= wib(clock.now()).date.slice(0, 7)) throw new DomainError('HR_PERIOD_INVALID', 'Bulan yang masih berjalan belum bisa ditutup.');
     const recap = await this.recap(actor.companyId, month);
     const snapshot = recap.map((r) => ({ employeeId: r.employeeId, totals: r.totals }));
     await this.prisma.tx(async (tx) => {
@@ -353,7 +353,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.tx(async (tx) => {
       const e = await tx.hrEmployee.findFirst({ where: { id: b.employeeId, companyId: actor.companyId } });
       if (!e) throw new DomainError('HR_EMPLOYEE_NOT_FOUND', 'Karyawan tidak ditemukan.');
-      if (b.date > wib(new Date()).date) throw new DomainError('HR_FIX_INVALID', 'Tanggalnya belum terjadi.');
+      if (b.date > wib(clock.now()).date) throw new DomainError('HR_FIX_INVALID', 'Tanggalnya belum terjadi.');
       const ev = await this.addCorrection(tx, actor, b.employeeId, b.date, b.kind, b.time, b.reason);
       await this.audit.record(tx, actor, { action: 'CREATE', entity: 'hr.attendance_event', entityId: ev.id, after: { employeeId: b.employeeId, date: b.date, kind: b.kind, time: b.time, reason: b.reason, source: 'KOREKSI' } });
       return ev;
@@ -363,7 +363,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
   // ── Absensi (the signed-in employee) ─────────────────────────────────────────────────────
   async myToday(actor: Actor): Promise<{ day: AttendanceDayDto; events: AttendanceEventDto[]; shift: ShiftDto | null }> {
     const me = await selfEmployee(this.prisma, actor);
-    const today = wib(new Date()).date;
+    const today = wib(clock.now()).date;
     const c = await this.ctx(actor.companyId, [me.id], today, today);
     return { day: this.day(c, me.id, today), events: this.eventsFor(c, me.id, today).map((x) => toEvent(x.ev)), shift: this.shiftOf(c, me.id, today) };
   }
@@ -379,7 +379,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
     const branch = await this.settings.branch(actor.companyId, me.branchId);
     if ((me.methods.length && !me.methods.includes('HP')) || !branch.methods.includes('HP')) throw new DomainError('HR_TAP_FORBIDDEN', 'Kamu absen lewat mesin absensi, bukan HP.');
 
-    const now = new Date();
+    const now = clock.now();
     let at = now;
     const queued = !b.online || !!b.at;
     if (b.at) {
@@ -417,7 +417,7 @@ export class HrAttendanceService implements OnModuleInit, OnModuleDestroy {
   async team(actor: Actor): Promise<{ members: string[]; today: AttendanceDayDto[] }> {
     const me = await selfEmployee(this.prisma, actor);
     const members = (await this.prisma.hrEmployee.findMany({ where: { companyId: actor.companyId, supervisorId: me.id, active: true }, select: { id: true }, orderBy: { name: 'asc' } })).map((e) => e.id);
-    const today = wib(new Date()).date;
+    const today = wib(clock.now()).date;
     return { members, today: members.length ? await this.days(actor.companyId, today, members) : [] };
   }
 

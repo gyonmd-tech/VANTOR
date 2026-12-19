@@ -18,7 +18,13 @@ try {
 }
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is not set');
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.replace(/\?.*$/, ''), options: '-c timezone=UTC' }) });
+/** Prisma's `schema` parameter removed; sslmode and the rest kept (hosted databases). */
+const pgUrl = (raw: string) => {
+  const u = new URL(raw);
+  u.searchParams.delete('schema');
+  return u.toString();
+};
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: pgUrl(url), options: '-c timezone=UTC' }) });
 
 let s = 20261118;
 const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);

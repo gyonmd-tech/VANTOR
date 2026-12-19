@@ -1,0 +1,36 @@
+# Public demo: every night, put the `demo` Neon branch back to its parent (the clean snapshot),
+# then delete the backup branches the restore leaves behind (Free plan: 10 branches).
+# Repository secrets: NEON_API_KEY, NEON_PROJECT_ID, NEON_DEMO_BRANCH_ID, NEON_SEED_BRANCH_ID.
+name: Reset demo publik
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # 01:00 WIB
+  workflow_dispatch:
+
+concurrency:
+  group: demo-reset
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    if: ${{ vars.DEMO_RESET_ENABLED == 'true' }}
+    env:
+      NEON: https://console.neon.tech/api/v2/projects/${{ secrets.NEON_PROJECT_ID }}
+      AUTH: "Authorization: Bearer ${{ secrets.NEON_API_KEY }}"
+    steps:
+      - name: Restore branch demo dari snapshot
+        run: |
+          curl -fsS -X POST "$NEON/branches/${{ secrets.NEON_DEMO_BRANCH_ID }}/restore" \
+            -H "$AUTH" -H "Content-Type: application/json" -H "Accept: application/json" \
+            -d '{"source_branch_id": "${{ secrets.NEON_SEED_BRANCH_ID }}"}' > /dev/null
+          echo "Branch demo dikembalikan ke snapshot."
+      - name: Hapus branch cadangan restore
+        run: |
+          sleep 20
+          curl -fsS "$NEON/branches" -H "$AUTH" -H "Accept: application/json" \
+            | jq -r '.branches[] | select(.name | test("_old_")) | .id' \
+            | while read -r id; do
+                curl -fsS -X DELETE "$NEON/branches/$id" -H "$AUTH" > /dev/null && echo "Dihapus: $id"
+              done

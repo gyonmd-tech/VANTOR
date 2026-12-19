@@ -1,0 +1,33 @@
+# Render Blueprint — API of the public demo (docs/portfolio/demo-online.md).
+# Values marked sync: false are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: vantor-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infra/public-demo/api.Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: "10000"
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_TODAY
+        value: "2026-01-23"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: TZ
+        value: Asia/Jakarta
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: HR_DATA_KEY
+        sync: false
+      - key: AI_SETTINGS_KEY
+        generateValue: true

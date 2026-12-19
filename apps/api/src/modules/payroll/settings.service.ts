@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, uuidv7 } from '@vantor/domain-kit';
+import { clock, DomainError, uuidv7 } from '@vantor/domain-kit';
 import {
   DEFAULT_PAYROLL_SETTINGS,
   P,
@@ -185,7 +185,7 @@ export class PayrollSettingsService {
 
   /** Every employee active today with their current profile (null = not set up yet). */
   async profiles(actor: Actor): Promise<{ employeeId: string; code: string; name: string; branchCode: string; departmentName: string; positionName: string; employmentType: string; religion: Religion | null; profile: PayProfileDto | null }[]> {
-    const today = ymd(new Date());
+    const today = ymd(clock.now());
     const [people, grades] = await Promise.all([this.hr.employees(actor.companyId, today, today), this.gradeMap(actor.companyId)]);
     const rows = await this.prisma.payProfile.findMany({ where: { companyId: actor.companyId, effectiveFrom: { lte: day(today) } }, orderBy: [{ employeeId: 'asc' }, { effectiveFrom: 'desc' }] });
     const latest = new Map<string, (typeof rows)[number]>();
