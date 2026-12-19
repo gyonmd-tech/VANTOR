@@ -9,7 +9,7 @@ import { useDistributionSummary } from '@/features/distribution/api';
 import { usePosSummary } from '@/features/pos/api';
 import { usePurchasingSummary } from '@/features/purchasing/api';
 import { useSalesSummary } from '@/features/sales/api';
-import { rp, useTrend } from './ui';
+import { analyticsPerm, rp, useTrend } from './ui';
 
 type Stat = { label: string; value: string; hint?: string; tone?: 'lime' | 'down' | 'up' | 'warn' };
 const ANALYTICS_HREF: Record<TrendTopic, string> = { sales: '/analytics/sales', store: '/analytics/store', purchasing: '/analytics/stock', delivery: '/analytics/delivery', stock: '/analytics/stock' };
@@ -17,6 +17,9 @@ const ANALYTICS_HREF: Record<TrendTopic, string> = { sales: '/analytics/sales', 
 /** Summary strip above a list (spec m8 D11): live numbers from the module + a small trend from the marts. */
 export function SummaryStrip({ stats, topic }: { stats: Stat[] | null; topic: TrendTopic }) {
   const t = useTrend(topic);
+  const { data: me } = useMe();
+  const perm = analyticsPerm(ANALYTICS_HREF[topic]);
+  const canOpen = !perm || !!me?.permissions.includes(perm);
   const pts = t.data?.points ?? [];
   const max = Math.max(1, ...pts.map((p) => p.value));
   if (!stats) return null;
@@ -35,9 +38,11 @@ export function SummaryStrip({ stats, topic }: { stats: Stat[] | null; topic: Tr
         <div className="col-span-2 flex min-w-0 flex-col gap-2 rounded-[18px] bg-surface-2 p-3.5">
           <div className="flex justify-between gap-2 text-[13px]">
             <span className="text-muted">{t.data?.label}</span>
-            <Link href={ANALYTICS_HREF[topic]} className="hover:underline">
-              Analitik ›
-            </Link>
+            {canOpen ? (
+              <Link href={ANALYTICS_HREF[topic]} className="hover:underline">
+                Analitik ›
+              </Link>
+            ) : null}
           </div>
           <div role="img" aria-label={`${t.data?.label}: ${pts.length} titik, terakhir ${t.data?.unit === 'rupiah' ? rp(pts.at(-1)!.value) : pts.at(-1)!.value}`} className="flex h-14 items-end gap-0.5">
             {pts.map((p) => (
