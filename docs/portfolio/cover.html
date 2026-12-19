@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Vantor cover</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#0F141B; --lime:#A3D30F; --lime-bright:#C6EA1E; --muted:#8A94A6; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1350px; }
+  body { background: var(--ink); font-family: Inter, sans-serif; color: #fff; overflow: hidden; position: relative; }
+  .diag { position: absolute; inset: 0; background:
+      linear-gradient(130deg, transparent 0 46%, rgba(255,255,255,.035) 46% 64%, transparent 64%),
+      linear-gradient(130deg, transparent 0 70%, rgba(163,211,15,.06) 70% 84%, transparent 84%); }
+  header { position: absolute; top: 72px; left: 72px; right: 72px; display: flex; justify-content: space-between; align-items: center; }
+  header img { height: 46px; }
+  .ver { font: 500 18px 'JetBrains Mono', monospace; color: var(--muted); border: 1px solid #2A3240; padding: 8px 14px; border-radius: 8px; }
+  h1 { position: absolute; top: 168px; left: 72px; right: 72px; font-size: 76px; line-height: 1.02; font-weight: 800; letter-spacing: -.035em; }
+  h1 em { font-style: normal; color: var(--lime); }
+  .sub { position: absolute; top: 340px; left: 72px; width: 820px; font-size: 25px; line-height: 1.45; color: #C3CAD6; }
+  .tags { position: absolute; top: 436px; left: 72px; right: 72px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .tags span { font-size: 17px; font-weight: 600; padding: 9px 16px; border-radius: 999px; background: #1A212C; color: #DDE3EC; }
+  .tags span.l { background: var(--lime); color: var(--ink); }
+  .shot { position: absolute; left: 72px; top: 560px; width: 1180px; border-radius: 18px; overflow: hidden;
+          box-shadow: 0 40px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); }
+  .shot img { display: block; width: 1560px; margin: -96px 0 0 -330px; }
+  .phone { position: absolute; right: 64px; top: 760px; width: 270px; border-radius: 34px; overflow: hidden; border: 8px solid #222A36;
+           box-shadow: 0 30px 70px rgba(0,0,0,.6); background: #fff; }
+  .phone img { display: block; width: 100%; }
+  .stats { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(180deg, rgba(15,20,27,0), var(--ink) 38%);
+           display: flex; gap: 52px; align-items: flex-end; padding: 0 72px 58px; }
+  .stats div b { display: block; font-size: 36px; font-weight: 800; letter-spacing: -.02em; }
+  .stats div small { font-size: 16px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <div class="diag"></div>
+  <header>
+    <img src="../../vantor-brand-assets/vantor-brand/Logos/vantor-logo-reversed.svg" alt="Vantor">
+    <span class="ver">v0.12 · fullstack</span>
+  </header>
+  <h1>Satu transaksi,<br>dicatat <em>sekali.</em></h1>
+  <p class="sub">ERP modular untuk distributor: gudang, pembelian, grosir, kasir offline, pengiriman, akuntansi otomatis, hingga HRD &amp; penggajian.</p>
+  <div class="tags">
+    <span class="l">Next.js</span><span>NestJS</span><span>PostgreSQL</span><span>Prisma</span><span>Python · dbt</span><span>React Three Fiber</span>
+  </div>
+  <div class="shot"><img src="screenshots/raw/office.png" alt=""></div>
+  <div class="phone"><img src="screenshots/raw/absensi_saya.mobile.png" alt=""></div>
+  <div class="stats">
+    <div><b>13</b><small>modul</small></div>
+    <div><b>163</b><small>model data</small></div>
+    <div><b>41</b><small>ADR</small></div>
+    <div><b>24</b><small>rilis</small></div>
+  </div>
+</body>
+</html>

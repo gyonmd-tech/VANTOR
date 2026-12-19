@@ -49,6 +49,14 @@
       ],
       "port": 4100,
       "url": "http://localhost:4100"
+    },
+    {
+      "name": "web-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "apps/web/scripts-web-demo.mjs"
+      ],
+      "port": 3200
     }
   ]
 }
