@@ -16,3 +16,4 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 apps/api/src/generated/
+docs/portfolio/screenshots/raw/

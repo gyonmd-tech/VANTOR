@@ -3,8 +3,23 @@
 > ERP modular untuk perusahaan **distributor** yang membeli dari pabrik lalu menjual lewat **toko retail (kasir)** dan **grosir (sales + pengiriman)**.
 > Codename: **Vantor**. Studi kasus: **PT Sumber Makmur Distribusi** (fiktif).
 
-**Status:** M1b (Master Data & Data Hub) selesai: produk dengan satuan & barcode, mitra & alamat, daftar harga bertanggal berlaku, impor/ekspor Excel.
-**Milestone berikutnya:** M2 (Inventory). Lihat [ROADMAP](docs/living/ROADMAP.md).
+**Status:** v0.12.4 — 24 rilis. Modul yang sudah berjalan: Administrasi, Master Data & Data Hub, Inventory, Purchasing, Accounting, Sales Grosir + Piutang, Distribusi, POS Kasir (offline), Analitik & Forecast, Kantor 3D, Asisten AI, HRD & Absensi, Penggajian (PPh 21, BPJS, THR, 1721-A1).
+**Sedang dikerjakan:** HRD-3 Rekrutmen (v0.13.0). Lihat [CHANGELOG](CHANGELOG.md) dan [ROADMAP](docs/living/ROADMAP.md).
+
+![Kantor 3D Vantor](docs/portfolio/screenshots/01-office-3d.png)
+
+| | |
+|---|---|
+| ![Laba rugi](docs/portfolio/screenshots/03-accounting.png) | ![Analitik toko](docs/portfolio/screenshots/02-analytics-store.png) |
+| ![HRD](docs/portfolio/screenshots/05-hrd.png) | ![Trip pengiriman](docs/portfolio/screenshots/08-delivery-trips.png) |
+
+### In English
+
+Vantor is a modular ERP for small-to-mid distributors in Indonesia: purchasing, warehouse (stock ledger, batches, expiry), wholesale sales & receivables, delivery trips with an offline driver app, an offline-first POS with browser-based hardware drivers (ESC/POS printers, scales, EDC), automatic double-entry accounting via a transactional outbox, HR & payroll compliant with Indonesian tax rules (PPh 21 TER, BPJS, 1721-A1, Coretax), a dbt analytics platform with demand forecasting, a 3D office replay, and a permission-aware AI assistant.
+
+Built as a modular monolith — Next.js + NestJS + Prisma + PostgreSQL (schema per module), with a Python data platform — and documented through 41 architecture decision records. ~104k lines of TypeScript, 163 database models, unit/integration tests against real PostgreSQL, 38 Playwright E2E specs, and CI that enforces module boundaries. All data is simulated.
+
+Portfolio case study: [docs/portfolio/vantor-case-study.md](docs/portfolio/vantor-case-study.md).
 
 ---
 

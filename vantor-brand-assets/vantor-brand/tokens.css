@@ -1,0 +1,48 @@
+/* Vantor design tokens */
+:root{
+  --surface-page: #F4F5F8;
+  --surface-card: #FFFFFF;
+  --surface-sunken: #ECEEF3;
+  --border: #D9DCE4;
+  --ink: #0F141B;
+  --ink-muted: #5B6270;
+  --steel: #B5B9C7;
+  --brand-ink: #0F141B;
+  --on-ink: #FFFFFF;
+  --brand-lime: #A3D30F;
+  --brand-lime-deep: #7DB213;
+  --brand-lime-bright: #C6EA1E;
+  --on-lime: #0F141B;
+  --lime-tint: #A3D30F26;
+  --success: #1A8147;
+  --warning: #A35F00;
+  --danger: #D93A3A;
+  --info: #2F6FE4;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-card: 0 1px 2px #0F141B0F, 0 4px 12px #0F141B0F;
+  --shadow-pop: 0 8px 32px #0F141B26;
+  --font-sans: "Inter", system-ui, "Segoe UI", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+[data-theme="dark"]{
+  --surface-page: #0B0F14;
+  --surface-card: #141A22;
+  --surface-sunken: #1B2330;
+  --border: #2A3342;
+  --ink: #F4F5F8;
+  --ink-muted: #A3AAB8;
+  --steel: #5B6270;
+  --lime-tint: #A3D30F33;
+  --success: #3CC67A;
+  --warning: #F2B93B;
+  --danger: #F26B6B;
+  --info: #6C9BF2;
+}
