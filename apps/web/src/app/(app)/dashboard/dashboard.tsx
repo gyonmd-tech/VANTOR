@@ -7,7 +7,7 @@ import { Alert, Badge, Code } from '@/components/ui';
 import { Avatar, EmptyState, Panel, StatCard } from '@/components/kit';
 import { IconAlert, IconBox, IconCart, IconClipboard, IconLock, IconPlus, IconSliders, IconTransfer } from '@/components/icons';
 import { useApprovalCount, useApprovals } from '@/features/admin/api';
-import { useHydrated, useMe } from '@/features/auth/use-me';
+import { useCan, useHydrated, useMe } from '@/features/auth/use-me';
 import { useInventorySummary } from '@/features/dashboard/api';
 import { usePurchasingSummary } from '@/features/purchasing/api';
 import { useAccountingSummary } from '@/features/accounting/api';
@@ -363,8 +363,9 @@ function ValueChart({ rows }: { rows: NonNullable<InventorySummaryDto['valueByWa
 }
 
 function QuickLinks() {
+  const canProducts = useCan(P.product.view);
   const links = [
-    { href: '/products', label: 'Produk', icon: <IconBox /> },
+    ...(canProducts ? [{ href: '/products', label: 'Produk', icon: <IconBox /> }] : []),
     { href: '/approvals', label: 'Approval', icon: <IconClipboard /> },
   ];
   return (

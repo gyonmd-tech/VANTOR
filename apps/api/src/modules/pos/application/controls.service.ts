@@ -96,8 +96,19 @@ export class PosControlsService {
     const sessions = await db.posDrawerSession.findMany({ where: { dayId: { in: days.map((d) => d.id) } }, select: { id: true, dayId: true, branchId: true, cashierId: true, variance: true } });
     const inRange = sessions.filter((s) => (dayDate.get(s.dayId) ?? '') >= from);
     const sessionIds = inRange.map((s) => s.id);
+    const lineStats = sessionIds.length
+      ? await db.$queryRaw<{ session_id: string; discounts: bigint; discount_amount: string | null; manual_weights: bigint }[]>`
+          SELECT s.session_id,
+                 COUNT(*) FILTER (WHERE NOT l.is_bonus AND l.disc_pct > 0) AS discounts,
+                 (SUM(l.list_price * l.qty * l.disc_pct / 100) FILTER (WHERE NOT l.is_bonus AND l.disc_pct > 0))::text AS discount_amount,
+                 COUNT(*) FILTER (WHERE l.weight_source = 'MANUAL') AS manual_weights
+          FROM pos.sale_lines l JOIN pos.sales s ON s.id = l.sale_id
+          WHERE s.session_id = ANY(${sessionIds}::uuid[])
+          GROUP BY s.session_id`
+      : [];
     const [sales, voids, returns, overrides] = await Promise.all([
-      db.posSale.findMany({ where: { sessionId: { in: sessionIds } }, select: { id: true, sessionId: true, total: true, lines: { select: { discPct: true, listPrice: true, qty: true, isBonus: true, weightSource: true } } } }),
+      // Per session in the database: a month of store sales with their lines is too much to load.
+      db.posSale.groupBy({ by: ['sessionId'], where: { sessionId: { in: sessionIds } }, _count: true, _sum: { total: true } }),
       db.posVoid.findMany({ where: { sessionId: { in: sessionIds } }, select: { sessionId: true, kind: true, amount: true } }),
       db.posReturn.findMany({ where: { sessionId: { in: sessionIds }, noReceipt: true }, select: { sessionId: true, total: true } }),
       db.posOverride.findMany({ where: { companyId, branchId: { in: branches }, usedAt: { not: null }, createdAt: { gte: new Date(fromD.getTime() - 7 * 3_600_000), lt: new Date(toD.getTime() + 17 * 3_600_000) } }, select: { cashierId: true, createdAt: true } }),
@@ -124,15 +135,14 @@ export class PosControlsService {
     }
     for (const s of sales) {
       const a = get(s.sessionId)!;
-      a.sales += 1;
-      a.total = a.total.plus(s.total.toString());
-      for (const l of s.lines) {
-        if (!l.isBonus && Number(l.discPct) > 0) {
-          a.discounts += 1;
-          a.discountAmount = a.discountAmount.plus(Money.of(l.listPrice.toString()).times(l.qty.toString()).percent(l.discPct.toString()));
-        }
-        if (l.weightSource === 'MANUAL') a.manualWeights += 1;
-      }
+      a.sales += s._count;
+      a.total = a.total.plus(s._sum.total?.toString() ?? '0');
+    }
+    for (const l of lineStats) {
+      const a = get(l.session_id)!;
+      a.discounts += Number(l.discounts);
+      if (l.discount_amount) a.discountAmount = a.discountAmount.plus(l.discount_amount);
+      a.manualWeights += Number(l.manual_weights);
     }
     for (const v of voids) {
       const a = get(v.sessionId)!;

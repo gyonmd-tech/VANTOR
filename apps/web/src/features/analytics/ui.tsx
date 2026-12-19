@@ -4,6 +4,9 @@ import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { AnalyticsMeta, AnalyticsQuery, TrendDto, TrendTopic } from '@vantor/contracts';
+import { usePathname } from 'next/navigation';
+import { useMe } from '@/features/auth/use-me';
+import { ANALYTICS_PAGES } from '@/features/shell/nav';
 import { api } from '@/lib/api';
 import { formatRupiahShort } from '@/lib/format';
 
@@ -199,7 +202,25 @@ export function Chip({ children, tone = 'neutral' }: { children: ReactNode; tone
 }
 
 /** Page frame shared by the five Analitik pages. */
+/** The analytics permission behind a path (`/analytics/sales` → its topic's permission). */
+export const analyticsPerm = (href: string) => ANALYTICS_PAGES.find((p) => p.href === href)?.perm;
+
 export function AnalyticsPage({ title, description, meta, period, onPeriod, csv, children }: { title: string; description: string; meta?: AnalyticsMeta; period: Period; onPeriod: (p: Period) => void; csv: { name: string; rows: Record<string, unknown>[] }; children: ReactNode }) {
+  const perm = analyticsPerm(usePathname());
+  const { data: me } = useMe();
+  if (me && perm && !me.permissions.includes(perm)) {
+    return (
+      <div className="flex min-w-0 flex-col gap-4">
+        <header className="px-1">
+          <p className="text-[13px] text-muted">Analitik</p>
+          <h1 className="text-[28px] leading-tight font-normal tracking-tight">{title}</h1>
+        </header>
+        <p className="rounded-card bg-surface p-6 text-sm text-muted" data-testid="no-access">
+          Peran Anda tidak punya akses ke analitik {title.toLowerCase()}.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3 px-1">

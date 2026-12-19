@@ -18,6 +18,8 @@ export type WorkspaceDef = {
   ink: '#FFFFFF' | '#0F141B';
   icon: WorkspaceIcon;
   home: string;
+  /** Per-permission homes, first held wins (else `home`): for workspaces whose pages each need their own permission. */
+  homes?: [permission: string, href: string][];
   opens: string[];
   paths: string[];
   /**
@@ -37,19 +39,22 @@ export const WORKSPACES: WorkspaceDef[] = [
   { id: 'distribusi', name: 'Distribusi', short: 'Distribusi', description: 'Antar barang ke pelanggan: muat, kirim, setor COD', color: '#B42318', ink: '#FFFFFF', icon: 'truck', home: '/distribution/trips', opens: [P.trip.view], paths: ['/distribution'] },
   { id: 'toko', name: 'Toko', short: 'Toko', description: 'Pantau toko: kasir, laci, dan uang toko', color: '#C6EA1E', ink: '#0F141B', icon: 'store', home: '/store/sessions', opens: [P.posReport.view], paths: ['/store'] },
   { id: 'kasir', name: 'Kasir', short: 'Kasir', description: 'Layar jualan di terminal toko', color: '#0F141B', ink: '#FFFFFF', icon: 'pos', home: '/pos', opens: [P.posSale.create], paths: ['/pos'] },
-  { id: 'keuangan', name: 'Keuangan', short: 'Keuangan', description: 'Jurnal, kas & bank, dan tutup buku bulanan', color: '#6447B5', ink: '#FFFFFF', icon: 'book', home: '/accounting/payables', opens: [P.ap.view, P.accReport.view], paths: ['/accounting'] },
-  { id: 'analitik', name: 'Analitik', short: 'Analitik', description: 'Tren penjualan, stok, piutang, dan kinerja', color: '#0F766E', ink: '#FFFFFF', icon: 'trend', home: '/analytics/sales', opens: [P.analytics.sales, P.analytics.stock, P.analytics.finance, P.analytics.store, P.analytics.delivery], paths: ['/analytics'] },
+  { id: 'keuangan', name: 'Keuangan', short: 'Keuangan', description: 'Jurnal, kas & bank, dan tutup buku bulanan', color: '#6447B5', ink: '#FFFFFF', icon: 'book', home: '/accounting/payables', homes: [[P.ap.view, '/accounting/payables'], [P.accReport.view, '/accounting/journals']], opens: [P.ap.view, P.accReport.view], paths: ['/accounting'] },
+  { id: 'analitik', name: 'Analitik', short: 'Analitik', description: 'Tren penjualan, stok, piutang, dan kinerja', color: '#0F766E', ink: '#FFFFFF', icon: 'trend', home: '/analytics/sales', homes: [[P.analytics.sales, '/analytics/sales'], [P.analytics.stock, '/analytics/stock'], [P.analytics.finance, '/analytics/finance'], [P.analytics.store, '/analytics/store'], [P.analytics.delivery, '/analytics/delivery']], opens: [P.analytics.sales, P.analytics.stock, P.analytics.finance, P.analytics.store, P.analytics.delivery], paths: ['/analytics'] },
   { id: 'kantor', name: 'Kantor 3D', short: 'Kantor 3D', description: 'Lihat perusahaan bekerja: putar ulang hari atau pantau langsung', color: '#0E7490', ink: '#FFFFFF', icon: 'office', home: '/office', opens: [P.office.view], paths: ['/office'] },
   { id: 'asisten', name: 'Asisten AI', short: 'Asisten AI', description: 'Tanya data perusahaan: penjualan, stok, piutang, dokumen', color: '#4338CA', ink: '#FFFFFF', icon: 'chat', home: '/assistant', opens: [P.assistant.use], paths: ['/assistant'], landing: false },
-  { id: 'hrd', name: 'HRD', short: 'HRD', description: 'Karyawan, organisasi, jadwal, kehadiran, cuti & lembur', color: '#A16207', ink: '#FFFFFF', icon: 'people', home: '/hrd', opens: [P.hr.view, P.hr.attendance, P.hr.decide], paths: ['/hrd'] },
+  { id: 'hrd', name: 'HRD', short: 'HRD', description: 'Karyawan, organisasi, jadwal, kehadiran, cuti & lembur', color: '#A16207', ink: '#FFFFFF', icon: 'people', home: '/hrd', homes: [[P.hr.view, '/hrd'], [P.hr.attendance, '/hrd/kehadiran'], [P.hr.decide, '/hrd/cuti']], opens: [P.hr.view, P.hr.attendance, P.hr.decide], paths: ['/hrd'] },
   { id: 'absensi', name: 'Absensi', short: 'Absensi', description: 'Absen, jadwal, dan pengajuan kamu — paling enak dari HP', color: '#4D7C0F', ink: '#FFFFFF', icon: 'clock', home: '/absensi', opens: [P.attendance.self, P.attendance.team], paths: ['/absensi'] },
   { id: 'admin', name: 'Administrasi', short: 'Admin', description: 'Pengguna, hak akses, dan pengaturan', color: '#BE185D', ink: '#FFFFFF', icon: 'gear', home: '/admin', opens: [P.system.view, P.user.view, P.setting.view, P.branch.view], paths: ['/admin'] },
 ];
 
-/** Workspaces a person may open (pure; used by the API and the web). */
+/** Workspaces a person may open (pure; used by the API and the web), `home` set to the first page they may see. */
 export function workspacesFor(permissions: Iterable<string>): WorkspaceDef[] {
   const has = new Set(permissions);
-  return WORKSPACES.filter((w) => w.opens.some((p) => has.has(p)));
+  return WORKSPACES.filter((w) => w.opens.some((p) => has.has(p))).map((w) => {
+    const home = w.homes?.find(([p]) => has.has(p))?.[1];
+    return home && home !== w.home ? { ...w, home } : w;
+  });
 }
 
 /** The workspace a path belongs to (longest matching prefix), or null for shared pages. */

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, isDemo } from '@/lib/demo';
 import { api, ApiError } from '@/lib/api';
 
@@ -10,6 +10,15 @@ export function DemoAccounts() {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The router keeps this page's state while it is hidden: after signing out and coming back, the
+  // button clicked last would still read "masuk…" with every role disabled. Reset when hidden.
+  useEffect(
+    () => () => {
+      setBusy(null);
+      setError(null);
+    },
+    [],
+  );
   if (!isDemo || !DEMO_PASSWORD) return null;
   const password = DEMO_PASSWORD;
 
