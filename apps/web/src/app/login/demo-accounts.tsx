@@ -28,9 +28,9 @@ export function DemoAccounts() {
 
   return (
     <section aria-labelledby="demo-accounts" className="w-full max-w-[420px] rounded-[24px] bg-white/85 p-5 shadow-[0_30px_80px_-40px_rgba(22,24,26,0.35)] backdrop-blur sm:p-6">
-      <h2 id="demo-accounts" className="text-[15px] font-semibold">Coba sebagai…</h2>
+      <h1 id="demo-accounts" className="text-[20px] font-semibold tracking-tight">Coba Vantor sebagai…</h1>
       <p className="mt-1 text-[13px] text-[#5B6270]">
-        Demo publik dengan data simulasi. Pilih peran untuk masuk, atau ketik username di atas dengan kata sandi <span className="font-mono">{password}</span>.
+        Demo publik dengan data simulasi. Pilih peran untuk langsung masuk, tanpa kata sandi. Setiap peran melihat menu dan data yang berbeda.
       </p>
       <ul className="mt-3 grid gap-1.5">
         {DEMO_ACCOUNTS.map((a) => (
