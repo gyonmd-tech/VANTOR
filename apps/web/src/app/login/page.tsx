@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { VantorLogo } from '@/components/brand';
+import { DEMO_PASSWORD, isDemo } from '@/lib/demo';
 import { DemoAccounts } from './demo-accounts';
 import { LoginForm } from './login-form';
 
@@ -26,10 +27,14 @@ export default function LoginPage() {
           <VantorLogo variant="primary" height={26} />
         </header>
         <main className="relative flex w-full flex-1 flex-col items-center justify-center gap-4 py-8 sm:py-10">
-          <Suspense>
-            <LoginForm />
-          </Suspense>
-          <DemoAccounts />
+          {/* Public demo: visitors only pick a role (one click); no username/password form. */}
+          {isDemo && DEMO_PASSWORD ? (
+            <DemoAccounts />
+          ) : (
+            <Suspense>
+              <LoginForm />
+            </Suspense>
+          )}
         </main>
       </div>
     </div>
