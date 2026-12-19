@@ -17,49 +17,60 @@ export class PosReportsService {
     private readonly controls: PosControlsService,
   ) {}
 
+  /**
+   * Sales report for a date range. Everything is aggregated in the database: a month of a busy
+   * store is tens of thousands of sales, too many to load (or to list as ids) in a small API.
+   */
   async report(actor: Actor, q: { branchId?: string; from: string; to: string }): Promise<PosReportDto> {
     const branches = await this.scope.storeBranchIds(this.prisma, actor, q.branchId);
     const from = toDate(q.from);
     const to = toDate(q.to);
     const c = actor.companyId;
-    const sales = await this.prisma.posSale.findMany({ where: { companyId: c, branchId: { in: branches }, saleDate: { gte: from, lte: to } }, select: { id: true, occurredAt: true, cashierId: true, total: true, creditAmount: true, discountAmount: true } });
-    const returns = await this.prisma.posReturn.findMany({ where: { companyId: c, branchId: { in: branches }, returnDate: { gte: from, lte: to } }, select: { cashierId: true, total: true } });
-    const sum = (xs: { toString(): string }[]) => Money.sum(xs.map((x) => Money.of(x.toString()))).round();
-    const total = sum(sales.map((s) => s.total));
-    const ret = sum(returns.map((r) => r.total));
-    const byHour = new Map<number, { sales: number; total: Money }>();
-    for (const s of sales) {
-      const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }).format(s.occurredAt)) % 24;
-      const cur = byHour.get(h) ?? { sales: 0, total: Money.zero() };
-      cur.sales += 1;
-      cur.total = cur.total.plus(s.total.toString());
-      byHour.set(h, cur);
-    }
-    const cashiers = [...new Set([...sales.map((s) => s.cashierId), ...returns.map((r) => r.cashierId)])];
+    const saleWhere = { companyId: c, branchId: { in: branches }, saleDate: { gte: from, lte: to } };
+    const returnWhere = { companyId: c, branchId: { in: branches }, returnDate: { gte: from, lte: to } };
+    const money = (v: { toString(): string } | null | undefined) => Money.of(v?.toString() ?? '0').round();
+
+    const all = await this.prisma.posSale.aggregate({ where: saleWhere, _count: true, _sum: { total: true, creditAmount: true, discountAmount: true } });
+    const allReturns = await this.prisma.posReturn.aggregate({ where: returnWhere, _sum: { total: true } });
+    const salesBy = await this.prisma.posSale.groupBy({ by: ['cashierId'], where: saleWhere, _count: true, _sum: { total: true } });
+    const returnsBy = await this.prisma.posReturn.groupBy({ by: ['cashierId'], where: returnWhere, _sum: { total: true } });
+    const hours = await this.prisma.$queryRaw<{ hour: number; sales: bigint; total: string }[]>`
+      SELECT EXTRACT(HOUR FROM occurred_at AT TIME ZONE 'Asia/Jakarta')::int AS hour, COUNT(*) AS sales, SUM(total)::text AS total
+      FROM pos.sales
+      WHERE company_id = ${c}::uuid AND branch_id = ANY(${branches}::uuid[]) AND sale_date BETWEEN ${from}::date AND ${to}::date
+      GROUP BY 1 ORDER BY 1`;
+
+    const total = money(all._sum.total);
+    const ret = money(allReturns._sum.total);
+    const count = all._count;
+    const cashiers = [...new Set([...salesBy.map((s) => s.cashierId), ...returnsBy.map((r) => r.cashierId)])];
     const names = await this.scope.names(this.prisma, c, cashiers);
     const overrides = await this.prisma.posOverride.groupBy({ by: ['cashierId'], where: { companyId: c, branchId: { in: branches }, createdAt: { gte: new Date(Date.parse(`${q.from}T00:00:00+07:00`)), lt: new Date(Date.parse(`${q.to}T00:00:00+07:00`) + 86_400_000) } }, _count: true });
     const variance = await this.prisma.posDrawerSession.groupBy({ by: ['cashierId'], where: { companyId: c, branchId: { in: branches }, status: { not: 'OPEN' }, openedAt: { gte: new Date(Date.parse(`${q.from}T00:00:00+07:00`)), lt: new Date(Date.parse(`${q.to}T00:00:00+07:00`) + 86_400_000) } }, _sum: { variance: true } });
-    const pays = await this.prisma.posSalePayment.groupBy({ by: ['method', 'providerId'], where: { saleId: { in: sales.map((s) => s.id) } }, _sum: { amount: true } });
+    const pays = await this.prisma.posSalePayment.groupBy({ by: ['method', 'providerId'], where: { sale: saleWhere }, _sum: { amount: true } });
     const provs = new Map((await this.prisma.posPaymentProvider.findMany({ where: { companyId: c } })).map((p) => [p.id, p.name]));
-    const top = await this.prisma.posSaleLine.groupBy({ by: ['productId'], where: { saleId: { in: sales.map((s) => s.id) }, isBonus: false }, _sum: { amount: true, qty: true }, orderBy: { _sum: { amount: 'desc' } }, take: 10 });
+    const top = await this.prisma.posSaleLine.groupBy({ by: ['productId'], where: { sale: saleWhere, isBonus: false }, _sum: { amount: true, qty: true }, orderBy: [{ _sum: { amount: 'desc' } }, { productId: 'asc' }], take: 10 });
     const products = await this.scope.products.byIds(this.prisma, c, top.map((t) => t.productId));
     return {
       from: q.from,
       to: q.to,
-      totals: { sales: sales.length, total: total.toString(), returns: ret.toString(), net: total.minus(ret).toString(), avgBasket: sales.length ? total.dividedBy(sales.length).round().toString() : '0.00', credit: sum(sales.map((s) => s.creditAmount)).toString(), discount: sum(sales.map((s) => s.discountAmount)).toString() },
-      byHour: [...byHour.entries()].sort(([a], [b]) => a - b).map(([hour, v]) => ({ hour, sales: v.sales, total: v.total.round().toString() })),
+      totals: { sales: count, total: total.toString(), returns: ret.toString(), net: total.minus(ret).toString(), avgBasket: count ? total.dividedBy(count).round().toString() : '0.00', credit: money(all._sum.creditAmount).toString(), discount: money(all._sum.discountAmount).toString() },
+      byHour: hours.map((h) => ({ hour: Number(h.hour) % 24, sales: Number(h.sales), total: money(h.total).toString() })),
       byCashier: cashiers
-        .map((id) => ({
-          cashier: names.get(id) ?? '?',
-          sales: sales.filter((s) => s.cashierId === id).length,
-          total: sum(sales.filter((s) => s.cashierId === id).map((s) => s.total)).toString(),
-          returns: sum(returns.filter((r) => r.cashierId === id).map((r) => r.total)).toString(),
-          overrides: overrides.find((o) => o.cashierId === id)?._count ?? 0,
-          variance: Money.of(variance.find((v) => v.cashierId === id)?._sum.variance?.toString() ?? '0').round().toString(),
-        }))
+        .map((id) => {
+          const s = salesBy.find((x) => x.cashierId === id);
+          return {
+            cashier: names.get(id) ?? '?',
+            sales: s?._count ?? 0,
+            total: money(s?._sum.total).toString(),
+            returns: money(returnsBy.find((r) => r.cashierId === id)?._sum.total).toString(),
+            overrides: overrides.find((o) => o.cashierId === id)?._count ?? 0,
+            variance: money(variance.find((v) => v.cashierId === id)?._sum.variance).toString(),
+          };
+        })
         .sort((a, b) => Number(b.total) - Number(a.total)),
-      byMethod: pays.map((p) => ({ method: p.method as PaymentMethod, provider: p.providerId ? provs.get(p.providerId) ?? '?' : null, amount: Money.of(p._sum.amount?.toString() ?? '0').round().toString() })).sort((a, b) => Number(b.amount) - Number(a.amount)),
-      topProducts: top.map((t) => ({ code: products.get(t.productId)?.code ?? '?', name: products.get(t.productId)?.name ?? '?', qty: t._sum.qty?.toString() ?? '0', amount: Money.of(t._sum.amount?.toString() ?? '0').round().toString() })),
+      byMethod: pays.map((p) => ({ method: p.method as PaymentMethod, provider: p.providerId ? provs.get(p.providerId) ?? '?' : null, amount: money(p._sum.amount).toString() })).sort((a, b) => Number(b.amount) - Number(a.amount)),
+      topProducts: top.map((t) => ({ code: products.get(t.productId)?.code ?? '?', name: products.get(t.productId)?.name ?? '?', qty: t._sum.qty?.toString() ?? '0', amount: money(t._sum.amount).toString() })),
     };
   }
 
