@@ -14,11 +14,19 @@ export const PG_UTC = '-c timezone=UTC';
 /** Transaction-scoped client handed to repositories and facades (one DB transaction per use case). */
 export type Tx = Prisma.TransactionClient;
 
+/** The database URL for node-postgres: Prisma's `schema` parameter removed, the rest (sslmode…) kept. */
+export function pgConnectionString(url: string): string {
+  const u = new URL(url);
+  u.searchParams.delete('schema');
+  return u.toString();
+}
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor(config: AppConfig) {
-    // Schemas are explicit in every model (@@schema), so the `?schema=` hint is not needed by pg.
-    const connectionString = config.databaseUrl.replace(/\?.*$/, '');
+    // Schemas are explicit in every model (@@schema), so the `?schema=` hint is not needed by pg;
+    // other parameters (sslmode for a hosted database) are kept.
+    const connectionString = pgConnectionString(config.databaseUrl);
     super({ adapter: new PrismaPg({ connectionString, options: PG_UTC }) });
   }
 

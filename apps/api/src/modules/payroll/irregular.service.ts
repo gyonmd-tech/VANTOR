@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError, Money, uuidv7 } from '@vantor/domain-kit';
+import { clock, DomainError, Money, uuidv7 } from '@vantor/domain-kit';
 import { P, RELIGION_LABEL, type BonusPreviewDto, type BonusPreviewInput, type BonusRuleDto, type BonusRuleInput, type PayCheck, type PayrollSettings, type Religion, type RunMetaDto, type ThrProposalDto } from '@vantor/contracts';
 import { attendanceBonus, averageMonthly, bpjs, irregularSlip, multipleBonus, PTKP_STATUSES, salesIncentive, tenureMonths, thrAmount, type Payslip, type PtkpStatus, type Tariffs } from '@vantor/payroll-core';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -17,7 +17,7 @@ type Db = Tx | PrismaService;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
 const addDays = (s: string, n: number) => ymd(new Date(day(s).getTime() + n * 86_400_000));
-const today = () => ymd(new Date(Date.now() + 7 * 3_600_000));
+const today = () => ymd(new Date(clock.now().getTime() + 7 * 3_600_000));
 const monthEnd = (ym: string) => {
   const [y, m] = ym.split('-').map(Number) as [number, number];
   return ymd(new Date(Date.UTC(y, m, 0)));

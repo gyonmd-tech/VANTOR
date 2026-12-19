@@ -45,7 +45,10 @@ export function runAtBusinessTime<T>(at: Date | null, fn: () => Promise<T>): Pro
   return als.run({ requested: null, at }, fn);
 }
 
-/** The business clock answers the simulated date inside such a request, the wall clock otherwise. */
-export function installSimClock(): void {
-  setClockSource(() => als.getStore()?.at ?? new Date());
+/**
+ * The business clock answers the simulated date inside such a request, the wall clock otherwise.
+ * `wall` replaces the wall clock (the public demo pins the business date, see platform/demo).
+ */
+export function installSimClock(wall: () => Date = () => new Date()): void {
+  setClockSource(() => als.getStore()?.at ?? wall());
 }

@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { P, RUN_STATUS_LABEL, type PayRunStatus, type RunTotalsDto } from '@vantor/contracts';
+import { clock } from '@vantor/domain-kit';
 import { z } from 'zod';
 import { AssistantToolRegistry, defineTool } from '../../platform/assistant/tool-registry.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
@@ -33,7 +34,7 @@ export class PayrollAssistantTools implements OnModuleInit {
   onModuleInit(): void {
     const n = (v: string | null | undefined) => Math.round(Number(v ?? 0));
     const rp = (v: string | null | undefined) => `Rp ${n(v).toLocaleString('id-ID')}`;
-    const thisMonth = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7);
+    const thisMonth = () => new Date(clock.now().getTime() + 7 * 3_600_000).toISOString().slice(0, 7);
     this.registry.register(
       defineTool({
         name: 'biaya_gaji',

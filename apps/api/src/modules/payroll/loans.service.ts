@@ -21,7 +21,7 @@ import { bankFile, type BankFile } from './bank-files.js';
 type Db = Tx | PrismaService;
 type LoanRow = Prisma.PayLoanGetPayload<{ include: { installments: true } }>;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
-const today = () => ymd(new Date(Date.now() + 7 * 3_600_000));
+const today = () => ymd(new Date(clock.now().getTime() + 7 * 3_600_000));
 const OPEN: LoanStatus[] = ['DIAJUKAN', 'MENUNGGU_KEUANGAN', 'DISETUJUI', 'CAIR_PROSES', 'BERJALAN'];
 const addMonths = (ym: string, n: number) => {
   const [y, m] = ym.split('-').map(Number) as [number, number];
